@@ -67,9 +67,10 @@ class ChangeStayController
 
     public function caf(ChangeStayRequest $request, Stay $stay, ChangeCafStatus $changeCafStatus): RedirectResponse
     {
-        $changeCafStatus->handle($stay, CafStatus::from((string) $request->validated('caf')), $request->day('date') ?? $this->changeRent->effectiveDate($stay));
+        $debut = $request->day('date') ?? $this->changeRent->effectiveDate($stay);
+        $changeCafStatus->handle($stay, CafStatus::from((string) $request->validated('caf')), $debut);
 
-        return $this->back($stay, 'Situation CAF enregistrée.');
+        return $this->back($stay, 'Situation CAF enregistrée, à partir du '.FrenchDates::full($debut).'.');
     }
 
     private function back(Stay $stay, string $message): RedirectResponse

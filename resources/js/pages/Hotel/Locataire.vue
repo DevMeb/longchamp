@@ -28,8 +28,11 @@ function envoyer(adresse: string, donnees: Record<string, string | number> = {})
         onFinish: () => { enCours.value = false; aSupprimer.value = null; },
     });
 }
-const tropPercu = (choix: 'keep' | 'refunded') =>
-    envoyer(`/hotel/locataires/${props.locataire.id}/trop-percu`, { choix, cents: props.locataire.trop_percu_cents });
+const rendre = ref(false);
+function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'cash'): void {
+    rendre.value = false;
+    envoyer(`/hotel/locataires/${props.locataire.id}/trop-percu`, { choix, comment, cents: props.locataire.trop_percu_cents });
+}
 </script>
 
 <template>
@@ -59,12 +62,21 @@ const tropPercu = (choix: 'keep' | 'refunded') =>
                 <p><strong>Trop-perçu : {{ euros(locataire.trop_percu_cents) }}</strong>. Que faire de cet argent ?</p>
                 <div class="grid gap-2.5 sm:grid-cols-2">
                     <Button variant="secondary" :disabled="enCours" @click="tropPercu('keep')">Déduire des prochains loyers</Button>
-                    <Button variant="secondary" :disabled="enCours" @click="tropPercu('refunded')">Rendu à {{ locataire.prenom }}</Button>
+                    <Button variant="secondary" :disabled="enCours" @click="rendre = true">Rendu à {{ locataire.prenom }}</Button>
                 </div>
             </div>
             <div v-else-if="locataire.trop_percu_cents > 0" class="flex flex-col gap-2 rounded-2xl bg-ajour-fond p-4 text-ajour">
                 <p><strong>{{ euros(locataire.trop_percu_cents) }} d'avance</strong>, à déduire de ses prochaines factures.</p>
-                <button type="button" :disabled="enCours" class="min-h-12 self-start rounded-xl font-bold underline underline-offset-4" @click="tropPercu('refunded')">Finalement, rendu à {{ locataire.prenom }}</button>
+                <button type="button" :disabled="enCours" class="min-h-12 self-start rounded-xl font-bold underline underline-offset-4" @click="rendre = true">Finalement, rendu à {{ locataire.prenom }}</button>
+            </div>
+
+            <div v-if="rendre && locataire.trop_percu_cents > 0" class="flex flex-col gap-2.5 rounded-2xl border-3 border-anthracite bg-white p-4">
+                <p class="text-xl font-bold">{{ euros(locataire.trop_percu_cents) }} rendus comment ?</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <Button :disabled="enCours" @click="tropPercu('refunded', 'cash')">En espèces</Button>
+                    <Button :disabled="enCours" @click="tropPercu('refunded', 'transfer')">Par virement</Button>
+                </div>
+                <Button variant="secondary" @click="rendre = false">Ne rien changer</Button>
             </div>
 
             <section aria-label="Détails" class="flex flex-col gap-2.5">

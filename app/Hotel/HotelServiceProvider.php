@@ -36,11 +36,11 @@ class HotelServiceProvider extends ServiceProvider
             'hotel.remboursement' => Refund::class,
         ]);
 
-        // Règle de l'hôtel non respectée : retour sur l'écran avec son message, saisie gardée, rien dans les erreurs
+        // Règle de l'hôtel non respectée : retour sur l'écran avec son message (Inertia garde la saisie), rien dans les erreurs
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
             if ($handler instanceof Handler) {
                 $handler->dontReport(HotelRuleException::class);
-                $handler->renderable(fn (HotelRuleException $regle) => back()->withInput()->with('error', $regle->getMessage()));
+                $handler->renderable(fn (HotelRuleException $regle) => back()->with('error', $regle->getMessage()));
             }
         });
 

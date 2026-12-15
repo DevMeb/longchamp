@@ -160,7 +160,7 @@ class TenantDirectory
             'etat' => match (true) {
                 $invoice->cancelled_at !== null => 'annulee',
                 $invoice->remaining() === 0 => 'payee',
-                Standing::expectedFromCaf($invoice->stay, $invoice, $today) === $invoice->remaining() => 'caf',
+                Standing::of($invoice->stay)->waitsOnlyForCaf($invoice) => 'caf',
                 $invoice->isLate($today) => 'retard',
                 default => 'a_payer',
             },

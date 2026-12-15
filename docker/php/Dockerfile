@@ -18,7 +18,8 @@ RUN apk add --no-cache git curl zip unzip libpng-dev libjpeg-turbo-dev freetype-
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo pdo_mysql bcmath opcache gd intl pcntl exif
 # Photo de la pièce d'identité (10 Mo au plus) ; même limite que nginx et le proxy
-RUN printf 'upload_max_filesize = 10M\npost_max_size = 12M\n' > /usr/local/etc/php/conf.d/envois.ini
+# memory_limit : une photo de 16 millions de points (limite de CheckInRequest) décompressée, plus l'application
+RUN printf 'upload_max_filesize = 10M\npost_max_size = 12M\nmemory_limit = 256M\n' > /usr/local/etc/php/conf.d/00-limites.ini
 COPY --from=composer:2.11.2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 

@@ -14,6 +14,7 @@ use App\Hotel\Services\Standing;
 use App\Hotel\Services\TenantDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -28,10 +29,7 @@ class PaymentController
     {
         Gate::authorize('create', Payment::class);
         $choisi = $request->integer('locataire') ?: null;
-        $sejours = $this->directory->present();
-        if ($choisi !== null && ! $sejours->contains('id', $choisi)) {
-            $sejours->push(Stay::with(['person', 'occupations.room', ...Standing::RELATIONS])->findOrFail($choisi));
-        }
+        $sejours = $this->presentAnd($choisi);
 
         return Inertia::render('Hotel/Encaisser', [
             'locataires' => $sejours->map(fn (Stay $stay): array => [...$this->directory->row($stay), 'prenom' => $stay->person->first_name])->values(),
@@ -48,8 +46,10 @@ class PaymentController
         $choisi = $request->integer('locataire') ?: null;
 
         return Inertia::render('Hotel/VersementCaf', [
-            'locataires' => $this->directory->present()
-                ->filter(fn (Stay $stay): bool => $stay->id === $choisi || in_array($stay->cafStatusOn($today), [CafStatus::PaidToHotel, CafStatus::Pending], true))
+            'locataires' => $this->presentAnd($choisi)
+                ->filter(fn (Stay $stay): bool => $stay->id === $choisi || in_array($stay->cafStatusOn($today), [CafStatus::PaidToHotel, CafStatus::Pending], true)
+                    // Changement déjà noté, qui commence avec la prochaine facture
+                    || $stay->cafStatuses->last()?->status === CafStatus::PaidToHotel)
                 ->map(fn (Stay $stay): array => [
                     ...$this->directory->row($stay),
                     'habituel_cents' => $stay->usualCafAmount(),
@@ -58,6 +58,17 @@ class PaymentController
             'choisi' => $choisi,
             'cle' => (string) Str::uuid(),
         ]);
+    }
+
+    /** @return Collection<int, Stay> Les présents, plus le locataire demandé s'il est parti (dette, dernier versement CAF) */
+    private function presentAnd(?int $choisi): Collection
+    {
+        $sejours = $this->directory->present();
+        if ($choisi !== null && ! $sejours->contains('id', $choisi)) {
+            $sejours->push(Stay::with(['person', 'occupations.room', ...Standing::RELATIONS])->findOrFail($choisi));
+        }
+
+        return $sejours;
     }
 
     public function store(PaymentRequest $request, Stay $stay, RecordPayment $recordPayment): RedirectResponse

@@ -8,6 +8,8 @@ use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Person;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 /**
  * Photo de la pièce d'identité, sur le disque privé. L'image est redessinée : ses données cachées (lieu de la
@@ -25,20 +27,36 @@ class StoreIdentityPhoto
         if ($image === false) {
             throw new HotelRuleException('Cette photo est illisible. Reprenez-la.');
         }
-        $image = $this->upright($image, $contenu);
         $echelle = min(1, self::COTE_MAXIMUM / max(imagesx($image), imagesy($image)));
         $reduite = imagescale($image, max(1, (int) round(imagesx($image) * $echelle)), max(1, (int) round(imagesy($image) * $echelle)));
         if ($reduite === false) {
             throw new HotelRuleException('Cette photo est illisible. Reprenez-la.');
         }
+        // Réduire avant de tourner : la grande image n'est jamais deux fois en mémoire
+        unset($image);
+        $reduite = $this->upright($reduite, $contenu);
 
         ob_start();
         imagejpeg($reduite, null, 82);
         $jpeg = (string) ob_get_clean();
 
         $chemin = 'identites/'.Str::lower(Str::random(40)).'.jpg';
-        Storage::disk('local')->put($chemin, $jpeg);
+        if (! Storage::disk('local')->put($chemin, $jpeg)) {
+            throw new RuntimeException('Photo non enregistrée : disque plein ou inaccessible.');
+        }
 
+        try {
+            return $this->register($person, $chemin, $jpeg);
+        } catch (Throwable $erreur) {
+            // Pas de photo sans ligne en base : la purge RGPD ne la trouverait jamais
+            Storage::disk('local')->delete($chemin);
+
+            throw $erreur;
+        }
+    }
+
+    private function register(Person $person, string $chemin, string $jpeg): Document
+    {
         $document = Document::create([
             'documentable_type' => $person->getMorphClass(),
             'documentable_id' => $person->id,

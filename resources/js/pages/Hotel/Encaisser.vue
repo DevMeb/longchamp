@@ -25,6 +25,11 @@ const avance = computed(() => {
 
     return locataire.value && cents !== null ? Math.max(0, cents - locataire.value.a_payer_cents - locataire.value.caf_cents) : 0;
 });
+const pourLaCaf = computed(() => {
+    const cents = lireMontant(form.montant);
+
+    return locataire.value && cents !== null ? Math.min(locataire.value.caf_cents, Math.max(0, cents - locataire.value.a_payer_cents)) : 0;
+});
 </script>
 
 <template>
@@ -46,6 +51,7 @@ const avance = computed(() => {
                         <template v-if="locataire.a_payer_cents > 0">{{ locataire.prenom }} doit {{ euros(locataire.a_payer_cents) }}. Le paiement va sur sa facture la plus ancienne.</template>
                         <template v-else>{{ locataire.prenom }} est à jour.</template>
                     </p>
+                    <p v-if="pourLaCaf > 0" role="status" class="rounded-2xl bg-info-fond p-4 text-info">C'est plus que sa part : <strong>{{ euros(pourLaCaf) }}</strong> paieront ce qu'on attend de la CAF.</p>
                     <p v-if="avance > 0" role="status" class="rounded-2xl bg-attention-fond p-4"><strong>{{ euros(avance) }} seront une avance</strong>, déduite de ses prochaines factures.</p>
                 </div>
 

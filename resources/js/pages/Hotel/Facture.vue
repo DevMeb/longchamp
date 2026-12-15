@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Maquette : V1Facture, plus « Annuler » et « Refaire la facture » (décision du 15/12/2026)
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { etatsFacture } from '@/components/hotel/etats';
 import Button from '@/components/ui/Button.vue';
@@ -29,10 +29,16 @@ interface DetailFacture extends LigneFacture {
 const props = defineProps<{ facture: DetailFacture }>();
 
 const action = ref<'corriger' | 'annuler' | null>(null);
-const adresse = `/hotel/factures/${props.facture.id}`;
+const adresse = computed(() => `/hotel/factures/${props.facture.id}`);
 const correction = useForm({ montant: saisie(props.facture.total_cents) });
 const annulation = useForm({ motif: '' });
 const refaire = useForm({});
+// « Refaire » mène au même écran pour une autre facture : repartir de zéro
+watch(() => props.facture.id, () => {
+    action.value = null;
+    correction.montant = saisie(props.facture.total_cents);
+    annulation.reset();
+});
 const fermer = { onSuccess: () => { action.value = null; } };
 </script>
 

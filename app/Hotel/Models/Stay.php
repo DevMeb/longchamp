@@ -30,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 #[Table('hotel_stays')]
 #[UsePolicy(HotelPolicy::class)]
-#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents'])]
+#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'submission_key'])]
 #[UseFactory(StayFactory::class)]
 class Stay extends Model
 {

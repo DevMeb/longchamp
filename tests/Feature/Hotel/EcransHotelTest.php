@@ -13,6 +13,7 @@ use App\Hotel\Models\Person;
 use App\Hotel\Models\Refund;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\Standing;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -51,7 +52,7 @@ function arrivee(array $change = []): array
     Room::where('number', '3')->existsOr(fn () => Room::factory()->create(['number' => '3']));
 
     return [
-        'chambre' => '3', 'prenom' => 'Léa', 'nom' => 'Martin', 'personnes' => 1, 'loyer' => '450,50', 'date' => '2027-01-12',
+        'cle' => fake()->uuid(), 'chambre' => '3', 'prenom' => 'Léa', 'nom' => 'Martin', 'personnes' => 1, 'loyer' => '450,50', 'date' => '2027-01-12',
         'deja_la' => false, 'caf' => 'none', 'caution' => '300', 'comment' => 'cash', ...$change,
     ];
 }
@@ -168,6 +169,39 @@ it('attend la part de la CAF en bleu, puis la compte en retard après le jour de
     get('/hotel')->assertInertia(fn (Assert $page) => $page->where('en_retard.0.retard_cents', 28_000));
 });
 
+it('ne réclame rien à un locataire qui paie sa part avant que la CAF verse celle du mois d’avant', function () {
+    // Loyer 450 €, CAF 280 €, part du locataire 170 €, payée le 1er ; la CAF verse le 5 du mois suivant
+    travelTo('2027-01-01 09:00:00 UTC');
+    $stay = entrer(caf: CafStatus::PaidToHotel);
+    $situation = function () use ($stay): array {
+        $etat = Standing::of($stay->refresh()->load(Standing::RELATIONS));
+
+        return ['locataire' => $etat->fromTenant(), 'retard' => $etat->late, 'caf' => $etat->fromCaf];
+    };
+    foreach (['2027-02', '2027-03'] as $mois) {
+        nuitDu("{$mois}-01");
+        payer($stay, 17_000);
+        travelTo("{$mois}-05 09:00:00 UTC");
+        if ($mois === '2027-03') {
+            payer($stay, 28_000, PayerKind::Caf);
+        }
+    }
+
+    nuitDu('2027-04-01');
+    expect($situation())->toBe(['locataire' => 17_000, 'retard' => 0, 'caf' => 56_000]);
+    payer($stay, 17_000);
+    expect($situation())->toBe(['locataire' => 0, 'retard' => 0, 'caf' => 56_000]);
+
+    nuitDu('2027-04-02');
+    expect($situation())->toBe(['locataire' => 0, 'retard' => 0, 'caf' => 56_000]);
+    get('/hotel')->assertInertia(fn (Assert $page) => $page->has('en_retard', 0));
+    get('/hotel/factures')->assertInertia(fn (Assert $page) => $page->where('pas_payees.0.etat', 'caf')->where('pas_payees.1.etat', 'caf'));
+
+    travelTo('2027-04-05 09:00:00 UTC');
+    payer($stay, 28_000, PayerKind::Caf);
+    expect($situation())->toBe(['locataire' => 0, 'retard' => 0, 'caf' => 28_000]);
+});
+
 it('montre sur l’accueil les retards des présents et des partis, et les loyers de la semaine', function () {
     $present = entrer(room: Room::factory()->create(['number' => '2']));
     nuitDu('2027-02-07');
@@ -194,6 +228,39 @@ it('range les factures par mois et garde les vieilles impayées dans le mois en 
 
     app(CancelInvoice::class)->handle($stay->invoices()->reorder('id', 'desc')->firstOrFail(), 'Essai');
     get('/hotel/factures')->assertInertia(fn (Assert $page) => $page->has('annulees', 1));
+});
+
+it('montre fin décembre les loyers du 1er janvier déjà créés', function () {
+    travelTo('2026-12-01 09:00:00 UTC');
+    entrer();
+    nuitDu('2026-12-28');
+
+    get('/hotel')->assertInertia(fn (Assert $page) => $page->where('a_venir', 1));
+    get('/hotel/factures')->assertInertia(fn (Assert $page) => $page->where('mois', 'Décembre 2026')->has('pas_payees', 1)->where('pas_payees.0.echeance', '1 janv.'));
+});
+
+it('ne crée pas un second séjour quand le même formulaire est renvoyé', function () {
+    $envoi = arrivee();
+    post('/hotel/entrer', $envoi)->assertSessionHasNoErrors();
+    Room::factory()->create(['number' => '4']);
+
+    post('/hotel/entrer', [...$envoi, 'chambre' => '4'])->assertRedirect('/hotel/entrer/'.Stay::sole()->id.'/termine');
+    expect(Person::count())->toBe(1)->and(Payment::count())->toBe(1);
+});
+
+it('accepte le dernier versement de la CAF pour un locataire parti', function () {
+    $stay = Stay::factory()->inRoom(Room::factory()->create(), 45_000, '2026-01-01', '2026-12-31')->create();
+
+    get("/hotel/caf?locataire={$stay->id}")->assertInertia(fn (Assert $page) => $page->has('locataires', 1)->where('locataires.0.id', $stay->id));
+});
+
+it('refuse une photo trop grande pour la mémoire du serveur, sans rien enregistrer', function () {
+    // Petit fichier qui annonce 12000 × 12000 points (« bombe » d'image) : refusé sans être ouvert
+    $ihdr = 'IHDR'.pack('NNC5', 12_000, 12_000, 8, 2, 0, 0, 0);
+    $entetePng = "\x89PNG\r\n\x1a\n".pack('N', 13).$ihdr.pack('N', crc32($ihdr));
+    post('/hotel/entrer', arrivee(['identite' => UploadedFile::fake()->createWithContent('cni.png', $entetePng)]))->assertSessionHasErrors('identite');
+
+    expect(Stay::count())->toBe(0)->and(Storage::disk('local')->allFiles('identites'))->toBe([]);
 });
 
 it('corrige, annule et refait une facture depuis son écran', function () {

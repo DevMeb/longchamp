@@ -14,6 +14,7 @@ import LigneValeur from '@/components/ui/LigneValeur.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { Chambre, SituationCaf } from '@/types/hotel';
 import { euros, saisie } from '@/utils/argent';
+import { reduirePhoto } from '@/utils/photo';
 import { lireMontant } from '@/utils/saisieMontant';
 
 interface Ancien { id: number; prenom: string; nom: string; parti: string | null }
@@ -22,12 +23,14 @@ const props = defineProps<{
     chambres: Chambre[];
     anciens: Ancien[];
     choisie: string | null;
+    cle: string;
     aujourdhui: string;
     apercu: { jour: number; premiere_le: string; periodes: string[] } | null;
 }>();
 
 const DERNIERE = 6;
 const form = useForm({
+    cle: props.cle,
     chambre: (props.chambres.some((c) => c.numero === props.choisie) ? props.choisie : null) as string | null,
     personne_id: null as number | null,
     prenom: '',
@@ -82,9 +85,10 @@ watch(quand, (valeur) => {
     }
 });
 // Le serveur calcule les périodes : une seule règle de date à date, jours 29 à 31 compris
-watch([() => form.date, () => form.jour, () => form.deja_la], () => {
+function actualiserApercu(): void {
     router.reload({ only: ['apercu'], preserveUrl: true, data: { date: form.date, jour: form.deja_la && form.jour ? form.jour : undefined } });
-});
+}
+watch([() => form.date, () => form.jour, () => form.deja_la], actualiserApercu);
 
 const erreurEtape = (): string | null => {
     switch (etape.value) {
@@ -124,12 +128,18 @@ function enregistrer(): void {
     }
     form.post('/hotel/entrer', {
         // Erreur vue par le serveur : retour à la question concernée
-        onError: (erreurs) => { etape.value = Math.min(...Object.keys(erreurs).map((champ) => etapeDuChamp[champ] ?? DERNIERE)); },
+        onError: (erreurs) => {
+            etape.value = Math.min(...Object.keys(erreurs).map((champ) => etapeDuChamp[champ] ?? DERNIERE));
+            actualiserApercu();
+        },
+        // Règle de l'hôtel refusée : on est toujours ici, et le serveur a renvoyé les périodes d'aujourd'hui
+        onSuccess: (page) => { if (page.component === 'Hotel/Entrer') actualiserApercu(); },
     });
 }
 
-function choisirPhoto(evenement: Event): void {
-    form.identite = (evenement.target as HTMLInputElement).files?.[0] ?? null;
+async function choisirPhoto(evenement: Event): Promise<void> {
+    const fichier = (evenement.target as HTMLInputElement).files?.[0] ?? null;
+    form.identite = fichier ? await reduirePhoto(fichier) : null;
 }
 </script>
 

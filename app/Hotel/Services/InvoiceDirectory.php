@@ -12,13 +12,16 @@ use Illuminate\Database\Eloquent\Builder;
 /** Données des écrans Factures. */
 class InvoiceDirectory
 {
-    private const array RELATIONS = ['lines', 'allocations.payment', 'stay.person', 'stay.occupations.room.zone', 'stay.payments', 'stay.cafStatuses'];
+    private const array RELATIONS = [
+        'lines', 'allocations.payment', 'stay.person', 'stay.occupations.room.zone',
+        'stay.invoices.lines', 'stay.invoices.allocations.payment', 'stay.payments.allocations.invoice', 'stay.payments.refunds', 'stay.cafStatuses',
+    ];
 
     public function __construct(private readonly TenantDirectory $tenants) {}
 
     /**
-     * Factures dont l'échéance tombe dans un mois. Sur le mois en cours, les impayées plus anciennes
-     * s'ajoutent : une dette ne doit pas se cacher dans un mois passé.
+     * Factures dont l'échéance tombe dans un mois. Sur le mois en cours s'ajoutent toutes les autres impayées :
+     * une dette ne doit pas se cacher dans un mois passé, ni les loyers du 1er dans le mois suivant.
      *
      * @return array<string, mixed>
      */
@@ -28,13 +31,9 @@ class InvoiceDirectory
         $debut = preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $mois) === 1 ? CarbonImmutable::parse("{$mois}-01", 'UTC') : $ceMois;
 
         $factures = Invoice::with(self::RELATIONS)
-            ->when(
-                $debut->equalTo($ceMois),
-                fn (Builder $query) => $query->whereDate('due_date', '<=', $debut->endOfMonth()),
-                fn (Builder $query) => $query->whereDate('due_date', '>=', $debut)->whereDate('due_date', '<=', $debut->endOfMonth()),
-            )
+            ->unless($debut->equalTo($ceMois), fn (Builder $query) => $query->whereDate('due_date', '>=', $debut)->whereDate('due_date', '<=', $debut->endOfMonth()))
             ->orderBy('due_date')->orderBy('id')->get()
-            ->filter(fn (Invoice $f): bool => $f->due_date->gte($debut) || $f->remaining() > 0)
+            ->filter(fn (Invoice $f): bool => $f->due_date->isSameMonth($debut) || $f->remaining() > 0)
             ->map(fn (Invoice $f): array => [...$this->tenants->invoiceRow($f), 'ancienne' => $f->due_date->lt($debut)]);
 
         return [

@@ -21,6 +21,7 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - dates de la base comparées à `HotelCalendar::today()`, jamais à `now()` (décalage d'un jour avec Paris) ;
   - écran avec un formulaire : `<HotelLayout formulaire>` (pas de barre du bas sur téléphone) ;
   - argent : toujours par une Action de `app/Hotel/Actions` (séjour verrouillé, journal, dans une transaction) ; l'argent en trop n'est jamais utilisé sans choix du patron (`DecideOverpayment`) ; une règle non respectée lève `HotelRuleException`, message affiché tel quel au patron ;
+  - « qui doit quoi » : toujours `Standing::of($stay)` (séjour chargé avec `Standing::RELATIONS`), jamais facture par facture : la part CAF attendue n'est pas un retard du locataire ;
   - numéro de facture : année du **début de la période** ; un numéro se prend dans la transaction de la pièce (`TakeNextNumber`) ; après l'avoir modifié, lancer `tests/Manual/numerotation-simultanee.php` ;
   - un PDF émis n'est jamais réécrit : une correction crée une version ; son contenu est figé dans `print_data` au moment de l'émission ;
   - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;

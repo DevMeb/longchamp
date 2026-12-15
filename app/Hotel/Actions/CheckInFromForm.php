@@ -22,7 +22,13 @@ class CheckInFromForm
 
     public function handle(CheckInRequest $form): Stay
     {
-        return DB::transaction(function () use ($form): Stay {
+        $cle = (string) $form->validated('cle');
+        $dejaLa = Stay::firstWhere('submission_key', $cle);
+        if ($dejaLa !== null) {
+            return $dejaLa;
+        }
+
+        return DB::transaction(function () use ($form, $cle): Stay {
             $telephone = $form->validated('telephone');
             $person = $form->validated('personne_id') === null
                 ? Person::create(['first_name' => trim((string) $form->validated('prenom')), 'last_name' => trim((string) $form->validated('nom'))])
@@ -40,6 +46,8 @@ class CheckInFromForm
             $stay = $form->boolean('deja_la')
                 ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $form->cents('doit'), $form->cents('caution'))
                 : $this->checkIn->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution'), $loyer, PaymentMethod::from((string) $form->validated('comment')));
+
+            $stay->update(['submission_key' => $cle]);
 
             $photo = $form->file('identite');
             if ($photo !== null) {

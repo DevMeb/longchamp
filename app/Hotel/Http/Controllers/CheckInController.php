@@ -11,6 +11,7 @@ use App\Hotel\Services\RoomDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,6 +25,7 @@ class CheckInController
             'chambres' => $rooms->free(...),
             'anciens' => $preview->formerTenants(...),
             'choisie' => $request->string('chambre')->toString() ?: null,
+            'cle' => (string) Str::uuid(),
             'aujourdhui' => HotelCalendar::today()->toDateString(),
             // Dates de paiement et périodes, recalculées par le serveur à chaque changement de date
             'apercu' => fn (): ?array => $preview->periods($request->string('date')->toString(), $request->integer('jour') ?: null),
