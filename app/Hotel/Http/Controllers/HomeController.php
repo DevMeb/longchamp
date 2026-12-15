@@ -2,16 +2,19 @@
 
 namespace App\Hotel\Http\Controllers;
 
+use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\RoomDirectory;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class HomeController
 {
-    public function __invoke(): Response
+    public function __invoke(RoomDirectory $directory): Response
     {
         return Inertia::render('Hotel/Accueil', [
-            'aujourdhui' => Str::ucfirst(now(config('site.timezone'))->locale('fr')->isoFormat('dddd D MMMM')),
+            'aujourdhui' => Str::ucfirst(HotelCalendar::today()->locale('fr')->isoFormat('dddd D MMMM')),
+            'zones' => $directory->byZone(),
         ]);
     }
 }

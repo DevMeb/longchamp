@@ -15,6 +15,8 @@ PHP     ?= $(COMPOSE) run --rm --no-deps app
 NPM     ?= $(COMPOSE) run --rm --no-deps vite npm
 # Tests navigateur : image navigateur (PHP + Node + Chromium) ; vide en CI, où le runner a tout
 NAV     ?= $(COMPOSE) run --rm --no-deps -T navigateur
+# PHP relié au MySQL jetable (make test-mysql) ; en CI (PHP vide), le service MySQL du job
+MYSQL_TEST = $(if $(PHP),$(COMPOSE) run --rm --no-deps -e DB_HOST=db-test app,)
 APP     := $(COMPOSE) exec app
 
 # Fichiers créés dans le dépôt monté : à l'utilisateur de l'hôte, pas à root
@@ -22,7 +24,7 @@ export UID := $(shell id -u)
 export GID := $(shell id -g)
 
 .DEFAULT_GOAL := help
-.PHONY: help dev stop logs shell mysql fresh test lint fix mcp boost browser mcp-navigateur
+.PHONY: help dev stop logs shell mysql fresh test test-mysql lint fix mcp boost browser mcp-navigateur
 
 help: ## Liste des commandes
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-15s %s\n", $$1, $$2}'
@@ -60,6 +62,12 @@ test: ## Build Vite, tests front (Vitest) puis tests PHP (SQLite en mémoire, ja
 	$(NPM) run test:front
 	$(PHP) php artisan config:clear
 	$(PHP) php artisan test
+
+test-mysql: ## Tests du module Hôtel sur un MySQL 8.4 jetable (contraintes, verrous)
+	@[ -z "$(PHP)" ] || $(COMPOSE) --profile test up -d --wait db-test
+	$(MYSQL_TEST) php artisan config:clear
+	$(MYSQL_TEST) vendor/bin/pest -c phpunit.mysql.xml; rc=$$?; \
+	[ -z "$(PHP)" ] || $(COMPOSE) --profile test rm -sf db-test >/dev/null 2>&1; exit $$rc
 
 browser: ## Tests navigateur (Pest browser, Chromium ; ordinateur et mobile) dans l'image navigateur
 	$(NPM) run build

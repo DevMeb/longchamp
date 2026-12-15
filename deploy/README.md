@@ -77,6 +77,36 @@ Le mot de passe est demandé deux fois, sans s'afficher (14 caractères au moins
 
 Retour arrière (rien d'autre n'est touché ; les volumes, donc les données, sont conservés) : `cd /var/www/longchamp && docker compose -p longchamp -f docker-compose.prod.yml down`
 
+### Saisie des chambres
+
+Une seule fois, avant d'ouvrir l'application au patron. Préparer le fichier dans un tableur (« CSV, séparateur point-virgule »), le garder **hors du dépôt**, puis le déposer sur le serveur dans `~/chambres.csv` :
+
+```text
+numero;zone;equipement;prix_seul;prix_deux
+1;rdc;wc;450;530
+5;prive;partage;380;
+```
+
+`zone` : `rdc`, `1er`, `prive`, `2e`. `equipement` : `wc` (dans la chambre), `partage` (cuisine et WC partagés), `aucun`. `prix_deux` peut rester vide. (Valeurs d'exemple fictives.)
+
+Contrôle, sans rien enregistrer :
+
+```bash
+docker exec -i lgc_app php artisan chambres:saisir < ~/chambres.csv
+```
+
+Attendu : le tableau des chambres avec l'effet de chaque ligne (`nouvelle`), puis `Chambres correctes : 15. Rien n'a été enregistré`. Relire chaque ligne : **numéro, étage et équipement ne se modifient plus** une fois la chambre louée. Puis :
+
+```bash
+docker exec -i lgc_app php artisan chambres:saisir --enregistrer < ~/chambres.csv
+```
+
+Attendu : `Chambres enregistrées : 15.`
+
+**Se corriger** (tant que les chambres n'ont jamais été louées) : relancer les deux commandes avec le fichier corrigé. Les prix changés entre-temps dans l'application sont remplacés par ceux du fichier : la colonne « Effet » l'annonce. Une chambre saisie avec un mauvais numéro se retire en ajoutant `--retirer-absentes`.
+
+Puis supprimer le fichier du serveur : `rm ~/chambres.csv`
+
 ## 5. Sauvegarde de nuit (base et documents, 14 jours)
 
 ```bash

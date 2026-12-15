@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppLayout, { type LienMenu } from '@/layouts/AppLayout.vue';
 
-defineProps<{ titre: string }>();
+defineProps<{ titre: string; formulaire?: boolean }>();
 
 const liens: LienMenu[] = [
     { href: '/hotel', texte: 'Accueil', icone: 'accueil' },
@@ -12,7 +12,7 @@ const liens: LienMenu[] = [
 </script>
 
 <template>
-    <AppLayout :titre="titre" activite="Hôtel" :liens="liens">
+    <AppLayout :titre="titre" activite="Hôtel" :liens="liens" :formulaire="formulaire">
         <slot />
     </AppLayout>
 </template>

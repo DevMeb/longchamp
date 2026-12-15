@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
 
         app(SyncRoles::class)->handle();
         app(DefineAccount::class)->handle(self::EMAIL, 'Patron Fictif', self::MOT_DE_PASSE, 'patron');
+        $this->call(HotelDemoSeeder::class);
 
         $this->command->info('Compte fictif : '.self::EMAIL.' / '.self::MOT_DE_PASSE);
     }

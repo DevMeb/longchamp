@@ -14,7 +14,7 @@ uses(RefreshDatabase::class);
 
 it('demande de se connecter avant tout écran', function (string $adresse) {
     get($adresse)->assertRedirect('/login');
-})->with(['/hotel', '/hotel/factures', '/hotel/locataires', '/hotel/chambres']);
+})->with(['/hotel', '/hotel/factures', '/hotel/locataires', '/hotel/chambres', '/hotel/chambres/1', '/hotel/chambres/1/prix']);
 
 it('protège toutes les routes du module par la connexion et la permission', function () {
     $routes = collect(Routes::getRoutes()->getRoutes())->filter(fn (Route $route) => str_starts_with($route->uri(), 'hotel'));

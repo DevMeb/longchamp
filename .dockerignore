@@ -17,6 +17,11 @@ bootstrap/ssr
 .env.*
 !.env.example
 
+# Vraies valeurs de l'hôtel : jamais dans l'image
+**/*.csv
+**/*.xlsx
+**/*.ods
+
 # Dev / tests / docs
 tests
 test-results

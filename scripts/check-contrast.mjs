@@ -41,6 +41,7 @@ const PAIRS = [
     ['ajour', 'ajour-fond', 4.5],
     ['texte', 'attention', 4.5],
     ['texte', 'attention-fond', 4.5],
+    ['info', 'info-fond', 4.5],
     ['champ', 'blanc', 3],
     ['champ', 'fond', 3],
     ['caf', 'fond', 3],
