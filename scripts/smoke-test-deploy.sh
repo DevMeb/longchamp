@@ -20,6 +20,14 @@ pass() { echo "  OK   $1"; }
 fail() { echo "  FAIL $1"; FAILS=$((FAILS + 1)); }
 check() { if [ "$2" = "$3" ]; then pass "$1 ($2)"; else fail "$1 : attendu '$3', obtenu '$2'"; fi; }
 
+# Le nettoyage supprime les volumes du projet « longchamp », le même nom qu'en production : refuser
+# de démarrer sur le serveur, ou si une pile existe déjà.
+if [[ "$ROOT" == /var/www/* ]] || docker container inspect lgc_db >/dev/null 2>&1 \
+    || docker volume inspect longchamp_lgc_db_data >/dev/null 2>&1; then
+    echo "STOP : essai LOCAL uniquement (dossier /var/www, ou pile lgc_* déjà présente). Rien n'a été fait." >&2
+    exit 1
+fi
+
 # shellcheck disable=SC2329 # appelée par trap EXIT
 cleanup() {
     echo "== Nettoyage"
@@ -103,7 +111,7 @@ check "db:seed --force refusé" "$rc" 1
 check "users après db:seed" "$(count users)" 0
 
 echo "== 3. Compte du patron créé à la main, conservé par un second déploiement"
-docker exec -i lgc_app php artisan compte:definir patron@example.test --nom="Patron Fictif" \
+docker exec -i lgc_app php artisan compte:definir patron@example.test --nom="Patron Fictif" --role=patron \
     < <(printf 'Essai-De-Deploiement-42\nEssai-De-Deploiement-42\n') > "$LOG_DIR/compte.log" 2>&1; rc=$?
 check "compte:definir code de sortie" "$rc" 0
 [ "$rc" = 0 ] || tail -5 "$LOG_DIR/compte.log"

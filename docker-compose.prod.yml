@@ -30,7 +30,8 @@ services:
     expose:
       - "80"
     volumes:
-      - lgc_storage:/var/www/html/storage
+      # Lecture seule : nginx sert des fichiers, il n'en écrit jamais
+      - lgc_storage:/var/www/html/storage:ro
     depends_on:
       - app
     networks:

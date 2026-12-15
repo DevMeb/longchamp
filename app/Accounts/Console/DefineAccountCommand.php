@@ -16,7 +16,7 @@ use Illuminate\Validation\Rules\Password;
  * première création du compte du patron, puis « mot de passe oublié ».
  */
 #[Description('Crée un compte, ou change son mot de passe (demandé au clavier, jamais affiché)')]
-#[Signature('compte:definir {email : adresse e-mail de connexion} {--nom= : nom affiché, obligatoire à la création} {--role=patron : rôle de config/roles.php}')]
+#[Signature('compte:definir {email : adresse e-mail de connexion} {--nom= : nom affiché, obligatoire à la création} {--role= : rôle de config/roles.php, obligatoire à la création}')]
 class DefineAccountCommand extends Command
 {
     public const int LONGUEUR_MINIMALE = 14;
@@ -24,12 +24,13 @@ class DefineAccountCommand extends Command
     public function handle(DefineAccount $defineAccount): int
     {
         $email = Str::lower(trim((string) $this->argument('email')));
-        $role = (string) $this->option('role');
         $existant = User::firstWhere('email', $email);
+        // Sans --role, un compte existant garde le sien : changer un mot de passe ne donne jamais de droits
+        $role = (string) ($this->option('role') ?: $existant?->getRoleNames()->first());
         $nom = (string) ($this->option('nom') ?: $existant?->name);
 
         if (! array_key_exists($role, (array) config('roles'))) {
-            $this->error("Rôle inconnu : {$role} (voir config/roles.php).");
+            $this->error($role === '' ? 'Ajouter --role=… (voir config/roles.php).' : "Rôle inconnu : {$role} (voir config/roles.php).");
 
             return self::FAILURE;
         }
@@ -46,7 +47,7 @@ class DefineAccountCommand extends Command
         $validation = Validator::make(
             ['email' => $email, 'password' => $motDePasse, 'password_confirmation' => $confirmation],
             [
-                'email' => ['required', 'email'],
+                'email' => ['required', 'ascii', 'email', 'max:180'],
                 'password' => ['required', 'confirmed', Password::min(self::LONGUEUR_MINIMALE)->mixedCase()->numbers()],
             ],
             attributes: ['email' => 'adresse e-mail', 'password' => 'mot de passe'],

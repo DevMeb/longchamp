@@ -40,7 +40,9 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            // ascii : MySQL ignore les signes Unicode invisibles, le compteur d'essais non ; sans cette règle,
+            // « patron<signe>@… » viserait le même compte avec un compteur neuf à chaque fois
+            'email' => ['required', 'string', 'ascii', 'email', 'max:180'],
             'password' => ['required', 'string'],
         ];
     }

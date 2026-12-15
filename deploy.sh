@@ -41,6 +41,11 @@ for ligne in APP_ENV=production APP_DEBUG=false; do
     fi
 done
 
+if grep -q '^APP_URL=https://' .env && ! grep -qx 'SESSION_SECURE_COOKIE=true' .env; then
+    echo "Erreur : le .env doit contenir la ligne SESSION_SECURE_COOKIE=true. Rien n'a été mis en ligne." >&2
+    exit 1
+fi
+
 # 1. Code + images
 if [ "$SKIP_GIT_PULL" != "1" ]; then
     git pull origin main

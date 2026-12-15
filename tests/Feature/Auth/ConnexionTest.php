@@ -95,3 +95,34 @@ it('n’a ni inscription ni réinitialisation publique du mot de passe', functio
     get('/register')->assertNotFound();
     get('/forgot-password')->assertNotFound();
 });
+
+// MySQL (utf8mb4_unicode_ci) ignore ces signes invisibles : « patron<signe>@… » y désigne le compte
+// « patron@… », alors que le compteur d'essais le prenait pour un autre. SQLite ne le montre pas.
+it('refuse un e-mail avec des signes invisibles, qui contournerait le blocage', function (string $signe) {
+    post('/login', codes('mauvais', "patron{$signe}@example.test"))->assertSessionHasErrors('email');
+
+    expect(session('errors')->first('email'))->not->toBe('E-mail ou mot de passe incorrect.');
+})->with(["\u{034F}", "\u{05B4}"]);
+
+it('refuse un e-mail démesuré sans erreur serveur', function () {
+    post('/login', codes('mauvais', str_repeat('a', 300).'@example.test'))->assertSessionHasErrors('email');
+});
+
+it('limite aussi les essais d’une même machine qui change d’e-mail à chaque fois', function () {
+    for ($i = 0; $i < 30; $i++) {
+        post('/login', codes('mauvais', "inconnu{$i}@example.test"));
+    }
+
+    post('/login', codes())->assertSessionHas('error');
+    assertGuest();
+});
+
+it('ne se laisse pas tromper par une adresse IP inventée dans l’en-tête du navigateur', function () {
+    // Le proxy ajoute la vraie adresse à droite ; celle de gauche est écrite par le visiteur
+    for ($i = 0; $i < LoginRequest::ESSAIS_PAR_APPAREIL; $i++) {
+        post('/login', codes('mauvais'), ['X-Forwarded-For' => "192.0.2.{$i}, 203.0.113.9"]);
+    }
+
+    post('/login', codes(), ['X-Forwarded-For' => '192.0.2.200, 203.0.113.9'])->assertSessionHasErrors('email');
+    assertGuest();
+});

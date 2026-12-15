@@ -23,10 +23,10 @@ Port occupé par un autre projet : `DEV_PORT_MAIL=8026 make dev` (ou `DEV_PORT_A
 Pas d'inscription ni de « mot de passe oublié » à l'écran. Création d'un compte, ou nouveau mot de passe :
 
 ```bash
-php artisan compte:definir patron@exemple.fr --nom="Prénom Nom"
+php artisan compte:definir patron@exemple.fr --nom="Prénom Nom" --role=patron
 ```
 
-Le mot de passe est demandé au clavier (14 caractères au moins, avec majuscule, minuscule et chiffre). Les appareils déjà connectés sont déconnectés. Rôles et permissions : `config/roles.php`.
+Pour un compte existant, l'adresse suffit (son nom et son rôle sont gardés). Le mot de passe est demandé au clavier (14 caractères au moins, avec majuscule, minuscule et chiffre). Les appareils déjà connectés sont déconnectés. Rôles et permissions : `config/roles.php`.
 
 ## Mettre en ligne
 

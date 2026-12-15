@@ -17,7 +17,7 @@ Chaque bloc se colle tel quel. Il s'arrête sur `STOP` à la première erreur, s
 
 - DNS : enregistrement A `longchamp.devmeb.com` → `87.106.98.119`. Vérifier : `getent hosts longchamp.devmeb.com`.
 - Snapshot IONOS, et `copie-sauvegardes-vps` sur le PC.
-- `bash scripts/smoke-test-deploy.sh` à 0 échec en local.
+- `bash scripts/smoke-test-deploy.sh` à 0 échec **sur le PC** (il refuse de tourner sur le serveur).
 
 ## 2. Code et `.env`
 
@@ -70,10 +70,10 @@ bash /var/www/longchamp/deploy.sh
 Attendu, en dernière ligne : `Déploiement terminé avec succès.` Aucun compte n'existe encore : `deploy.sh` ne lance **aucun seeder**.
 
 ```bash
-docker exec -it lgc_app php artisan compte:definir ADRESSE_DU_PATRON --nom="Nom du patron"
+docker exec -it lgc_app php artisan compte:definir ADRESSE_DU_PATRON --nom="Nom du patron" --role=patron
 ```
 
-Le mot de passe est demandé deux fois, sans s'afficher (14 caractères au moins, avec majuscule, minuscule et chiffre). Attendu : `Compte créé pour …`. **Mot de passe oublié** : la même commande, sans `--nom`.
+Le mot de passe est demandé deux fois, sans s'afficher (14 caractères au moins, avec majuscule, minuscule et chiffre). Attendu : `Compte créé pour …`. **Mot de passe oublié** : la même commande, sans `--nom` ni `--role`.
 
 Retour arrière (rien d'autre n'est touché ; les volumes, donc les données, sont conservés) : `cd /var/www/longchamp && docker compose -p longchamp -f docker-compose.prod.yml down`
 
@@ -108,13 +108,20 @@ Remplace la base et les documents actuels : d'abord un snapshot IONOS et une sau
 restaurer() {
   D=/var/backups/longchamp; Q=AAAAMMJJ-HHMM
   gzip -t $D/base-$Q.sql.gz && gzip -t $D/documents-$Q.tar.gz || { echo "STOP : archives introuvables ou illisibles"; return 1; }
+  docker exec lgc_app php artisan down || { echo "STOP : mise en maintenance"; return 1; }
   docker stop lgc_queue lgc_scheduler || { echo "STOP : arrêt"; return 1; }
   gzip -dc $D/base-$Q.sql.gz | docker exec -i lgc_db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' || { echo "STOP : base"; return 1; }
+  docker exec lgc_db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE" -e "DELETE FROM sessions; UPDATE users SET remember_token = NULL"' || { echo "STOP : connexions"; return 1; }
+  docker exec lgc_app sh -c 'mv storage/app/private storage/app/private.avant-restauration' || { echo "STOP : mise de côté des documents"; return 1; }
   docker exec -i lgc_app tar xzf - -C storage/app < $D/documents-$Q.tar.gz || { echo "STOP : documents"; return 1; }
   docker exec lgc_app chown -R www-data:www-data storage/app || { echo "STOP : droits"; return 1; }
-  docker start lgc_queue lgc_scheduler && echo "OK restauration"
+  docker start lgc_queue lgc_scheduler && docker exec lgc_app php artisan up && echo "OK restauration"
 }; restaurer
 ```
+
+Attendu : `OK restauration`. Tous les appareils sont déconnectés. **Si le mot de passe a changé depuis la date de la sauvegarde** (téléphone perdu…), relancer `compte:definir` : l'ancien mot de passe est revenu avec la base.
+
+Les documents remplacés sont gardés dans `storage/app/private.avant-restauration`. Une fois la restauration vérifiée, les supprimer (ils contiennent des données personnelles) : `docker exec lgc_app rm -r storage/app/private.avant-restauration`
 
 ## 6. Déploiement automatique (plus tard, sur décision)
 

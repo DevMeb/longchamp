@@ -114,6 +114,10 @@ return [
     |
     */
 
+    // Durée minimale d'un essai de connexion (µs) : au-dessus du temps de calcul du mot de passe, pour que
+    // la réponse ne dise pas si le compte existe
+    'timebox_duration' => 500_000,
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];
