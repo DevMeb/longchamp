@@ -1,8 +1,6 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
-use App\Seo\Http\Middleware\MetaDePage;
-use App\Seo\Pages;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,16 +14,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withCommands([
-        __DIR__.'/../app/Legal/Console',
-    ])
     ->withMiddleware(function (Middleware $middleware): void {
         // L'app n'est joignable que via le reverse proxy nginx du réseau Docker : on lui fait confiance.
         // X-Forwarded-Host n'est pas pris en compte : le nom de domaine vient de APP_URL / du proxy, pas d'un en-tête client.
         $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PORT);
 
         $middleware->web(append: [
-            MetaDePage::class,
             HandleInertiaRequests::class,
         ]);
     })
@@ -44,24 +38,16 @@ return Application::configure(basePath: dirname(__DIR__))
             // Formulaire envoyé après expiration de la session, ou trop d'envois : retour sur la
             // page avec un message en français plutôt que la page d'erreur anglaise de Laravel.
             if ($status === 419) {
-                return back()->with('error', 'La page a expiré. Merci de renvoyer votre message.');
+                return back()->with('error', 'La page est restée ouverte trop longtemps. Recommencez.');
             }
 
             if ($status === 429) {
-                return back()->with('error', 'Trop d\'envois en peu de temps. Réessayez dans une minute.');
+                return back()->with('error', 'Trop de demandes en peu de temps. Réessayez dans une minute.');
             }
 
-            // Page d'erreur : meta du site, pas celles de la page demandée
-            if ($status === 404 || ($status >= 500 && ! config('app.debug'))) {
-                MetaDePage::partager(Pages::parDefaut($request));
-            }
-
-            if ($status === 404) {
-                return Inertia::render('Errors/NotFound')->toResponse($request)->setStatusCode(404);
-            }
-
-            if ($status >= 500 && ! config('app.debug')) {
-                return Inertia::render('Errors/ServerError')->toResponse($request)->setStatusCode($status);
+            // Page d'erreur en français (sauf erreur serveur en local : le détail technique reste affiché)
+            if (in_array($status, [403, 404], true) || ($status >= 500 && ! config('app.debug'))) {
+                return Inertia::render('Errors/Erreur', ['code' => $status])->toResponse($request)->setStatusCode($status);
             }
 
             return $response;

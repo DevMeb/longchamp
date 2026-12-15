@@ -4,6 +4,10 @@
 # dossier de production ne démarre jamais cette stack.
 # Ports publiés sur 127.0.0.1 seulement ; modifiables (DEV_PORT_APP, DEV_PORT_VITE, DEV_PORT_MAIL)
 # si un autre projet les occupe. Pas de container_name : Compose préfixe par le nom du dossier.
+# Nom distinct de la prod (`-p longchamp`) : le dossier s'appelle aussi « longchamp », et sans cette
+# ligne les deux piles partageraient leurs images (longchamp-app) sur la machine de développement.
+name: longchamp-dev
+
 services:
   app:
     build:

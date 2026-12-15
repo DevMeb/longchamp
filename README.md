@@ -1,40 +1,33 @@
-# laravel-socle
+# Le Longchamp
 
-Squelette des projets DevMeb : sites vitrines et applications web déployés sur le VPS IONOS derrière le reverse proxy nginx partagé. Il porte le socle technique validé en production (extrait de MBK ISOLATION), **sans identité visuelle ni métier**.
+Application privée de gestion du Longchamp. Premier module : l'**hôtel social** (chambres, locataires, factures, encaissements, CAF). Bar, Tabac et PMU viendront ensuite, chacun dans son module séparable.
 
-**Démarrer un projet : suivre [`NOUVEAU-PROJET.md`](NOUVEAU-PROJET.md).**
+Laravel 13 (PHP ≥ 8.4.27) · Inertia v3 · Vue 3 · TypeScript strict · Tailwind v4 · MySQL 8.4. Projet issu de `DevMeb/laravel-socle`. Conventions et règles du projet : [`CLAUDE.md`](CLAUDE.md).
 
-## Contenu
-
-- **Stack** : Laravel 13 (PHP ≥ 8.4.27), Inertia v3, Vue 3 `<script setup>`, Tailwind v4 (`@theme`), police auto-hébergée.
-- **Socle** : français par défaut (validation comprise), `trustProxies` derrière le proxy, pages d'erreur 404/500, meta SEO et Open Graph rendues par le serveur, layout public accessible (lien d'évitement, menu mobile, focus visible), composants `ui/` (Button, Input, Select, Textarea, Toast), thème neutre à remplacer.
-- **Pages légales** : mentions légales et politique de confidentialité alimentées par `config/company.php` ; `php artisan company:check` (appelé par `deploy.sh`) bloque une mise en production incomplète.
-- **Contact** : formulaire enregistré en base puis envoyé par mail en file d'attente, champ piège anti-robots, limite d'envoi, purge après 12 mois.
-- **Statistiques** : emplacement désactivé par défaut (`ANALYTICS_SCRIPT_URL`, `ANALYTICS_SITE_ID`), prévu pour un outil auto-hébergé sans cookie.
-- **Brique admin (optionnelle)** : connexion limitée en tentatives, deux comptes (`ADMIN_*` et `CLIENT_*`) créés par seeder, espace `/admin` avec la liste des messages de contact. Retrait pour un site vitrine : `bash scripts/retirer-admin.sh`.
-- **Référencement** : titre et description de chaque page dans `app/Seo/Pages.php` (rendus par le serveur, contrôlés par les tests), sitemap avec `lastmod`, données structurées, `/index.php` en 301. **Rendu serveur (SSR)** par un service Node : gardé pour les vitrines et les pages publiques à référencer, retiré d'une application sans pages à référencer par `bash scripts/retirer-ssr.sh`.
-- **Développement local** : `make dev` démarre PHP 8.4.27 (même base que l'image de prod), MySQL 8.4, Mailpit et Vite dans `docker-compose.dev.yml` ; `make test`, `make lint`, `make fresh`, `make shell` (`make` pour la liste). Pas de compose par défaut, volontairement.
-- **Qualité** : tests en Pest 5, dont des tests d'architecture (modules indépendants, contrôleurs minces, `env()` dans `config/`, ni `dd` ni `dump`) ; Larastan niveau 6, Rector et TypeScript strict (`vue-tsc`), vérifiés par `make lint` et la CI ; `make fix` corrige. Tests front Vitest (`make test`) et tests navigateur Pest browser sur ordinateur et mobile (`make browser`).
-- **Navigateur piloté par Claude** (dev) : serveur MCP `playwright` en conteneur isolé (`make mcp-navigateur`), limité au site local, pour ouvrir et capturer les pages construites.
-- **Laravel Boost** (dev) : serveur MCP `laravel-boost` lancé dans le conteneur (`make mcp`, déclaré dans `.mcp.json`), consignes dans `CLAUDE.md` et skills dans `.claude/skills/`, mises à jour par `make boost`.
-- **Déploiement** : Dockerfile 5 stages (dont `ssr`), `docker-compose.prod.yml` (app, web, queue, scheduler, ssr, db), `deploy.sh`, smoke test local, CI (variantes complète, vitrine et application sans SSR) et CD GitHub Actions, gabarit du reverse proxy, guide de mise en service (`deploy/README.md`).
-
-Les fichiers de déploiement gardent des repères (`longchamp`, `lgc`, `longchamp`, `longchamp.devmeb.com`, `Le Longchamp`) remplacés à la création d'un projet.
-
-## Vérifier le squelette
+## Développer
 
 ```bash
-make test && make lint
-bash tests/scripts/retirer-admin.test.sh
-bash tests/scripts/retirer-ssr.test.sh
-node scripts/check-contrast.mjs
+make dev      # démarre tout ; http://localhost:8000
+make fresh    # base de dev neuve, avec un compte FICTIF affiché à la fin
+make test     # tests PHP (et front)
+make browser  # tests dans un vrai navigateur, ordinateur et téléphone
+make lint     # Pint, Larastan, Rector, vue-tsc ; `make fix` corrige
 ```
 
-Le smoke test de déploiement (`scripts/smoke-test-deploy.sh`) se lance sur une copie dont les repères sont remplacés (voir `NOUVEAU-PROJET.md`, étape 3), avec des noms de containers qui n'existent pas sur la machine.
+Port occupé par un autre projet : `DEV_PORT_MAIL=8026 make dev` (ou `DEV_PORT_APP`, `DEV_PORT_VITE`).
 
-## Entretien
+**Jamais de donnée réelle** (nom, loyer, pièce d'identité) dans le code, les seeders, les tests ou les captures.
 
-- Avant chaque nouveau projet : dépendances à jour et CI verte (étape 0 du guide).
-- Toute amélioration validée sur un projet est reportée ici avec ses tests.
-- Ce dépôt est la source unique des fichiers de déploiement : `~/.claude/templates/laravel-docker/` ne fait que renvoyer ici.
-- Conception et plan : `docs/superpowers/`.
+## Comptes
+
+Pas d'inscription ni de « mot de passe oublié » à l'écran. Création d'un compte, ou nouveau mot de passe :
+
+```bash
+php artisan compte:definir patron@exemple.fr --nom="Prénom Nom"
+```
+
+Le mot de passe est demandé au clavier (14 caractères au moins, avec majuscule, minuscule et chiffre). Les appareils déjà connectés sont déconnectés. Rôles et permissions : `config/roles.php`.
+
+## Mettre en ligne
+
+[`deploy/README.md`](deploy/README.md). Avant chaque première mise en ligne ou changement des fichiers de déploiement : `bash scripts/smoke-test-deploy.sh` (pile de production jetable, en local).

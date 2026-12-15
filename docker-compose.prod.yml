@@ -65,7 +65,7 @@ services:
     container_name: lgc_scheduler
     restart: unless-stopped
     user: www-data
-    # Tâches planifiées (routes/console.php), dont la purge des messages de contact
+    # Tâches planifiées (routes/console.php)
     command: ["php", "artisan", "schedule:work"]
     stop_grace_period: 30s
     volumes:

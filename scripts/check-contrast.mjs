@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Contrôle des contrastes WCAG AA des couleurs du thème (resources/css/app.css, bloc @theme).
+// Contrôle des contrastes WCAG AA des couleurs de la charte (resources/css/app.css, bloc @theme).
 // Sans dépendance. Code 1 si une paire échoue. Usage : node scripts/check-contrast.mjs
-// À ADAPTER quand l'identité du client remplace le thème neutre : garder une paire par usage réel.
+// Une paire par usage réel : en ajouter une quand un écran emploie une nouvelle combinaison.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -9,7 +9,7 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const css = readFileSync(join(ROOT, 'resources/css/app.css'), 'utf8');
 
 const colors = { blanc: '#FFFFFF' };
-for (const [, name, hex] of css.matchAll(/--color-([a-z]+-\d+):\s*(#[0-9A-Fa-f]{6})/g)) {
+for (const [, name, hex] of css.matchAll(/--color-([a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)) {
     colors[name] = hex;
 }
 
@@ -25,15 +25,25 @@ const ratio = (a, b) => {
 
 // [texte, fond, minimum] — 4.5 = texte (WCAG AA), 3 = anneau de focus, bordure de champ (WCAG 1.4.11)
 const PAIRS = [
-    ['neutre-900', 'blanc', 4.5],
-    ['neutre-700', 'blanc', 4.5],
-    ['neutre-700', 'neutre-50', 4.5],
-    ['blanc', 'primary-600', 4.5],
-    ['blanc', 'primary-700', 4.5],
-    ['primary-700', 'blanc', 4.5],
-    ['blanc', 'neutre-900', 4.5],
-    ['primary-600', 'blanc', 3],
-    ['neutre-500', 'blanc', 3],
+    ['texte', 'fond', 4.5],
+    ['texte', 'blanc', 4.5],
+    ['texte-secondaire', 'fond', 4.5],
+    ['texte-secondaire', 'blanc', 4.5],
+    ['blanc', 'anthracite', 4.5],
+    ['blanc', 'anthracite-fonce', 4.5],
+    ['blanc', 'retard', 4.5],
+    ['blanc', 'retard-fonce', 4.5],
+    ['retard', 'fond', 4.5],
+    ['retard', 'blanc', 4.5],
+    ['blanc', 'caf', 4.5],
+    ['caf', 'blanc', 4.5],
+    ['blanc', 'ajour', 4.5],
+    ['ajour', 'ajour-fond', 4.5],
+    ['texte', 'attention', 4.5],
+    ['texte', 'attention-fond', 4.5],
+    ['champ', 'blanc', 3],
+    ['champ', 'fond', 3],
+    ['caf', 'fond', 3],
 ];
 
 let failed = false;

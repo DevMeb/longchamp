@@ -1,10 +1,10 @@
 <?php
 
 return [
-    // Nom affiché (titre des pages, Open Graph, expéditeur des mails)
-    'name' => env('APP_NAME', 'Laravel'),
-    // Description par défaut (meta description et Open Graph)
-    'description' => env('SITE_DESCRIPTION', ''),
-    // Signature « Fait avec (cœur) par DevMeb » en bas du pied de page ; SITE_CREDIT=false la retire
-    'credit' => env('SITE_CREDIT', true) ? ['nom' => 'DevMeb', 'url' => 'https://devmeb.com'] : null,
+    // Nom affiché (titre des pages, expéditeur des mails)
+    'name' => env('APP_NAME', 'Le Longchamp'),
+    // Écran d'arrivée après la connexion : l'accueil du module Hôtel
+    'accueil' => '/hotel',
+    // Fuseau d'affichage et de calcul des dates (« aujourd'hui », échéances) ; la base reste en UTC
+    'timezone' => 'Europe/Paris',
 ];

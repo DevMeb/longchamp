@@ -2,15 +2,23 @@
 
 Conventions techniques communes à tous les projets DevMeb. Les règles générales (langue, `dphp`, workflow, VPS en lecture seule, format des commandes pour Mehdi) sont dans `~/.claude/CLAUDE.md` ; les procédures serveur dans les skills `vps-intervention`, `proxy-certificat`, `mail-domaine`, `mise-en-production`, `nouveau-projet`.
 
-## Ce projet (À ADAPTER)
+## Ce projet
 
-> Dans le squelette lui-même : ce dépôt **est** le modèle ; toute amélioration validée sur un projet y est reportée avec ses tests (la CI vérifie les variantes application et vitrine).
-
-- **Nom affiché / domaine / préfixe des containers** : Le Longchamp / longchamp.devmeb.com / `lgc`
-- **Type** : site vitrine | application (avec ou sans pages à référencer)
-- **Domaine métier** : … (entités principales, vocabulaire du client)
-- **Modules** (`app/<Module>/`) : …
-- **Décisions propres au projet** : `~/DevMeb/docs/decisions/` et `specs/` concernés, puis ici en une ligne chacune.
+- **Nom affiché / domaine / préfixe des containers** : Le Longchamp / longchamp.devmeb.com / `lgc`. ⚠️ Les containers `longchamp_app`, `longchamp_nginx`, `longchamp_mysql` du VPS sont l'**ancienne** application (`hotel-longchamps.fr`, projet Compose `hotel-longchamp`) : ne jamais y toucher sans l'accord de Mehdi.
+- **Type** : application privée (une connexion, aucune page à référencer) : sans SSR, sans SEO, sans pages publiques, `noindex`.
+- **Spécifications (elles font foi)** : `~/DevMeb/docs/specs/hotel-LIRE-EN-PREMIER.md`, puis `hotel-social-plan-lots.md` pour l'étape en cours. Maquettes : `specs/hotel-maquettes/ecrans/` (libellés à reprendre tels quels).
+- **Domaine métier** : hôtel social de 15 chambres. Vocabulaire du patron, à l'écran comme dans les messages : locataire, chambre, faire entrer, faire sortir, encaisser, doit, payé, CAF. Jamais : bail, statut, brouillon.
+- **Modules** (`app/<Module>/`) :
+  - socle commun : `Auth` (connexion), `Accounts` (comptes, rôles, permissions) ; réglages, numérotation, documents, alertes et journal s'ajouteront au même niveau ;
+  - `Hotel` : tout passe par `HotelServiceProvider` (routes `/hotel`, permission `hotel.acceder`), tables préfixées `hotel_`. Le socle ne dépend **jamais** de lui (`ArchitectureTest`) : Bar, Tabac et PMU viendront, et chaque module doit pouvoir être retiré.
+- **Règles propres au projet** :
+  - **jamais de seeder en production** : `deploy.sh` n'en lance pas, `db:seed` y est interdit (`AppServiceProvider`), `DatabaseSeeder` refuse de tourner (`ProductionTest`) ;
+  - **aucune donnée réelle** dans le code, les seeders, les tests, les captures ou les rapports ;
+  - comptes : `php artisan compte:definir` (mot de passe demandé au clavier, 14 caractères au moins), jamais dans le `.env` ; rôles et permissions : `config/roles.php`, appliqués par `roles:synchroniser` à chaque déploiement ;
+  - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;
+  - le service worker (`public/sw.js`) ne met jamais en cache une page ou une donnée de l'application ;
+  - chaque nouvel écran s'ajoute à `tests/Browser/AffichageTelephoneTest.php` (375 et 390 px sans défilement horizontal).
+- **Ce qui ne s'applique pas ici** dans les conventions communes ci-dessous : référencement, SSR, `company:check`, `admin:check`, `ADMIN_*` / `CLIENT_*`, formulaire de contact, seeders de production, domaine en `www`.
 
 ---
 
@@ -38,7 +46,7 @@ Environnement identique pour Mehdi, Claude et la CI, décrit par `docker-compose
 | `make browser` | tests navigateur (Pest browser, Chromium, ordinateur et mobile) dans l'image `navigateur` (≈ 1,9 Go, construite au premier lancement) |
 | `make lint` | vérifie sans rien modifier : Pint, Larastan (niveau 6), Rector (`--dry-run`) |
 | `make fix` | applique Rector puis Pint ; relire le diff avant de commiter |
-| `make fresh` | `migrate:fresh --seed` sur la base de dev (`ADMIN_*` requis dans `.env`) |
+| `make fresh` | `migrate:fresh --seed` sur la base de dev (compte fictif affiché à la fin) |
 | `make shell` / `make mysql` / `make logs` / `make stop` | shell PHP, console MySQL, journaux, arrêt (la base est conservée) |
 
 - Site http://localhost:8000, mails capturés par Mailpit http://localhost:8025, rechargement à chaud par Vite (5173). Ports publiés sur `127.0.0.1` seulement ; si un autre projet les occupe, les déclarer **dans `.env`** (`DEV_PORT_APP=8001`, `DEV_PORT_MAIL=8026`, `DEV_PORT_VITE=5174` : Compose lit le `.env` du dossier) pour que `make dev` et le navigateur piloté (`make mcp-navigateur`, lancé par Claude Code) utilisent les mêmes ; en ligne de commande, ils ne valent que pour cette commande.

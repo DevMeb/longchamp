@@ -13,7 +13,7 @@ class ErrorPagesTest extends TestCase
         $response = $this->get('/route-inexistante');
 
         $response->assertStatus(404);
-        $response->assertInertia(fn (Assert $page) => $page->component('Errors/NotFound'));
+        $response->assertInertia(fn (Assert $page) => $page->component('Errors/Erreur')->where('code', 404));
     }
 
     public function test_404_carries_shared_site_props(): void
@@ -22,7 +22,7 @@ class ErrorPagesTest extends TestCase
 
         $this->get('/route-inexistante')->assertStatus(404)
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Errors/NotFound')
+                ->component('Errors/Erreur')
                 ->where('site.name', 'Site Test'));
     }
 
@@ -34,7 +34,7 @@ class ErrorPagesTest extends TestCase
         $response = $this->get('/_test-erreur-500');
 
         $response->assertStatus(500);
-        $response->assertInertia(fn (Assert $page) => $page->component('Errors/ServerError'));
+        $response->assertInertia(fn (Assert $page) => $page->component('Errors/Erreur')->where('code', 500));
     }
 
     public function test_json_request_to_unknown_route_returns_json_404(): void

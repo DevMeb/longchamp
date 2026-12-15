@@ -8,7 +8,7 @@ COMPOSE="docker compose -p longchamp -f docker-compose.prod.yml"
 APP_CONTAINER="lgc_app"
 QUEUE_CONTAINER="lgc_queue"
 SCHEDULER_CONTAINER="lgc_scheduler"
-HEALTH_URL="${HEALTH_URL:-https://longchamp.devmeb.com/}"
+HEALTH_URL="${HEALTH_URL:-https://longchamp.devmeb.com/login}"
 # Vide = pas de --resolve (smoke test local) ; par défaut, on passe par le proxy local
 HEALTH_RESOLVE="${HEALTH_RESOLVE-longchamp.devmeb.com:443:127.0.0.1}"
 SKIP_GIT_PULL="${SKIP_GIT_PULL:-0}"
@@ -33,25 +33,19 @@ inject_env() {
         | docker cp -a - "$1":/var/www/html/
 }
 
+# 0. Réglages indispensables du .env, AVANT de construire : un échec laisse l'ancienne version en ligne
+for ligne in APP_ENV=production APP_DEBUG=false; do
+    if ! grep -qx "$ligne" .env; then
+        echo "Erreur : le .env doit contenir la ligne $ligne. Rien n'a été mis en ligne." >&2
+        exit 1
+    fi
+done
+
 # 1. Code + images
 if [ "$SKIP_GIT_PULL" != "1" ]; then
     git pull origin main
 fi
 $COMPOSE build
-
-# 1b. Contrôles de configuration AVANT la mise en ligne : la nouvelle image vérifie le .env
-# (mentions légales, et comptes admin s'il y a une brique admin) sans toucher aux containers en service.
-check_config() {
-    $COMPOSE run --rm --no-deps -T -v "$APP_DIR/.env:/var/www/html/.env:ro" app php artisan "$@"
-}
-if ! check_config company:check; then
-    echo "Erreur : informations légales incomplètes (variables COMPANY_* du .env, voir config/company.php). Rien n'a été mis en ligne." >&2
-    exit 1
-fi
-if [ -f config/admin.php ] && ! check_config admin:check; then
-    echo "Erreur : comptes admin invalides (variables ADMIN_* / CLIENT_* du .env). Rien n'a été mis en ligne." >&2
-    exit 1
-fi
 
 # 2. Containers créés sans démarrer, .env injecté, puis démarrage.
 # `app` d'abord et seul : au premier montage du volume storage (vide), Docker y
@@ -93,10 +87,11 @@ fi
 # 6. Lien de stockage public
 artisan storage:link 2>/dev/null || true
 
-# 7. Migrations + seeders (idempotents : firstOrCreate / updateOrCreate sur slug)
+# 7. Migrations, puis rôles et permissions de config/roles.php.
+# JAMAIS de seeder ici (règle du projet) : l'ancienne application recréait des locataires à chaque
+# déploiement. Le compte du patron se crée à la main : php artisan compte:definir (deploy/README.md).
 artisan migrate --force
-artisan db:seed --force
-
+artisan roles:synchroniser
 
 # 8. Purge du cache applicatif (entrées d'un déploiement précédent)
 artisan cache:clear
@@ -114,7 +109,7 @@ $COMPOSE exec -T app chown -R www-data:www-data storage bootstrap/cache
 artisan queue:restart
 QUEUE_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 $COMPOSE restart queue
-# Planificateur (purge des messages de contact, tâches planifiées du projet)
+# Planificateur (tâches de nuit, routes/console.php)
 $COMPOSE restart scheduler
 
 # 12. Contrôle de santé (site + worker)

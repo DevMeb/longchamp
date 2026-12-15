@@ -39,11 +39,15 @@ arch('contrôleurs minces : ni base, ni mail, ni HTTP en direct')
 /*
 | Modules métier (app/<Module>/) : aucun ne dépend d'un autre, sauf dépendance déclarée ici.
 | Nouveau module : il est pris en compte automatiquement ; s'il doit en utiliser un autre, le déclarer
-| ci-dessous (l'interface d'administration lit par exemple les messages de contact).
-| Http, Models et Providers sont partagés, pas des modules.
+| ci-dessous. Http, Models et Providers sont partagés, pas des modules.
+|
+| Le socle commun (Auth, Accounts…) n'utilise JAMAIS un module métier : Hôtel, puis Bar, Tabac et PMU
+| doivent pouvoir être retirés ou transmis (décision « appli unique » du 15/12/2026).
 */
 const DEPENDANCES_ENTRE_MODULES = [
-    'Admin' => ['Contact'],
+    'Auth' => [],
+    'Accounts' => [],
+    'Hotel' => [],
 ];
 
 $modules = array_values(array_diff(

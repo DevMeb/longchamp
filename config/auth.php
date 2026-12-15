@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // « Rester connecté » : 180 jours (en minutes), puis le mot de passe est redemandé
+            'remember' => 60 * 24 * 180,
         ],
     ],
 

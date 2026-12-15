@@ -20,19 +20,19 @@ const errorId = useId();
 </script>
 
 <template>
-    <label class="block">
-        <span class="text-sm font-medium text-neutre-700">{{ label }}<span v-if="required" class="text-red-600" aria-hidden="true"> *</span></span>
+    <label class="flex flex-col gap-2">
+        <span class="text-xl font-bold">{{ label }}</span>
         <input
             :type="type"
             :value="modelValue"
             v-bind="$attrs"
             :required="required"
-            class="mt-1 block w-full rounded-sm border px-3 py-2 text-neutre-900 shadow-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-600"
-            :class="error ? 'border-red-400' : 'border-neutre-500'"
+            class="min-h-15 w-full rounded-xl border-2 bg-white px-4 text-xl transition-colors duration-150"
+            :class="error ? 'border-retard' : 'border-champ'"
             :aria-invalid="!!error"
             :aria-describedby="error ? errorId : undefined"
             @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         >
-        <span v-if="error" :id="errorId" class="mt-1 block text-sm text-red-600">{{ error }}</span>
+        <span v-if="error" :id="errorId" role="alert" class="font-bold text-retard">{{ error }}</span>
     </label>
 </template>
