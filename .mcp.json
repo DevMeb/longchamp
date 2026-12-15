@@ -1,0 +1,12 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "make",
+            "args": ["-s", "--no-print-directory", "mcp"]
+        },
+        "playwright": {
+            "command": "make",
+            "args": ["-s", "--no-print-directory", "mcp-navigateur"]
+        }
+    }
+}

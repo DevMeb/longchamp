@@ -1,0 +1,18 @@
+# Analyse statique (Larastan = PHPStan + Laravel). `make lint` la lance ; la CI aussi.
+# Niveau 6 : types, y compris le contenu des tableaux (`array<string, mixed>`, formes de tableau).
+# Pas de baseline : toute erreur se corrige ; une exception se déclare ici, ciblée et commentée.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app/
+        - bootstrap/app.php
+        - config/
+        - database/
+        - routes/
+        - tests/
+    excludePaths:
+        # API arch() de Pest (méthodes magiques que PHPStan ne connaît pas) ; les règles y sont vérifiées par Pest
+        - tests/Unit/ArchitectureTest.php

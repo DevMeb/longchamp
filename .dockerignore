@@ -1,0 +1,56 @@
+# VCS / CI
+.git
+.github
+.gitignore
+
+# Dépendances régénérées dans l'image
+node_modules
+vendor
+
+# Assets construits par le stage vite_builder
+public/build
+public/hot
+bootstrap/ssr
+
+# Secrets et environnements (le .env est injecté au runtime via docker cp)
+.env
+.env.*
+!.env.example
+
+# Dev / tests / docs
+tests
+test-results
+docker-compose*.yml
+Makefile
+*.md
+storage/pail
+
+# Caches Laravel locaux
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+.phpunit.cache
+.phpunit.result.cache
+
+# Rien d'autre que l'application dans l'image
+docs
+deploy
+scripts
+.superpowers
+.claude
+.mcp.json
+boost.json
+phpstan.neon
+rector.php
+vitest.config.ts
+docker/navigateur
+docker/playwright-mcp
+.playwright-mcp
+docker-compose.prod.yml
+deploy.sh
+# Base SQLite de développement local (contient des données)
+database/*.sqlite
+# Fichiers non versionnés posés à la racine (logo source, métadonnées Windows)
+*.jpeg
+*:Zone.Identifier

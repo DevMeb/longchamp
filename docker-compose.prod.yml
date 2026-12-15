@@ -1,0 +1,140 @@
+# Production __NOM_SITE__ (squelette DevMeb/laravel-socle).
+# Le .env du dossier projet fournit les variables ${...} ci-dessous ; deploy.sh
+# l'injecte ensuite dans __PREFIX___app, __PREFIX___queue et __PREFIX___scheduler par `docker cp` (jamais env_file).
+# Seul `web` est sur sites_network (joint par le reverse proxy) : app, queue, scheduler et
+# db restent sur le réseau interne `__PREFIX__`.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: production
+    container_name: __PREFIX___app
+    restart: unless-stopped
+    # @ssr-debut
+    environment:
+      # Adresse du service de rendu serveur ci-dessous (fixe, sans secret : pas dans le .env)
+      INERTIA_SSR_URL: "http://ssr:13714"
+    # @ssr-fin
+    volumes:
+      - __PREFIX___storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - __PREFIX__
+
+  # @ssr-debut
+  # Rendu serveur (SSR) des pages Vue : le HTML envoyé contient déjà le contenu (robots qui
+  # n'exécutent pas le JavaScript). S'il est arrêté, le site fonctionne sans (rendu navigateur).
+  # Application sans pages à référencer : scripts/retirer-ssr.sh retire ce service.
+  ssr:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: ssr
+    container_name: __PREFIX___ssr
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # VPS partagé : une fuite mémoire de Node ne doit pas peser sur les autres sites
+    mem_limit: 256m
+    pids_limit: 100
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13714/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - __PREFIX__
+  # @ssr-fin
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: nginx
+    container_name: __PREFIX___web
+    restart: unless-stopped
+    expose:
+      - "80"
+    volumes:
+      - __PREFIX___storage:/var/www/html/storage
+    depends_on:
+      - app
+    networks:
+      - __PREFIX__
+      - sites_network
+
+  queue:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: production
+    container_name: __PREFIX___queue
+    restart: unless-stopped
+    # www-data : les fichiers écrits dans storage restent lisibles par PHP-FPM
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--tries=5", "--backoff=60", "--timeout=60", "--max-time=3600"]
+    # Laisse le temps au job en cours (envoi SMTP) de se terminer avant SIGKILL
+    stop_grace_period: 30s
+    volumes:
+      - __PREFIX___storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - __PREFIX__
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: production
+    container_name: __PREFIX___scheduler
+    restart: unless-stopped
+    user: www-data
+    # Tâches planifiées (routes/console.php), dont la purge des messages de contact
+    command: ["php", "artisan", "schedule:work"]
+    stop_grace_period: 30s
+    volumes:
+      - __PREFIX___storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - __PREFIX__
+
+  db:
+    image: mysql:8.4.13
+    container_name: __PREFIX___db
+    restart: unless-stopped
+    environment:
+      # MYSQL_ROOT_PASSWORD est aussi lu par la sauvegarde nocturne du VPS
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "${DB_DATABASE}"
+      MYSQL_USER: "${DB_USERNAME}"
+      MYSQL_PASSWORD: "${DB_PASSWORD}"
+    volumes:
+      - __PREFIX___db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - __PREFIX__
+
+volumes:
+  __PREFIX___db_data:
+  __PREFIX___storage:
+
+networks:
+  __PREFIX__:
+    driver: bridge
+  sites_network:
+    external: true
