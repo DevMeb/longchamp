@@ -11,7 +11,9 @@ use App\Hotel\Models\Refund;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,6 +35,14 @@ class HotelServiceProvider extends ServiceProvider
             'hotel.paiement' => Payment::class,
             'hotel.remboursement' => Refund::class,
         ]);
+
+        // Règle de l'hôtel non respectée : retour sur l'écran avec son message, saisie gardée, rien dans les erreurs
+        $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
+            if ($handler instanceof Handler) {
+                $handler->dontReport(HotelRuleException::class);
+                $handler->renderable(fn (HotelRuleException $regle) => back()->withInput()->with('error', $regle->getMessage()));
+            }
+        });
 
         Route::middleware(['web', 'auth', 'can:hotel.acceder'])
             ->prefix('hotel')

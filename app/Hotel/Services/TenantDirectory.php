@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Hotel\Services;
+
+use App\Documents\Models\Document;
+use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\InvoiceKind;
+use App\Hotel\Enums\PayerKind;
+use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Invoice;
+use App\Hotel\Models\Payment;
+use App\Hotel\Models\Refund;
+use App\Hotel\Models\Stay;
+use App\Hotel\Models\StayRoom;
+use Illuminate\Support\Collection;
+
+/** Données des listes de locataires et de la fiche. Dans les listes : prénom et initiale seulement. */
+class TenantDirectory
+{
+    /** @return Collection<int, Stay> Séjours présents, par numéro de chambre */
+    public function present(): Collection
+    {
+        return Stay::query()->where('status', StayStatus::Active)
+            ->with(['person', 'currentOccupation.room.zone', ...Standing::RELATIONS])->get()
+            ->sortBy(fn (Stay $stay): string => $stay->currentOccupation->room->number ?? '', SORT_NATURAL)->values();
+    }
+
+    /** @return Collection<int, Stay> Séjours terminés, le plus récent d'abord */
+    public function gone(): Collection
+    {
+        return Stay::query()->where('status', StayStatus::Ended)
+            ->with(['person', 'occupations.room', ...Standing::RELATIONS])->orderByDesc('end_date')->orderByDesc('id')->get();
+    }
+
+    /** @return list<array<string, mixed>> « On attend de l'argent » : présents en retard, puis partis qui doivent */
+    public function owing(): array
+    {
+        return array_values($this->present()->concat($this->gone())
+            ->map($this->row(...))
+            ->filter(fn (array $ligne): bool => $ligne['retard_cents'] > 0)
+            ->all());
+    }
+
+    /** Nombre de loyers à encaisser dans les 7 jours (échéance d'aujourd'hui comprise). */
+    public function dueThisWeek(): int
+    {
+        $today = HotelCalendar::today();
+
+        return Invoice::valid()->with(Invoice::POUR_CALCULS)
+            ->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $today->addDays(6))->get()
+            ->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0)->count();
+    }
+
+    /** @return array<string, mixed> Ligne d'une liste */
+    public function row(Stay $stay): array
+    {
+        $etat = Standing::of($stay);
+        $parti = $stay->status !== StayStatus::Active;
+        $chambre = ($parti ? $stay->occupations->sortBy('from_date')->last() : $stay->currentOccupation)?->room->number;
+
+        return [
+            'id' => $stay->id,
+            'nom' => $stay->person->shortName(),
+            'chambre' => $chambre,
+            'parti' => $parti,
+            'detail' => $parti
+                ? 'Parti le '.($stay->end_date === null ? '?' : FrenchDates::full($stay->end_date)).($chambre === null ? '' : " · ch. {$chambre}")
+                : 'Depuis '.$stay->start_date->locale('fr')->isoFormat('MMMM YYYY'),
+            'retard_cents' => $parti ? $etat->balance : $etat->late,
+            'a_payer_cents' => $etat->fromTenant(),
+            'caf_cents' => $etat->fromCaf,
+        ];
+    }
+
+    /** @return array<string, mixed> Fiche d'un locataire */
+    public function sheet(Stay $stay): array
+    {
+        $stay->load(['person', 'occupations.room.zone', 'deposit', ...Standing::RELATIONS]);
+        $stay->invoices->each->setRelation('stay', $stay);
+        $today = HotelCalendar::today();
+        $etat = Standing::of($stay);
+        $loyer = $stay->rentOn($today) ?? $stay->rents->first();
+        $occupation = $stay->occupations->sortBy([['from_date', 'asc'], ['id', 'asc']])->last();
+        $caf = $stay->cafStatusOn($today);
+        $habituel = $caf === CafStatus::PaidToHotel ? $stay->usualCafAmount() : null;
+        $courante = $stay->invoices->last(fn (Invoice $f): bool => $f->cancelled_at === null && $f->kind === InvoiceKind::Rent && $f->period_start->lte($today))
+            ?? $stay->invoices->first(fn (Invoice $f): bool => $f->cancelled_at === null && $f->kind === InvoiceKind::Rent);
+        $prochainLoyer = $stay->rents->last();
+
+        return [
+            ...$this->row($stay),
+            'prenom' => $stay->person->first_name,
+            'nom_complet' => $stay->person->fullName(),
+            'telephone' => $stay->person->phone,
+            'zone' => $occupation?->room->zone->name,
+            'caf' => $caf->value,
+            'solde_cents' => $etat->balance,
+            'trop_percu_cents' => $etat->credit,
+            'a_decider_cents' => $etat->undecided,
+            'loyer' => [
+                'cents' => $loyer?->amount_cents,
+                'personnes' => $loyer?->occupants,
+                'jour' => $stay->billing_day,
+                'arrivee' => FrenchDates::full($stay->start_date),
+                'caution_cents' => $stay->deposit?->amount_cents,
+                'caf_habituel_cents' => $habituel,
+                'part_habituelle_cents' => $habituel === null || $loyer === null ? null : max(0, $loyer->amount_cents - $habituel),
+                'prevu' => $prochainLoyer !== null && $prochainLoyer->effective_from->gt($today)
+                    ? ['cents' => $prochainLoyer->amount_cents, 'des' => FrenchDates::full($prochainLoyer->effective_from)]
+                    : null,
+            ],
+            'ce_mois' => $courante === null ? null : [
+                'periode' => FrenchDates::period($courante->period_start, $courante->period_end),
+                'loyer_cents' => $courante->total(),
+                'locataire_cents' => $courante->paid() - $courante->paid(PayerKind::Caf),
+                'caf_cents' => $courante->paid(PayerKind::Caf),
+                'reste_cents' => $courante->remaining(),
+            ],
+            'paiements' => $stay->payments->reverse()->map(fn (Payment $p): array => $this->payment($p))->values()->all(),
+            'remboursements' => Refund::where('stay_id', $stay->id)->whereNull('cancelled_at')->orderByDesc('id')->get()
+                ->map(fn (Refund $r): array => ['id' => $r->id, 'cents' => $r->amount_cents, 'date' => FrenchDates::full($r->refunded_on)])->all(),
+            'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
+            'identite' => Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])->exists(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function payment(Payment $payment): array
+    {
+        return [
+            'id' => $payment->id,
+            'cents' => $payment->amount_cents,
+            'qui' => $payment->payer_kind === PayerKind::Caf ? 'CAF' : 'Locataire',
+            'comment' => $payment->method === PaymentMethod::Cash ? 'Espèces' : 'Virement',
+            'date' => FrenchDates::full($payment->received_on),
+            'annule' => $payment->cancelled_at !== null,
+            'recu' => $payment->receipt_number,
+        ];
+    }
+
+    /** @return array<string, mixed> Ligne d'une liste de factures */
+    public function invoiceRow(Invoice $invoice): array
+    {
+        $today = HotelCalendar::today();
+        $occupation = $invoice->stay->occupations->sortBy([['from_date', 'asc'], ['id', 'asc']])
+            ->last(fn (StayRoom $ligne): bool => $ligne->from_date->lte($invoice->period_start)) ?? $invoice->stay->occupations->first();
+
+        return [
+            'id' => $invoice->id,
+            'numero' => $invoice->number,
+            'nom' => $invoice->stay->person->shortName(),
+            'chambre' => $occupation?->room->number,
+            'titre' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : ucfirst($invoice->period_start->locale('fr')->isoFormat('MMMM YYYY')),
+            'periode' => $invoice->kind === InvoiceKind::OpeningBalance ? null : FrenchDates::period($invoice->period_start, $invoice->period_end),
+            'echeance' => FrenchDates::day($invoice->due_date),
+            'total_cents' => $invoice->total(),
+            'reste_cents' => $invoice->remaining(),
+            'caf_cents' => $invoice->paid(PayerKind::Caf),
+            'etat' => match (true) {
+                $invoice->cancelled_at !== null => 'annulee',
+                $invoice->remaining() === 0 => 'payee',
+                Standing::expectedFromCaf($invoice->stay, $invoice, $today) === $invoice->remaining() => 'caf',
+                $invoice->isLate($today) => 'retard',
+                default => 'a_payer',
+            },
+        ];
+    }
+}

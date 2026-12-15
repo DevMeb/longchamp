@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Hotel\Http\Requests;
+
+use App\Hotel\Enums\PayerKind;
+use App\Hotel\Enums\PaymentMethod;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Rule;
+
+class PaymentRequest extends HotelRequest
+{
+    /** @return array<string, ValidationRule|array<mixed>|string> */
+    public function rules(): array
+    {
+        return [
+            'qui' => ['required', Rule::in([PayerKind::Tenant->value, PayerKind::Caf->value])],
+            'montant' => ['bail', 'required', $this->montant()],
+            'comment' => ['bail', 'required_if:qui,tenant', 'nullable', Rule::enum(PaymentMethod::class)],
+            'cle' => ['required', 'uuid'],
+        ];
+    }
+
+    public function payerKind(): PayerKind
+    {
+        return PayerKind::from((string) $this->validated('qui'));
+    }
+
+    /** La CAF paie toujours par virement. */
+    public function paymentMethod(): PaymentMethod
+    {
+        return $this->payerKind() === PayerKind::Caf ? PaymentMethod::Transfer : PaymentMethod::from((string) $this->validated('comment'));
+    }
+}

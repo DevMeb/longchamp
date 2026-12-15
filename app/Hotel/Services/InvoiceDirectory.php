@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Hotel\Services;
+
+use App\Hotel\Enums\InvoiceKind;
+use App\Hotel\Enums\PayerKind;
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Invoice;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+
+/** Données des écrans Factures. */
+class InvoiceDirectory
+{
+    private const array RELATIONS = ['lines', 'allocations.payment', 'stay.person', 'stay.occupations.room.zone', 'stay.payments', 'stay.cafStatuses'];
+
+    public function __construct(private readonly TenantDirectory $tenants) {}
+
+    /**
+     * Factures dont l'échéance tombe dans un mois. Sur le mois en cours, les impayées plus anciennes
+     * s'ajoutent : une dette ne doit pas se cacher dans un mois passé.
+     *
+     * @return array<string, mixed>
+     */
+    public function month(string $mois): array
+    {
+        $ceMois = HotelCalendar::today()->startOfMonth();
+        $debut = preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $mois) === 1 ? CarbonImmutable::parse("{$mois}-01", 'UTC') : $ceMois;
+
+        $factures = Invoice::with(self::RELATIONS)
+            ->when(
+                $debut->equalTo($ceMois),
+                fn (Builder $query) => $query->whereDate('due_date', '<=', $debut->endOfMonth()),
+                fn (Builder $query) => $query->whereDate('due_date', '>=', $debut)->whereDate('due_date', '<=', $debut->endOfMonth()),
+            )
+            ->orderBy('due_date')->orderBy('id')->get()
+            ->filter(fn (Invoice $f): bool => $f->due_date->gte($debut) || $f->remaining() > 0)
+            ->map(fn (Invoice $f): array => [...$this->tenants->invoiceRow($f), 'ancienne' => $f->due_date->lt($debut)]);
+
+        return [
+            'mois' => ucfirst($debut->locale('fr')->isoFormat('MMMM YYYY')),
+            'precedent' => $debut->subMonth()->format('Y-m'),
+            'suivant' => $debut->addMonth()->format('Y-m'),
+            'pas_payees' => $factures->whereIn('etat', ['retard', 'a_payer', 'caf'])->values()->all(),
+            'payees' => $factures->where('etat', 'payee')->values()->all(),
+            'annulees' => $factures->where('etat', 'annulee')->values()->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function describe(Invoice $invoice): array
+    {
+        $invoice->load(self::RELATIONS);
+        $parCaf = $invoice->paid(PayerKind::Caf);
+        $refaite = $invoice->cancelled_at === null ? null : Invoice::valid()
+            ->where('stay_id', $invoice->stay_id)->where('kind', $invoice->kind)->whereDate('period_start', $invoice->period_start)->first();
+
+        return [
+            ...$this->tenants->invoiceRow($invoice),
+            'sejour' => $invoice->stay_id,
+            'present' => $invoice->stay->status === StayStatus::Active,
+            'prenom' => $invoice->stay->person->first_name,
+            'libelle' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Montant' : 'Loyer',
+            'locataire_cents' => $invoice->paid() - $parCaf,
+            'corrigeable' => $invoice->cancelled_at === null && $invoice->paid() === 0,
+            'annulee_le' => $invoice->cancelled_at === null ? null : FrenchDates::full($invoice->cancelled_at->setTimezone(config('site.timezone'))),
+            'motif' => $invoice->cancel_reason,
+            'refaite' => $refaite === null ? null : ['id' => $refaite->id, 'numero' => $refaite->number],
+        ];
+    }
+}

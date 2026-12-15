@@ -6,10 +6,12 @@ use App\Documents\Models\Document;
 use App\Hotel\Enums\OverpaymentDecision;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Policies\HotelPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property array<string, mixed>|null $print_data
  */
 #[Table('hotel_payments')]
+#[UsePolicy(HotelPolicy::class)]
 #[Fillable(['stay_id', 'payer_kind', 'organization_id', 'amount_cents', 'method', 'received_on', 'receipt_number', 'note', 'overpayment_decision', 'kept_cents', 'print_data', 'submission_key', 'cancelled_at'])]
 class Payment extends Model
 {

@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Hotel\Actions;
+
+use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Http\Requests\CheckInRequest;
+use App\Hotel\Models\Person;
+use App\Hotel\Models\Room;
+use App\Hotel\Models\Stay;
+use App\Hotel\Services\HotelCalendar;
+use Illuminate\Support\Facades\DB;
+
+/** Enregistre le formulaire « Faire entrer » d'un bloc : fiche de la personne, photo, séjour. */
+class CheckInFromForm
+{
+    public function __construct(
+        private readonly CheckIn $checkIn,
+        private readonly ResumeStay $resumeStay,
+        private readonly StoreIdentityPhoto $storeIdentityPhoto,
+    ) {}
+
+    public function handle(CheckInRequest $form): Stay
+    {
+        return DB::transaction(function () use ($form): Stay {
+            $telephone = $form->validated('telephone');
+            $person = $form->validated('personne_id') === null
+                ? Person::create(['first_name' => trim((string) $form->validated('prenom')), 'last_name' => trim((string) $form->validated('nom'))])
+                : Person::findOrFail($form->validated('personne_id'));
+            if (filled($telephone)) {
+                $person->update(['phone' => $telephone]);
+            }
+
+            $room = Room::where('number', $form->validated('chambre'))->sole();
+            $caf = CafStatus::from((string) $form->validated('caf'));
+            $date = $form->day('date') ?? HotelCalendar::today();
+            $personnes = (int) $form->validated('personnes');
+            $loyer = $form->cents('loyer');
+
+            $stay = $form->boolean('deja_la')
+                ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $form->cents('doit'), $form->cents('caution'))
+                : $this->checkIn->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution'), $loyer, PaymentMethod::from((string) $form->validated('comment')));
+
+            $photo = $form->file('identite');
+            if ($photo !== null) {
+                $this->storeIdentityPhoto->handle($person, (string) $photo->get());
+            }
+
+            return $stay;
+        });
+    }
+}

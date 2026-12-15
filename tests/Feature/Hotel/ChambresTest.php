@@ -93,8 +93,12 @@ it('ouvre le carnet d’une chambre : occupant, prix proposé et anciens locatai
         ->where('chambre.zone', '2e étage')
         ->where('chambre.equipement', 'WC dans la chambre')
         ->where('chambre.prix_seul_cents', 75_000)
-        ->where('chambre.occupant', ['nom' => 'Brigitte V.', 'loyer_cents' => 65_000, 'depuis' => '3 févr. 2026'])
-        ->where('historique', [['nom' => 'Jean P.', 'periode' => 'mars 2025 → janv. 2026', 'loyer_cents' => 60_000]]));
+        ->where('chambre.occupant.nom', 'Brigitte V.')
+        ->where('chambre.occupant.loyer_cents', 65_000)
+        ->where('chambre.occupant.depuis', '3 févr. 2026')
+        ->where('historique.0.nom', 'Jean P.')
+        ->where('historique.0.periode', 'mars 2025 → janv. 2026')
+        ->where('historique.0.loyer_cents', 60_000));
 });
 
 it('répond 404 pour une chambre inconnue', function () {

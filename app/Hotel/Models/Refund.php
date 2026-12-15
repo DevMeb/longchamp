@@ -3,11 +3,16 @@
 namespace App\Hotel\Models;
 
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Policies\HotelPolicy;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 
+/** @property CarbonImmutable $refunded_on */
 #[Table('hotel_refunds')]
+#[UsePolicy(HotelPolicy::class)]
 #[Fillable(['stay_id', 'payment_id', 'amount_cents', 'method', 'refunded_on', 'reason', 'cancelled_at'])]
 class Refund extends Model
 {

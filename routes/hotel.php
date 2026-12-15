@@ -1,8 +1,15 @@
 <?php
 
+use App\Hotel\Http\Controllers\ChangeStayController;
+use App\Hotel\Http\Controllers\CheckInController;
+use App\Hotel\Http\Controllers\DocumentController;
 use App\Hotel\Http\Controllers\HomeController;
+use App\Hotel\Http\Controllers\InvoiceController;
+use App\Hotel\Http\Controllers\OverpaymentController;
+use App\Hotel\Http\Controllers\PaymentController;
 use App\Hotel\Http\Controllers\RoomController;
 use App\Hotel\Http\Controllers\RoomPriceController;
+use App\Hotel\Http\Controllers\TenantController;
 use Illuminate\Support\Facades\Route;
 
 // Chargé par App\Hotel\HotelServiceProvider : préfixe /hotel, noms hotel.*, connexion et permission exigées.
@@ -13,6 +20,32 @@ Route::get('/chambres/{room}', [RoomController::class, 'show'])->name('chambres.
 Route::get('/chambres/{room}/prix', [RoomPriceController::class, 'edit'])->name('chambres.prix.edit');
 Route::put('/chambres/{room}/prix', [RoomPriceController::class, 'update'])->name('chambres.prix.update');
 
-// Onglets en attendant leurs écrans (étape 3)
-Route::inertia('/factures', 'Hotel/EnPreparation', ['titre' => 'Factures'])->name('factures');
-Route::inertia('/locataires', 'Hotel/EnPreparation', ['titre' => 'Locataires'])->name('locataires');
+Route::get('/entrer', [CheckInController::class, 'create'])->name('entrer.create');
+Route::post('/entrer', [CheckInController::class, 'store'])->name('entrer.store');
+Route::get('/entrer/{stay}/termine', [CheckInController::class, 'done'])->name('entrer.termine');
+
+Route::get('/encaisser', [PaymentController::class, 'create'])->name('encaisser');
+Route::get('/caf', [PaymentController::class, 'createCaf'])->name('caf');
+Route::get('/paiements/{payment}', [PaymentController::class, 'show'])->name('paiements.show');
+Route::post('/paiements/{payment}/annuler', [PaymentController::class, 'cancel'])->name('paiements.annuler');
+Route::get('/paiements/{payment}/recu', [DocumentController::class, 'receipt'])->name('paiements.recu');
+Route::post('/remboursements/{refund}/annuler', [OverpaymentController::class, 'cancelRefund'])->name('remboursements.annuler');
+
+Route::get('/factures', [InvoiceController::class, 'index'])->name('factures.index');
+Route::get('/factures/{invoice}', [InvoiceController::class, 'show'])->name('factures.show');
+Route::put('/factures/{invoice}', [InvoiceController::class, 'update'])->name('factures.update');
+Route::post('/factures/{invoice}/annuler', [InvoiceController::class, 'cancel'])->name('factures.annuler');
+Route::post('/factures/{invoice}/refaire', [InvoiceController::class, 'redo'])->name('factures.refaire');
+Route::get('/factures/{invoice}/pdf', [DocumentController::class, 'invoice'])->name('factures.pdf');
+
+Route::prefix('locataires')->name('locataires.')->group(function () {
+    Route::get('/', [TenantController::class, 'index'])->name('index');
+    Route::get('/{stay}', [TenantController::class, 'show'])->name('show');
+    Route::get('/{stay}/identite', [DocumentController::class, 'identity'])->name('identite');
+    Route::post('/{stay}/paiements', [PaymentController::class, 'store'])->name('paiements.store');
+    Route::post('/{stay}/trop-percu', [OverpaymentController::class, 'store'])->name('trop_percu');
+    Route::get('/{stay}/{quoi}', [ChangeStayController::class, 'edit'])->whereIn('quoi', ['loyer', 'chambre', 'caf'])->name('modifier');
+    Route::put('/{stay}/loyer', [ChangeStayController::class, 'rent'])->name('loyer.update');
+    Route::put('/{stay}/chambre', [ChangeStayController::class, 'room'])->name('chambre.update');
+    Route::put('/{stay}/caf', [ChangeStayController::class, 'caf'])->name('caf.update');
+});
