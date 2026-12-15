@@ -9,12 +9,15 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
 - **Spécifications (elles font foi)** : `~/DevMeb/docs/specs/hotel-LIRE-EN-PREMIER.md`, puis `hotel-social-plan-lots.md` pour l'étape en cours. Maquettes : `specs/hotel-maquettes/ecrans/` (libellés à reprendre tels quels).
 - **Domaine métier** : hôtel social de 15 chambres. Vocabulaire du patron, à l'écran comme dans les messages : locataire, chambre, faire entrer, faire sortir, encaisser, doit, payé, CAF. Jamais : bail, statut, brouillon.
 - **Modules** (`app/<Module>/`) :
-  - socle commun : `Auth` (connexion), `Accounts` (comptes, rôles, permissions) ; réglages, numérotation, documents, alertes et journal s'ajouteront au même niveau ;
+  - socle commun : `Auth` (connexion), `Accounts` (comptes, rôles, permissions), `Activity` (journal : `LogActivity`, dans la même transaction que le changement), `Money` (lecture et affichage des montants) ; réglages, numérotation, documents et alertes s'ajouteront au même niveau ;
   - `Hotel` : tout passe par `HotelServiceProvider` (routes `/hotel`, permission `hotel.acceder`), tables préfixées `hotel_`. Le socle ne dépend **jamais** de lui (`ArchitectureTest`) : Bar, Tabac et PMU viendront, et chaque module doit pouvoir être retiré.
 - **Règles propres au projet** :
   - **jamais de seeder en production** : `deploy.sh` n'en lance pas, `db:seed` y est interdit (`AppServiceProvider`), `DatabaseSeeder` refuse de tourner (`ProductionTest`) ;
   - **aucune donnée réelle** dans le code, les seeders, les tests, les captures ou les rapports ;
   - comptes : `php artisan compte:definir` (mot de passe demandé au clavier, 14 caractères au moins), jamais dans le `.env` ; rôles et permissions : `config/roles.php`, appliqués par `roles:synchroniser` à chaque déploiement ;
+  - chambres : `php artisan chambres:saisir` (CSV fourni par Mehdi, hors du dépôt ; contrôle seul sans `--enregistrer`) ; ensuite seul le prix proposé change ;
+  - dates de la base comparées à `HotelCalendar::today()`, jamais à `now()` (décalage d'un jour avec Paris) ;
+  - écran avec un formulaire : `<HotelLayout formulaire>` (pas de barre du bas sur téléphone) ;
   - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;
   - le service worker (`public/sw.js`) ne met jamais en cache une page ou une donnée de l'application ;
   - chaque nouvel écran s'ajoute à `tests/Browser/AffichageTelephoneTest.php` (375 et 390 px sans défilement horizontal).

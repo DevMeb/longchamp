@@ -47,7 +47,9 @@ arch('contrôleurs minces : ni base, ni mail, ni HTTP en direct')
 const DEPENDANCES_ENTRE_MODULES = [
     'Auth' => [],
     'Accounts' => [],
-    'Hotel' => [],
+    'Activity' => [],
+    'Money' => [],
+    'Hotel' => ['Activity', 'Money'],
 ];
 
 $modules = array_values(array_diff(

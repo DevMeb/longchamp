@@ -6,6 +6,8 @@
 !.env.production.example
 .phpactor.json
 .phpunit.result.cache
+# Vraies valeurs de l'hôtel (saisie des chambres) : jamais dans le dépôt
+*.csv
 /.codex
 /.cursor/
 /.idea

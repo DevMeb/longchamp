@@ -15,7 +15,8 @@ export interface LienMenu {
     icone: NomIcone;
 }
 
-const props = defineProps<{ titre: string; activite: string; liens: LienMenu[] }>();
+// formulaire : sur téléphone, pas de barre du bas, pour que le bouton principal reste visible (maquettes)
+const props = defineProps<{ titre: string; activite: string; liens: LienMenu[]; formulaire?: boolean }>();
 
 const page = usePage();
 const chemin = computed(() => page.url.split('?')[0] ?? '/');
@@ -52,7 +53,8 @@ const actif = computed(
 
             <nav
                 aria-label="Menu"
-                class="sticky bottom-0 grid auto-cols-fr grid-flow-col border-t-2 border-bordure bg-white px-1 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-1.5 md:static md:order-1 md:flex md:w-56 md:flex-col md:gap-1 md:border-r-2 md:border-t-0 md:p-3"
+                class="sticky bottom-0 auto-cols-fr grid-flow-col border-t-2 border-bordure bg-white px-1 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-1.5 md:static md:order-1 md:flex md:w-56 md:flex-col md:gap-1 md:border-r-2 md:border-t-0 md:p-3"
+                :class="formulaire ? 'hidden' : 'grid'"
             >
                 <Link
                     v-for="lien in liens"
