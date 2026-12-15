@@ -205,6 +205,28 @@ it('refait une facture annulée par erreur, avec un nouveau numéro et l’argen
         ->and(fn () => app(RedoInvoice::class)->handle($annulee))->toThrow(HotelRuleException::class, 'déjà une autre facture');
 });
 
+it('refait une facture au loyer et à la chambre changés depuis son annulation', function () {
+    $stay = entrer(room: Room::factory()->create(['number' => '4']));
+    nuitDu('2027-02-07');
+    $fevrier = $stay->invoices()->reorder('id', 'desc')->firstOrFail();
+    app(CancelInvoice::class)->handle($fevrier, 'Erreur');
+    travelTo('2027-02-08 09:00:00 UTC');
+    app(ChangeRoom::class)->handle($stay, Room::factory()->create(['number' => '7']), 50_000);
+
+    $refaite = app(RedoInvoice::class)->handle($fevrier);
+
+    expect($refaite->lines()->sole()->only(['label', 'amount_cents']))->toBe(['label' => 'Loyer chambre 7 · du 12 février au 11 mars 2027', 'amount_cents' => 50_000]);
+});
+
+it('garde le nombre de personnes prévu quand on change de chambre', function () {
+    $stay = entrer();
+    app(ChangeRent::class)->handle($stay, 50_000, 2);
+    app(ChangeRoom::class)->handle($stay, Room::factory()->create(), 52_000);
+
+    $loyer = $stay->refresh()->rentOn(jour('2027-02-12'));
+    expect($loyer?->occupants)->toBe(2)->and($loyer?->amount_cents)->toBe(52_000);
+});
+
 it('ne refait pas une facture qui n’est pas annulée', function () {
     entrer();
 

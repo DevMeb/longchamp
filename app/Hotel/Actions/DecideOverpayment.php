@@ -12,7 +12,10 @@ use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
 use Illuminate\Support\Facades\DB;
 
-/** Choix du patron pour tout l'argent en trop d'un séjour : le déduire de la suite, ou le rendre. */
+/**
+ * Choix du patron pour tout l'argent en trop d'un séjour : le déduire de la suite, ou le rendre. Le choix
+ * porte sur le montant du jour : de l'argent libéré plus tard (facture annulée) demandera un nouveau choix.
+ */
 class DecideOverpayment
 {
     public function __construct(
@@ -34,17 +37,21 @@ class DecideOverpayment
             }
 
             foreach ($payments as $payment) {
+                $enTrop = $payment->surplus();
                 if ($decision === OverpaymentDecision::Refunded) {
                     Refund::create([
                         'stay_id' => $stay->id,
                         'payment_id' => $payment->id,
-                        'amount_cents' => $payment->surplus(),
+                        'amount_cents' => $enTrop,
                         'method' => $method,
                         'refunded_on' => HotelCalendar::today(),
                         'reason' => 'overpayment',
                     ]);
                 }
-                $payment->update(['overpayment_decision' => $decision]);
+                $payment->update([
+                    'overpayment_decision' => $decision,
+                    'kept_cents' => $decision === OverpaymentDecision::Keep ? $enTrop : 0,
+                ]);
             }
 
             $this->allocatePayments->handle($stay);

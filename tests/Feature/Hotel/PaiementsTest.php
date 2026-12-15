@@ -3,10 +3,12 @@
 use App\Activity\Models\ActivityEntry;
 use App\Hotel\Actions\CancelInvoice;
 use App\Hotel\Actions\CancelPayment;
+use App\Hotel\Actions\CancelRefund;
 use App\Hotel\Actions\ChangeCafStatus;
 use App\Hotel\Actions\CheckIn;
 use App\Hotel\Actions\DecideOverpayment;
 use App\Hotel\Actions\RecordPayment;
+use App\Hotel\Actions\RedoInvoice;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\OverpaymentDecision;
 use App\Hotel\Enums\PayerKind;
@@ -92,6 +94,58 @@ it('[16] note l’argent rendu, qui ne sert plus à aucune facture', function ()
         ->and($stay->credit())->toBe(0)
         ->and(Refund::sole()->amount_cents)->toBe(10_000)
         ->and(fn () => app(CancelPayment::class)->handle(Payment::latest('id')->firstOrFail()))->toThrow(HotelRuleException::class);
+});
+
+it('[16] ne garde que le montant décidé : une facture annulée plus tard rend l’argent au choix du patron', function () {
+    $stay = entrer();
+    nuitDu('2027-02-07');
+    payer($stay, 50_000);
+    app(DecideOverpayment::class)->handle($stay, OverpaymentDecision::Keep, 5_000);
+
+    app(CancelInvoice::class)->handle($stay->invoices()->reorder('id', 'desc')->firstOrFail(), 'Essai');
+    $stay->refresh();
+    expect($stay->credit())->toBe(50_000)->and($stay->undecidedCredit())->toBe(45_000);
+
+    nuitDu('2027-03-07');
+    expect(restes($stay))->toBe([0, 0, 40_000])->and($stay->credit())->toBe(45_000)->and($stay->undecidedCredit())->toBe(45_000);
+});
+
+it('refait une facture annulée avec son argent, même si une partie était gardée pour la suivante', function () {
+    $stay = entrer();
+    nuitDu('2027-02-07');
+    payer($stay, 50_000);
+    app(DecideOverpayment::class)->handle($stay, OverpaymentDecision::Keep, 5_000);
+    nuitDu('2027-03-07');
+    $fevrier = $stay->invoices()->whereDate('period_start', '2027-02-12')->sole();
+
+    app(CancelInvoice::class)->handle($fevrier, 'Mauvais bouton');
+    $refaite = app(RedoInvoice::class)->handle($fevrier);
+
+    $stay->refresh();
+    expect(Invoice::findOrFail($refaite->id)->remaining())->toBe(0)
+        ->and($stay->balance())->toBe(40_000)
+        ->and($stay->credit())->toBe(0);
+});
+
+it('garde l’avance annoncée à l’écran au moment du paiement', function () {
+    $stay = entrer();
+    app(RecordPayment::class)->handle($stay, PayerKind::Tenant, 20_000, PaymentMethod::Transfer, keepSurplus: true);
+    expect($stay->refresh()->undecidedCredit())->toBe(0)->and($stay->credit())->toBe(20_000);
+
+    nuitDu('2027-02-07');
+    expect(restes($stay))->toBe([0, 25_000])->and($stay->credit())->toBe(0);
+});
+
+it('annule un remboursement noté par erreur : le patron choisit à nouveau', function () {
+    $stay = entrer();
+    $paiement = payer($stay, 10_000);
+    app(DecideOverpayment::class)->handle($stay, OverpaymentDecision::Refunded, 10_000);
+
+    app(CancelRefund::class)->handle(Refund::sole());
+    expect($stay->refresh()->undecidedCredit())->toBe(10_000);
+
+    app(CancelPayment::class)->handle($paiement);
+    expect($stay->refresh()->credit())->toBe(0);
 });
 
 it('refuse une décision prise sur un montant qui a changé (double appui)', function () {
@@ -262,6 +316,17 @@ it('n’enregistre qu’un paiement pour un double appui', function () {
     expect($envoyer()->id)->toBe($envoyer()->id)->and(Payment::where('submission_key', $cle)->count())->toBe(1);
 });
 
+it('ne confond pas un nouveau paiement avec l’ancien envoyé par le même formulaire', function () {
+    $stay = sejourEnRetard();
+    $cle = '3f0c5a52-0d0b-4c7e-9f0f-0a4f6f1f2b11';
+    $envoyer = fn (int $cents) => app(RecordPayment::class)->handle($stay, PayerKind::Tenant, $cents, PaymentMethod::Cash, submissionKey: $cle);
+    $faux = $envoyer(4_500);
+
+    expect(fn () => $envoyer(45_000))->toThrow(HotelRuleException::class);
+    app(CancelPayment::class)->handle($faux);
+    expect(fn () => $envoyer(4_500))->toThrow(HotelRuleException::class);
+});
+
 it('refuse un paiement nul ou daté dans le futur', function () {
     $stay = entrer();
 
@@ -274,7 +339,7 @@ it('[43] trace paiements, annulations et remboursements, sans donnée personnell
     app(CancelPayment::class)->handle(payer($stay, 5_000));
     payer($stay, 5_000);
     app(DecideOverpayment::class)->handle($stay, OverpaymentDecision::Refunded, 5_000);
-    app(CancelInvoice::class)->handle(Invoice::sole(), 'Essai');
+    app(CancelInvoice::class)->handle(Invoice::sole(), 'Motif avec Nomsecret');
 
     expect(ActivityEntry::pluck('action')->unique()->all())->toContain(
         'hotel.sejour.entree', 'hotel.paiement.recu', 'hotel.paiement.annule', 'hotel.trop_percu.refunded', 'hotel.facture.annulee',

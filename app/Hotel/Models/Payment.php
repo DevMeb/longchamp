@@ -24,9 +24,10 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property OverpaymentDecision|null $overpayment_decision
  * @property CarbonImmutable $received_on
  * @property CarbonImmutable|null $cancelled_at
+ * @property array<string, mixed>|null $print_data
  */
 #[Table('hotel_payments')]
-#[Fillable(['stay_id', 'payer_kind', 'organization_id', 'amount_cents', 'method', 'received_on', 'receipt_number', 'note', 'overpayment_decision', 'submission_key', 'cancelled_at'])]
+#[Fillable(['stay_id', 'payer_kind', 'organization_id', 'amount_cents', 'method', 'received_on', 'receipt_number', 'note', 'overpayment_decision', 'kept_cents', 'print_data', 'submission_key', 'cancelled_at'])]
 class Payment extends Model
 {
     /** Relations nécessaires au calcul du trop-perçu. */
@@ -79,6 +80,18 @@ class Payment extends Model
         return $this->amount_cents - (int) $utilise - (int) $rendu;
     }
 
+    /** Part de l'argent en trop gardée pour les prochaines factures, par décision du patron. */
+    public function kept(): int
+    {
+        return min($this->kept_cents, $this->surplus());
+    }
+
+    /** Argent en trop sur lequel le patron n'a encore rien décidé. */
+    public function undecided(): int
+    {
+        return $this->surplus() - $this->kept();
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -88,6 +101,7 @@ class Payment extends Model
             'overpayment_decision' => OverpaymentDecision::class,
             'received_on' => 'immutable_date',
             'cancelled_at' => 'immutable_datetime',
+            'print_data' => 'array',
         ];
     }
 }

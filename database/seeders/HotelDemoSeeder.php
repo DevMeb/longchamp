@@ -8,6 +8,7 @@ use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\BillingPeriod;
 use App\Hotel\Services\HotelCalendar;
+use App\Settings\Models\Establishment;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -22,6 +23,11 @@ class HotelDemoSeeder extends Seeder
         if (app()->isProduction()) {
             throw new RuntimeException('Seeders interdits en production.');
         }
+
+        Establishment::current()->update([
+            'name' => 'Le Longchamp · Hôtel (FICTIF)', 'address' => '1 rue Fictive, 75000 Paris', 'phone' => '01 00 00 00 00',
+            'siret' => '000 000 000 00000', 'vat_notice' => 'Mention TVA fictive',
+        ]);
 
         $wc = ['private_wc' => true];
         $partage = ['shared_kitchen_wc' => true];

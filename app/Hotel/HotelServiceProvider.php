@@ -7,6 +7,7 @@ use App\Hotel\Console\ImportRoomsCommand;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
+use App\Hotel\Models\Refund;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
 use Illuminate\Console\Scheduling\Schedule;
@@ -30,6 +31,7 @@ class HotelServiceProvider extends ServiceProvider
             'hotel.sejour' => Stay::class,
             'hotel.facture' => Invoice::class,
             'hotel.paiement' => Payment::class,
+            'hotel.remboursement' => Refund::class,
         ]);
 
         Route::middleware(['web', 'auth', 'can:hotel.acceder'])

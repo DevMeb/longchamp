@@ -25,9 +25,10 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property CarbonImmutable $issue_date
  * @property CarbonImmutable $due_date
  * @property CarbonImmutable|null $cancelled_at
+ * @property array<string, mixed>|null $print_data
  */
 #[Table('hotel_invoices')]
-#[Fillable(['number', 'stay_id', 'bill_to', 'organization_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'kind', 'cancelled_at', 'cancel_reason'])]
+#[Fillable(['number', 'stay_id', 'bill_to', 'organization_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'kind', 'cancelled_at', 'cancel_reason', 'print_data'])]
 class Invoice extends Model
 {
     /** Relations nécessaires aux calculs : les charger pour une liste. */
@@ -97,6 +98,7 @@ class Invoice extends Model
             'issue_date' => 'immutable_date',
             'due_date' => 'immutable_date',
             'cancelled_at' => 'immutable_datetime',
+            'print_data' => 'array',
         ];
     }
 }

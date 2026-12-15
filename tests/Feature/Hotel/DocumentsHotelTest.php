@@ -1,13 +1,16 @@
 <?php
 
 use App\Documents\Models\Document;
+use App\Hotel\Actions\CancelPayment;
 use App\Hotel\Actions\CorrectInvoice;
+use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
 use App\Hotel\Services\HotelDocuments;
 use App\Settings\Models\Establishment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\artisan;
@@ -66,19 +69,43 @@ it('n’expose aucune adresse publique pour les documents', function () {
     get('/storage/'.Document::firstOrFail()->path)->assertNotFound();
 });
 
-it('écrit la facture et le reçu avec les bonnes informations, sans date de naissance', function () {
-    $stay = entrer(45_050, person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
-    $facture = Invoice::with(Invoice::POUR_CALCULS)->sole();
-    $commun = ['etablissement' => Establishment::current(), 'signature' => null, 'cachet' => null, 'locataire' => $stay->person->fullName()];
+it('imprime la facture et le reçu d’arrivée avec les bonnes informations, sans date de naissance', function () {
+    entrer(45_050, person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+    $commun = ['etablissement' => Establishment::current(), 'signature' => null, 'cachet' => null];
 
-    $texte = view('pdf.facture', [...$commun, 'facture' => $facture, 'chambre' => 'Chambre 3', 'parCaf' => 0, 'parLocataire' => 45_050])->render();
-    expect($texte)->toContain('N° 2027-0001')->toContain('Léa Martin')->toContain('450,50')
+    $facture = view('pdf.facture', [...$commun, ...Invoice::sole()->print_data ?? []])->render();
+    expect($facture)->toContain('N° 2027-0001')->toContain('Léa Martin')->toContain("450,50\u{00A0}€")
         ->toContain('du 12 janvier au 11 février 2027')->toContain('SIRET 12345678900011')->toContain('Mention TVA fictive');
 
-    $texte = view('pdf.recu', [...$commun, 'paiement' => Payment::sole(), 'enLettres' => app(HotelDocuments::class)->inWords(45_050),
-        'factures' => Payment::sole()->allocations, 'avance' => 0, 'caution' => '300 €'])->render();
-    expect($texte)->toContain('R-2027-0001')->toContain('quatre cent cinquante euros et cinquante centimes')->toContain('une caution de')
-        ->and($texte)->not->toMatch('/naissance|né(e)? le/i');
+    $recu = view('pdf.recu', [...$commun, ...Payment::sole()->print_data ?? []])->render();
+    expect($recu)->toContain('R-2027-0001')->toContain('quatre cent cinquante euros et cinquante centimes')
+        ->toContain("une caution de <strong>300,00\u{00A0}€")
+        ->and($facture.$recu)->not->toMatch('/naissance|né(e)? le/i');
+});
+
+it('fige le contenu au moment du paiement, même si le PDF est fabriqué plus tard', function () {
+    $stay = entrer();
+    Queue::fake();
+    nuitDu('2027-02-07');
+    $premier = payer($stay, 10_000, comment: PaymentMethod::Cash);
+    $second = payer($stay, 20_000, comment: PaymentMethod::Cash);
+    app(CancelPayment::class)->handle($premier);
+
+    expect($premier->refresh()->print_data['factures'][0]['reste'] ?? null)->toBe("350,00\u{00A0}€")
+        ->and($second->refresh()->print_data['factures'][0]['reste'] ?? null)->toBe("150,00\u{00A0}€")
+        ->and(app(HotelDocuments::class)->receipt($premier)->contents())->toStartWith('%PDF-');
+});
+
+it('n’archive aucun document tant que les informations de l’hôtel manquent', function () {
+    Queue::fake();
+    entrer();
+    Establishment::current()->update(['siret' => null]);
+
+    expect(fn () => app(HotelDocuments::class)->invoice(Invoice::sole()))->toThrow(RuntimeException::class, 'SIRET')
+        ->and(Document::count())->toBe(0);
+
+    Establishment::current()->update(['siret' => '12345678900011']);
+    expect(app(HotelDocuments::class)->invoice(Invoice::sole())->version)->toBe(1);
 });
 
 it('saisit les informations de l’hôtel et refuse une image d’un autre format', function () {

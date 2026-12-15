@@ -1,14 +1,12 @@
-{{-- Maquette : DocFacture --}}
+{{-- Maquette : DocFacture. Contenu figé à l'émission : App\Hotel\Services\HotelDocuments::invoiceData() --}}
 @extends('pdf.cadre')
 
-@use('App\Money\Money')
-
-@section('titre', 'Facture '.$facture->number)
+@section('titre', 'Facture '.$numero)
 
 @section('reference')
     <div class="titre">Facture</div>
-    N° {{ $facture->number }}<br>
-    Date : {{ $facture->issue_date->locale('fr')->isoFormat('D MMMM YYYY') }}
+    N° {{ $numero }}<br>
+    Date : {{ $date }}
 @endsection
 
 @section('contenu')
@@ -16,21 +14,20 @@
 
     <table class="lignes">
         <tr><th>Description</th><th class="droite">Montant</th></tr>
-        @foreach ($facture->lines as $ligne)
-            <tr><td>{{ $ligne->label }}</td><td class="droite">{{ Money::formatFull($ligne->amount_cents) }}</td></tr>
+        @foreach ($lignes as $ligne)
+            <tr><td>{{ $ligne['libelle'] }}</td><td class="droite">{{ $ligne['montant'] }}</td></tr>
         @endforeach
     </table>
 
     <table class="totaux">
-        <tr><td>Total</td><td class="droite">{{ Money::formatFull($facture->total()) }}</td></tr>
-        <tr><td>Déjà versé par la CAF</td><td class="droite">− {{ Money::formatFull($parCaf) }}</td></tr>
-        <tr><td>Déjà versé par le locataire</td><td class="droite">− {{ Money::formatFull($parLocataire) }}</td></tr>
-        <tr class="reste"><td>Reste à payer</td><td class="droite">{{ Money::formatFull($facture->remaining()) }}</td></tr>
+        <tr><td>Total</td><td class="droite">{{ $total }}</td></tr>
+        <tr><td>Déjà versé par la CAF</td><td class="droite">− {{ $par_caf }}</td></tr>
+        <tr><td>Déjà versé par le locataire</td><td class="droite">− {{ $par_locataire }}</td></tr>
+        <tr class="reste"><td>Reste à payer</td><td class="droite">{{ $reste }}</td></tr>
     </table>
 
     <p>
-        À payer avant le <strong>{{ $facture->due_date->locale('fr')->isoFormat('D MMMM YYYY') }}</strong>, en espèces à l'accueil
-        @if ($etablissement->iban) ou par virement : IBAN {{ $etablissement->iban }}@else ou par virement @endif.
+        À payer avant le <strong>{{ $echeance }}</strong>, en espèces à l'accueil ou par virement{{ $etablissement->iban ? ' : IBAN '.$etablissement->iban : '' }}.
     </p>
-    @if ($etablissement->vat_notice) <p class="petit">{{ $etablissement->vat_notice }}</p> @endif
+    <p class="petit">{{ $etablissement->vat_notice }}</p>
 @endsection

@@ -16,13 +16,10 @@ class ArchiveInvoicePdf implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [10, 60, 300];
 
-    public function __construct(
-        public readonly Invoice $invoice,
-        public readonly bool $nouvelleVersion = false,
-    ) {}
+    public function __construct(public readonly Invoice $invoice) {}
 
     public function handle(HotelDocuments $documents): void
     {
-        $documents->invoice($this->invoice, $this->nouvelleVersion);
+        $documents->invoice($this->invoice);
     }
 }

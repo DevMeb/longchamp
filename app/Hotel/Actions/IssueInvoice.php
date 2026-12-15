@@ -7,6 +7,7 @@ use App\Hotel\Jobs\ArchiveInvoicePdf;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\HotelDocuments;
 use App\Numbering\Actions\TakeNextNumber;
 use Carbon\CarbonImmutable;
 
@@ -19,6 +20,7 @@ class IssueInvoice
     public function __construct(
         private readonly TakeNextNumber $takeNextNumber,
         private readonly AllocatePayments $allocatePayments,
+        private readonly HotelDocuments $documents,
     ) {}
 
     /** @param  list<array{label: string, amount_cents: int}>  $lignes */
@@ -38,6 +40,7 @@ class IssueInvoice
         }
 
         $this->allocatePayments->handle($stay);
+        $invoice->update(['print_data' => $this->documents->invoiceData($invoice, version: 1)]);
         ArchiveInvoicePdf::dispatch($invoice)->afterCommit();
 
         return $invoice;

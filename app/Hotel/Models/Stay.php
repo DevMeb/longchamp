@@ -107,6 +107,12 @@ class Stay extends Model
         return (int) $this->payments->sum(fn (Payment $payment): int => $payment->surplus());
     }
 
+    /** Argent en trop sur lequel le patron doit encore choisir : garder pour la suite ou rendre. */
+    public function undecidedCredit(): int
+    {
+        return (int) $this->payments->sum(fn (Payment $payment): int => $payment->undecided());
+    }
+
     /** Montant « d'habitude » de la CAF : son dernier versement. Null si elle n'a jamais versé. */
     public function usualCafAmount(): ?int
     {

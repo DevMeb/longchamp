@@ -8,57 +8,87 @@ use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Invoice;
+use App\Hotel\Models\InvoiceLine;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\PaymentAllocation;
 use App\Hotel\Models\StayRoom;
 use App\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use LogicException;
 use NumberFormatter;
 
-/** PDF de l'hôtel. Le premier appel produit et archive ; les suivants rendent le document archivé. */
+/**
+ * PDF de l'hôtel. Le contenu imprimé est figé à l'émission (print_data, dans la transaction) : un worker en
+ * retard, un paiement ou une annulation arrivés entre-temps n'y changent rien. Le premier appel fabrique et
+ * archive le PDF ; les suivants rendent le document archivé.
+ */
 class HotelDocuments
 {
     public function __construct(private readonly ArchivePdf $archivePdf) {}
 
-    public function invoice(Invoice $invoice, bool $nouvelleVersion = false): Document
+    public function invoice(Invoice $invoice): Document
     {
-        return $this->once("facture-{$invoice->id}", function () use ($invoice, $nouvelleVersion): Document {
-            $archive = $invoice->documents()->orderByDesc('version')->first();
-            if ($archive !== null && ! $nouvelleVersion) {
-                return $archive;
-            }
-            $invoice = Invoice::with([...Invoice::POUR_CALCULS, 'stay.person'])->findOrFail($invoice->id);
+        return Cache::lock("pdf.facture-{$invoice->id}", 60)->block(20, function () use ($invoice): Document {
+            $donnees = $invoice->refresh()->print_data ?? throw new LogicException("Facture {$invoice->id} sans contenu à imprimer.");
 
-            return $this->archivePdf->handle($invoice, 'facture', $invoice->number, 'pdf.facture', [
-                'facture' => $invoice,
-                'locataire' => $invoice->stay->person->fullName(),
-                'chambre' => $this->roomOn($invoice),
-                'parCaf' => $invoice->paid(PayerKind::Caf),
-                'parLocataire' => $invoice->paid() - $invoice->paid(PayerKind::Caf),
-            ]);
+            return $invoice->documents()->where('version', $donnees['version'])->first()
+                ?? $this->archivePdf->handle($invoice, 'facture', $invoice->number, (int) $donnees['version'], 'pdf.facture', $donnees);
         });
     }
 
     public function receipt(Payment $payment): Document
     {
-        return $this->once("recu-{$payment->id}", function () use ($payment): Document {
-            $archive = $payment->documents()->orderByDesc('version')->first();
-            if ($archive !== null) {
-                return $archive;
-            }
-            $payment = Payment::with('stay.person', 'stay.payments', 'allocations.invoice.lines', 'allocations.invoice.allocations.payment')->findOrFail($payment->id);
+        return Cache::lock("pdf.recu-{$payment->id}", 60)->block(20, function () use ($payment): Document {
+            $payment->refresh();
             $numero = $payment->receipt_number ?? throw new LogicException('Seul un paiement en espèces a un reçu.');
 
-            return $this->archivePdf->handle($payment, 'recu', $numero, 'pdf.recu', [
-                'paiement' => $payment,
-                'locataire' => $payment->stay->person->fullName(),
-                'enLettres' => $this->inWords($payment->amount_cents),
-                'factures' => $payment->allocations->filter(fn (PaymentAllocation $part): bool => $part->invoice->cancelled_at === null),
-                'avance' => $payment->surplus(),
-                'caution' => $this->depositOnArrival($payment),
-            ]);
+            return $payment->documents()->first()
+                ?? $this->archivePdf->handle($payment, 'recu', $numero, 1, 'pdf.recu', $payment->print_data ?? []);
         });
+    }
+
+    /** @return array<string, mixed> Contenu de la facture au moment où elle est émise ou corrigée */
+    public function invoiceData(Invoice $invoice, int $version): array
+    {
+        $invoice = Invoice::with([...Invoice::POUR_CALCULS, 'stay.person'])->findOrFail($invoice->id);
+        $parCaf = $invoice->paid(PayerKind::Caf);
+
+        return [
+            'version' => $version,
+            'numero' => $invoice->number,
+            'date' => $this->longDate($invoice->issue_date),
+            'echeance' => $this->longDate($invoice->due_date),
+            'locataire' => $invoice->stay->person->fullName(),
+            'chambre' => $this->roomOn($invoice),
+            'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
+            'total' => Money::formatFull($invoice->total()),
+            'par_caf' => Money::formatFull($parCaf),
+            'par_locataire' => Money::formatFull($invoice->paid() - $parCaf),
+            'reste' => Money::formatFull($invoice->remaining()),
+        ];
+    }
+
+    /** @return array<string, mixed> Contenu du reçu au moment du paiement */
+    public function receiptData(Payment $payment): array
+    {
+        $payment = Payment::with('refunds', 'stay.person', 'stay.payments', 'allocations.invoice.lines', 'allocations.invoice.allocations.payment')->findOrFail($payment->id);
+
+        return [
+            'numero' => $payment->receipt_number,
+            'date' => $this->longDate($payment->received_on),
+            'locataire' => $payment->stay->person->fullName(),
+            'montant' => Money::formatFull($payment->amount_cents),
+            'en_lettres' => $this->inWords($payment->amount_cents),
+            'factures' => $payment->allocations->map(fn (PaymentAllocation $part): array => [
+                'numero' => $part->invoice->number,
+                'libelle' => $part->invoice->lines->first()?->label,
+                'montant' => Money::formatFull($part->amount_cents),
+                'reste' => Money::formatFull($part->invoice->remaining()),
+            ])->all(),
+            'avance' => $payment->surplus() > 0 ? Money::formatFull($payment->surplus()) : null,
+            'caution' => $this->depositOnArrival($payment),
+        ];
     }
 
     /** « deux cent cinquante euros et cinquante centimes » */
@@ -72,6 +102,11 @@ class HotelDocuments
         return $reste === 0 ? $texte : $texte.' et '.$lettres->format($reste).($reste > 1 ? ' centimes' : ' centime');
     }
 
+    private function longDate(CarbonImmutable $date): string
+    {
+        return $date->locale('fr')->isoFormat('D MMMM YYYY');
+    }
+
     /** Le reçu d'arrivée mentionne aussi la caution remise en espèces le même jour. */
     private function depositOnArrival(Payment $payment): ?string
     {
@@ -81,7 +116,7 @@ class HotelDocuments
         $caution = Deposit::whereNull('cancelled_at')->where('stay_id', $payment->stay_id)
             ->where('method', PaymentMethod::Cash)->whereDate('received_on', $payment->received_on)->first();
 
-        return $caution === null ? null : Money::format($caution->amount_cents);
+        return $caution === null ? null : Money::formatFull($caution->amount_cents);
     }
 
     private function roomOn(Invoice $invoice): string
@@ -90,15 +125,5 @@ class HotelDocuments
         $occupation = $occupations->last(fn (StayRoom $ligne): bool => $ligne->from_date->lte($invoice->period_start)) ?? $occupations->first();
 
         return $occupation === null ? '' : "Chambre {$occupation->room->number} · {$occupation->room->zone->name}";
-    }
-
-    /**
-     * Un seul archivage à la fois : le worker et l'ouverture par le patron peuvent arriver ensemble.
-     *
-     * @param  callable(): Document  $produire
-     */
-    private function once(string $cle, callable $produire): Document
-    {
-        return Cache::lock("pdf.{$cle}", 60)->block(20, $produire(...));
     }
 }

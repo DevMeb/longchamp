@@ -166,6 +166,8 @@ return new class extends Migration
             $table->string('kind', 20);
             $table->timestamp('cancelled_at')->nullable();
             $table->string('cancel_reason')->nullable();
+            // Contenu imprimé, figé à l'émission : le PDF ne dépend pas du moment où il est fabriqué
+            $table->json('print_data')->nullable();
             $table->unsignedTinyInteger('is_valid')->nullable()->virtualAs("case when cancelled_at is null and kind <> 'extra' then 1 end");
             $table->timestamps();
 
@@ -196,6 +198,9 @@ return new class extends Migration
             $table->string('receipt_number', 20)->nullable()->unique();
             $table->string('note')->nullable();
             $table->string('overpayment_decision', 20)->nullable();
+            // Part de l'argent en trop que le patron a choisi de garder et qui n'a pas encore servi
+            $table->unsignedInteger('kept_cents')->default(0);
+            $table->json('print_data')->nullable();
             // Posée par l'écran : un double appui sur « Enregistrer » ne crée qu'un paiement
             $table->uuid('submission_key')->nullable()->unique();
             $table->timestamp('cancelled_at')->nullable();

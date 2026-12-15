@@ -22,7 +22,7 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - écran avec un formulaire : `<HotelLayout formulaire>` (pas de barre du bas sur téléphone) ;
   - argent : toujours par une Action de `app/Hotel/Actions` (séjour verrouillé, journal, dans une transaction) ; l'argent en trop n'est jamais utilisé sans choix du patron (`DecideOverpayment`) ; une règle non respectée lève `HotelRuleException`, message affiché tel quel au patron ;
   - numéro de facture : année du **début de la période** ; un numéro se prend dans la transaction de la pièce (`TakeNextNumber`) ; après l'avoir modifié, lancer `tests/Manual/numerotation-simultanee.php` ;
-  - un PDF émis n'est jamais réécrit : une correction crée une version ;
+  - un PDF émis n'est jamais réécrit : une correction crée une version ; son contenu est figé dans `print_data` au moment de l'émission ;
   - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;
   - le service worker (`public/sw.js`) ne met jamais en cache une page ou une donnée de l'application ;
   - chaque nouvel écran s'ajoute à `tests/Browser/AffichageTelephoneTest.php` (375 et 390 px sans défilement horizontal).

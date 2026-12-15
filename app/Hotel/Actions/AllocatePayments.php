@@ -2,7 +2,6 @@
 
 namespace App\Hotel\Actions;
 
-use App\Hotel\Enums\OverpaymentDecision;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\PaymentAllocation;
@@ -11,20 +10,18 @@ use App\Hotel\Models\Stay;
 /**
  * Répartit l'argent sur les factures ouvertes, de la plus ancienne à la plus récente. Un paiement qui vient
  * d'être enregistré sert tout de suite ; l'argent en trop d'un ancien paiement ne sert que si le patron a
- * choisi de le garder pour la suite. À appeler dans une transaction, séjour verrouillé.
+ * choisi de le garder pour la suite, et dans la limite du montant gardé. À appeler dans une transaction, séjour verrouillé.
  */
 class AllocatePayments
 {
     public function handle(Stay $stay, ?Payment $nouveau = null): void
     {
         $payments = $stay->payments()->valid()->with(Payment::POUR_CALCULS)->get()
-            ->filter(fn (Payment $payment): bool => $payment->id === $nouveau?->id || $payment->overpayment_decision === OverpaymentDecision::Keep);
+            ->filter(fn (Payment $payment): bool => $payment->id === $nouveau?->id || $payment->kept() > 0);
 
         foreach ($payments as $payment) {
-            $disponible = $payment->surplus();
-            if ($disponible <= 0) {
-                continue;
-            }
+            $estNouveau = $payment->id === $nouveau?->id;
+            $depart = $disponible = $estNouveau ? $payment->surplus() : $payment->kept();
             foreach ($stay->invoices()->valid()->with(Invoice::POUR_CALCULS)->get() as $invoice) {
                 $part = min($disponible, $invoice->remaining());
                 if ($part > 0) {
@@ -34,6 +31,9 @@ class AllocatePayments
                 if ($disponible === 0) {
                     break;
                 }
+            }
+            if (! $estNouveau && $disponible < $depart) {
+                $payment->update(['kept_cents' => $disponible]);
             }
         }
     }

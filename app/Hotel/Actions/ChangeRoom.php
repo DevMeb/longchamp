@@ -51,7 +51,8 @@ class ChangeRoom
             $stay->occupations()->create(['room_id' => $room->id, 'from_date' => $on]);
             $this->logActivity->handle('hotel.sejour.chambre', $stay, ['room_id' => $actuelle->room_id], ['room_id' => $room->id, 'from_date' => $on->toDateString()]);
 
-            $occupants = $stay->rentOn(HotelCalendar::today())->occupants ?? 1;
+            // Nombre de personnes prévu à la date où le nouveau loyer s'appliquera
+            $occupants = $stay->rentOn($this->changeRent->effectiveDate($stay))->occupants ?? 1;
 
             return $this->changeRent->handle($stay, $rentCents, $occupants);
         });

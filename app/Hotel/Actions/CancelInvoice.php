@@ -34,7 +34,8 @@ class CancelInvoice
 
             $invoice->update(['cancelled_at' => now(), 'cancel_reason' => trim($reason)]);
             $this->allocatePayments->handle($stay);
-            $this->logActivity->handle('hotel.facture.annulee', $invoice, after: ['number' => $invoice->number, 'cancel_reason' => $invoice->cancel_reason]);
+            // Le motif, texte libre, reste sur la facture : il pourrait contenir une information personnelle
+            $this->logActivity->handle('hotel.facture.annulee', $invoice, after: ['number' => $invoice->number]);
         });
     }
 }
