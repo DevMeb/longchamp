@@ -3,6 +3,7 @@
 namespace App\Hotel\Actions;
 
 use App\Hotel\Enums\ZoneCode;
+use App\Hotel\Models\Room;
 use App\Money\Money;
 
 /**
@@ -28,6 +29,10 @@ class RoomFile
         $lignes = [];
         $erreurs = [];
         $vus = [];
+
+        if (! mb_check_encoding($contenu, 'UTF-8')) {
+            return ['lignes' => [], 'erreurs' => ['Fichier mal encodé : l’enregistrer en « CSV UTF-8 » dans le tableur.']];
+        }
 
         // Un tableur ajoute une marque invisible (BOM) au début, et des fins de ligne Windows
         $brutes = preg_split('/\R/', (string) preg_replace('/^\x{FEFF}/u', '', $contenu)) ?: [];
@@ -59,8 +64,8 @@ class RoomFile
                 "numéro « {$numero} » présent deux fois" => isset($vus[$numero]),
                 "zone « {$zoneTexte} » inconnue (".implode(', ', array_column(ZoneCode::cases(), 'value')).')' => $zone === null,
                 "équipement « {$equipement} » inconnu (".implode(', ', self::EQUIPEMENTS).')' => ! in_array($equipement, self::EQUIPEMENTS, true),
-                "prix seul « {$seulTexte} » illisible ou nul" => ! $seul,
-                "prix à deux « {$deuxTexte} » illisible ou nul" => $deuxTexte !== '' && ! $deux,
+                "prix seul « {$seulTexte} » illisible, nul ou trop élevé" => ! $seul || $seul > Room::PRIX_MAXIMUM_CENTS,
+                "prix à deux « {$deuxTexte} » illisible, nul ou trop élevé" => $deuxTexte !== '' && (! $deux || $deux > Room::PRIX_MAXIMUM_CENTS),
             ]));
             $vus[$numero] = true;
 

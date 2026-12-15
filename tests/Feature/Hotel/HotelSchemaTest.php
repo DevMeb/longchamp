@@ -66,3 +66,14 @@ it('ne stocke aucune date de naissance', function () {
         expect(implode(' ', Schema::getColumnListing($table)))->not->toMatch('/birth|naissance/i');
     }
 });
+
+it('accepte une nouvelle caution seulement si la précédente est annulée', function () {
+    $stay = Stay::factory()->create();
+    $caution = ['stay_id' => $stay->id, 'amount_cents' => 30_000, 'method' => 'cash', 'received_on' => '2026-12-26'];
+    DB::table('hotel_deposits')->insert($caution);
+    expect(fn () => DB::table('hotel_deposits')->insert($caution))->toThrow(UniqueConstraintViolationException::class);
+
+    DB::table('hotel_deposits')->update(['cancelled_at' => now()]);
+    DB::table('hotel_deposits')->insert($caution);
+    expect(DB::table('hotel_deposits')->count())->toBe(2);
+});

@@ -95,13 +95,17 @@ Contrôle, sans rien enregistrer :
 docker exec -i lgc_app php artisan chambres:saisir < ~/chambres.csv
 ```
 
-Attendu : le tableau des chambres, puis `15 chambres correctes. Rien n'a été enregistré`. Relire chaque ligne : **numéro, étage et équipement ne se modifient plus** une fois la chambre louée. Puis :
+Attendu : le tableau des chambres avec l'effet de chaque ligne (`nouvelle`), puis `Chambres correctes : 15. Rien n'a été enregistré`. Relire chaque ligne : **numéro, étage et équipement ne se modifient plus** une fois la chambre louée. Puis :
 
 ```bash
 docker exec -i lgc_app php artisan chambres:saisir --enregistrer < ~/chambres.csv
 ```
 
-Attendu : `15 chambres enregistrées.` Une erreur repérée avant la première location se corrige en relançant avec le fichier corrigé.
+Attendu : `Chambres enregistrées : 15.`
+
+**Se corriger** (tant que les chambres n'ont jamais été louées) : relancer les deux commandes avec le fichier corrigé. Les prix changés entre-temps dans l'application sont remplacés par ceux du fichier : la colonne « Effet » l'annonce. Une chambre saisie avec un mauvais numéro se retire en ajoutant `--retirer-absentes`.
+
+Puis supprimer le fichier du serveur : `rm ~/chambres.csv`
 
 ## 5. Sauvegarde de nuit (base et documents, 14 jours)
 

@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
  * fichier fourni par Mehdi, gardé hors du dépôt, jamais d'un seeder. Sans --enregistrer : contrôle seul.
  */
 #[Description('Saisit les chambres depuis un fichier CSV (sans --enregistrer : contrôle seulement)')]
-#[Signature('chambres:saisir {fichier=php://stdin : fichier CSV, ou l’entrée standard} {--enregistrer : écrit en base après le contrôle}')]
+#[Signature('chambres:saisir {fichier=php://stdin : fichier CSV, ou l’entrée standard} {--enregistrer : écrit en base après le contrôle} {--retirer-absentes : retire aussi les chambres jamais louées qui ne sont pas dans le fichier}')]
 class ImportRoomsCommand extends Command
 {
     public function handle(RoomFile $roomFile, ImportRooms $importRooms): int
@@ -27,7 +27,8 @@ class ImportRoomsCommand extends Command
         }
 
         ['lignes' => $lignes, 'erreurs' => $erreurs] = $roomFile->parse($contenu);
-        foreach ($importRooms->alreadyRented($lignes) as $numero) {
+        $plan = $importRooms->plan($lignes);
+        foreach ($plan['refusees'] as $numero) {
             $erreurs[] = "Chambre {$numero} : déjà louée, elle ne se modifie plus ici (la retirer du fichier).";
         }
 
@@ -40,23 +41,33 @@ class ImportRoomsCommand extends Command
             return self::FAILURE;
         }
 
-        $this->table(['N°', 'Zone', 'WC', 'Partagé', 'Seul', 'À deux'], array_map(fn (array $ligne): array => [
+        $this->table(['N°', 'Zone', 'WC', 'Partagé', 'Seul', 'À deux', 'Effet'], array_map(fn (array $ligne): array => [
             $ligne['number'],
             $ligne['zone']->label(),
             $ligne['private_wc'] ? 'oui' : '',
             $ligne['shared_kitchen_wc'] ? 'oui' : '',
             Money::format($ligne['price_single_cents']),
             $ligne['price_double_cents'] === null ? '' : Money::format($ligne['price_double_cents']),
+            $plan['changements'][$ligne['number']] ?? '',
         ], $lignes));
 
+        $retirer = (bool) $this->option('retirer-absentes');
+        if ($plan['absentes'] !== []) {
+            $this->warn('Déjà saisies mais absentes du fichier : '.implode(', ', $plan['absentes']).'. '
+                .($retirer ? 'Elles sont à retirer.' : 'Elles restent, sauf avec --retirer-absentes.'));
+        }
+        if ($plan['absentes_louees'] !== []) {
+            $this->line('Déjà louées et absentes du fichier, jamais touchées : '.implode(', ', $plan['absentes_louees']).'.');
+        }
+
         if (! $this->option('enregistrer')) {
-            $this->info(count($lignes).' chambres correctes. Rien n’a été enregistré : relancer avec --enregistrer.');
+            $this->info('Chambres correctes : '.count($lignes).'. Rien n’a été enregistré : relancer avec --enregistrer.');
 
             return self::SUCCESS;
         }
 
-        $importRooms->handle($lignes);
-        $this->info(count($lignes).' chambres enregistrées.');
+        $importRooms->handle($lignes, $retirer);
+        $this->info('Chambres enregistrées : '.count($lignes).'.');
 
         return self::SUCCESS;
     }

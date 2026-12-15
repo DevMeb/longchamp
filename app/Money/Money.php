@@ -8,18 +8,19 @@ namespace App\Money;
 final class Money
 {
     /**
-     * Lit un montant tapé au clavier : « 450 », « 450,5 », « 1 250,00 € ». Null s'il est illisible.
-     * Le point et la virgule sont des décimales : « 1.250 » (trois décimales) est refusé, pas deviné.
+     * Lit un montant tapé au clavier : « 450 », « 450,5 », « 1 250,00 € ». Null s'il est illisible :
+     * « 12€50 », « 4 50 » ou « 1.250 » sont refusés, jamais devinés. L'espace ne sépare que les milliers,
+     * « € » ne se met qu'à la fin, le point et la virgule sont des décimales.
      */
     public static function parse(string $texte): ?int
     {
-        $propre = preg_replace('/[\s\x{00A0}\x{202F}€]/u', '', $texte);
+        $espace = '[ \x{00A0}\x{202F}]';
 
-        if ($propre === null || preg_match('/^(\d{1,7})(?:[.,](\d{1,2}))?$/', $propre, $parties) !== 1) {
+        if (preg_match("/^\\s*(\\d{1,7}|\\d{1,3}(?:{$espace}\\d{3}){1,2})(?:[.,](\\d{1,2}))?{$espace}*€?\\s*$/u", $texte, $parties) !== 1) {
             return null;
         }
 
-        return (int) $parties[1] * 100 + (int) str_pad($parties[2] ?? '', 2, '0');
+        return (int) preg_replace('/\D/u', '', $parties[1]) * 100 + (int) str_pad($parties[2] ?? '', 2, '0');
     }
 
     /** « 450 € », « 450,50 € », « 1 250 € ». */

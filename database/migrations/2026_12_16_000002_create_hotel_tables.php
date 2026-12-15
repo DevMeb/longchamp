@@ -96,6 +96,9 @@ return new class extends Migration
             $table->string('status', 20)->index();
             $table->date('start_date');
             $table->unsignedTinyInteger('billing_day')->nullable();
+            // Première période facturée par l'application : start_date pour une arrivée, la première échéance
+            // après la reprise pour un locataire déjà présent (sinon le rattrapage remonterait à son arrivée)
+            $table->date('billing_starts_on');
             $table->date('planned_end_date')->nullable();
             $table->date('end_date')->nullable();
             $table->string('payer', 20)->default('person');
@@ -110,6 +113,8 @@ return new class extends Migration
             $table->unique(['person_id', 'is_active']);
         });
 
+        // from_date : premier jour. to_date : jour du départ ou du changement, la chambre est libre ce jour-là.
+        // Une ligne ouverte est toujours fermée dans la transaction qui termine ou annule le séjour.
         Schema::create('hotel_stay_rooms', function (Blueprint $table) {
             $table->id();
             $table->foreignId('stay_id')->constrained('hotel_stays')->restrictOnDelete();
@@ -129,8 +134,8 @@ return new class extends Migration
             $table->unsignedInteger('amount_cents');
             $table->string('unit', 10);
             $table->unsignedTinyInteger('occupants')->default(1);
+            // Valable jusqu'à la ligne suivante : pas de date de fin, qui pourrait la contredire
             $table->date('effective_from');
-            $table->date('effective_to')->nullable();
             $table->timestamps();
 
             $table->unique(['stay_id', 'effective_from']);
@@ -183,7 +188,8 @@ return new class extends Migration
             $table->string('payer_kind', 20);
             $table->foreignId('organization_id')->nullable()->constrained('hotel_organizations')->restrictOnDelete();
             $table->unsignedInteger('amount_cents');
-            $table->string('method', 20);
+            // Vide pour une caution gardée pour une dette (payer_kind = deposit)
+            $table->string('method', 20)->nullable();
             $table->date('received_on');
             $table->string('receipt_number', 20)->nullable()->unique();
             $table->string('note')->nullable();
@@ -204,7 +210,7 @@ return new class extends Migration
 
         Schema::create('hotel_deposits', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('stay_id')->unique()->constrained('hotel_stays')->restrictOnDelete();
+            $table->foreignId('stay_id')->constrained('hotel_stays')->restrictOnDelete();
             $table->unsignedInteger('amount_cents');
             $table->string('method', 20);
             $table->date('received_on');
@@ -213,7 +219,12 @@ return new class extends Migration
             $table->unsignedInteger('kept_cents')->nullable();
             $table->string('kept_reason')->nullable();
             $table->date('settled_on')->nullable();
+            // Saisie par erreur : annulée, puis ressaisie
+            $table->timestamp('cancelled_at')->nullable();
+            $table->unsignedTinyInteger('is_valid')->nullable()->virtualAs('case when cancelled_at is null then 1 end');
             $table->timestamps();
+
+            $table->unique(['stay_id', 'is_valid']);
         });
 
         Schema::create('hotel_refunds', function (Blueprint $table) {
@@ -223,6 +234,7 @@ return new class extends Migration
             $table->string('method', 20);
             $table->date('refunded_on');
             $table->string('reason', 20);
+            $table->timestamp('cancelled_at')->nullable();
             $table->timestamps();
         });
     }

@@ -71,7 +71,7 @@ return new class extends Migration
         // Journal d'activité : on ajoute, on ne modifie jamais
         Schema::create('activity_log', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('user_id')->nullable()->constrained()->restrictOnDelete();
             $table->string('action', 60);
             $table->nullableMorphs('subject');
             $table->json('before')->nullable();

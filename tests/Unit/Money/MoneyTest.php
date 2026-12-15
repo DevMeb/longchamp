@@ -16,7 +16,7 @@ it('lit un montant tapé au clavier, en centimes', function (string $texte, int 
 
 it('refuse un montant illisible au lieu de deviner', function (string $texte) {
     expect(Money::parse($texte))->toBeNull();
-})->with(['', 'abc', '-5', '1.250', '4,505', '12,', '1e3', '450 euros', '99999999999']);
+})->with(['', 'abc', '-5', '1.250', '4,505', '12,', '1e3', '450 euros', '12€50', '4 50', '1 25', '€450', '99999999999']);
 
 it('affiche les centimes seulement quand il y en a', function (int $cents, string $attendu) {
     expect(preg_replace('/\s/u', ' ', Money::format($cents)))->toBe($attendu);

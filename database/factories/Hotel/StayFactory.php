@@ -24,6 +24,7 @@ class StayFactory extends Factory
             'status' => StayStatus::Active,
             'start_date' => '2026-11-12',
             'billing_day' => 12,
+            'billing_starts_on' => '2026-11-12',
         ];
     }
 
@@ -35,6 +36,7 @@ class StayFactory extends Factory
                 'status' => $to === null ? StayStatus::Active : StayStatus::Ended,
                 'start_date' => $from,
                 'billing_day' => CarbonImmutable::parse($from)->day,
+                'billing_starts_on' => $from,
                 'end_date' => $to,
             ])
             ->afterCreating(function (Stay $stay) use ($room, $rentCents, $from, $to): void {

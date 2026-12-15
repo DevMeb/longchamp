@@ -10,8 +10,8 @@ use Illuminate\Database\Seeder;
 use RuntimeException;
 
 /**
- * Hôtel FICTIF pour le développement : noms, numéros, équipements et prix viennent des maquettes
- * (~/DevMeb/docs/specs/hotel-maquettes), pas de l'hôtel réel.
+ * Hôtel FICTIF pour le développement : noms, numéros, loyers et prix viennent des maquettes
+ * (~/DevMeb/docs/specs/hotel-maquettes). Seule la répartition par étage suit le cahier des charges.
  */
 class HotelDemoSeeder extends Seeder
 {

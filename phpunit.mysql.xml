@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tests du module Hôtel sur un vrai MySQL 8.4 : `make test-mysql`. SQLite (phpunit.xml) ne prouve ni les
+     colonnes calculées, ni les verrous, ni la collation de la production.
+     Base dédiée « longchamp_test », sur un serveur jetable : jamais la base de développement « app ». -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true">
+    <testsuites>
+        <testsuite name="MySQL">
+            <directory>tests/Feature/Hotel</directory>
+            <directory>tests/Feature/Accounts</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_KEY" value="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="INERTIA_SSR_ENABLED" value="false"/>
+        <env name="DB_CONNECTION" force="true" value="mysql"/>
+        <env name="DB_DATABASE" force="true" value="longchamp_test"/>
+        <env name="DB_USERNAME" force="true" value="root"/>
+        <env name="DB_PASSWORD" force="true" value="test"/>
+        <env name="DB_URL" force="true" value=""/>
+        <env name="MAIL_MAILER" force="true" value="array"/>
+        <env name="QUEUE_CONNECTION" force="true" value="sync"/>
+        <server name="DB_CONNECTION" value="mysql"/>
+        <server name="DB_DATABASE" value="longchamp_test"/>
+        <server name="DB_USERNAME" value="root"/>
+        <server name="DB_PASSWORD" value="test"/>
+        <server name="DB_URL" value=""/>
+        <server name="MAIL_MAILER" value="array"/>
+        <server name="QUEUE_CONNECTION" value="sync"/>
+    </php>
+</phpunit>

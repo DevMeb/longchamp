@@ -16,6 +16,8 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - **aucune donnée réelle** dans le code, les seeders, les tests, les captures ou les rapports ;
   - comptes : `php artisan compte:definir` (mot de passe demandé au clavier, 14 caractères au moins), jamais dans le `.env` ; rôles et permissions : `config/roles.php`, appliqués par `roles:synchroniser` à chaque déploiement ;
   - chambres : `php artisan chambres:saisir` (CSV fourni par Mehdi, hors du dépôt ; contrôle seul sans `--enregistrer`) ; ensuite seul le prix proposé change ;
+  - une chambre est occupée si une ligne `hotel_stay_rooms` est ouverte : toute action qui termine ou annule un séjour ferme cette ligne dans la même transaction (`to_date` = jour du départ, jamais dans le futur) ;
+  - jamais de téléphone, d'e-mail ni de notes dans le journal (la purge RGPD ne les y trouverait pas) ;
   - dates de la base comparées à `HotelCalendar::today()`, jamais à `now()` (décalage d'un jour avec Paris) ;
   - écran avec un formulaire : `<HotelLayout formulaire>` (pas de barre du bas sur téléphone) ;
   - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;
@@ -46,6 +48,7 @@ Environnement identique pour Mehdi, Claude et la CI, décrit par `docker-compose
 |---|---|
 | `make dev` | crée `.env` s'il manque, installe Composer / npm au premier lancement, démarre `app` (`artisan serve`), `db` (MySQL 8.4.13), `mailpit`, `vite`, puis migre |
 | `make test` | build Vite, tests front (Vitest) puis tests PHP (conteneur jetable, pas besoin de `make dev`) |
+| `make test-mysql` | tests du module Hôtel sur un MySQL 8.4.13 jetable (contraintes, colonnes calculées, verrous) : à lancer après toute migration ; fait aussi en CI |
 | `make browser` | tests navigateur (Pest browser, Chromium, ordinateur et mobile) dans l'image `navigateur` (≈ 1,9 Go, construite au premier lancement) |
 | `make lint` | vérifie sans rien modifier : Pint, Larastan (niveau 6), Rector (`--dry-run`) |
 | `make fix` | applique Rector puis Pint ; relire le diff avant de commiter |

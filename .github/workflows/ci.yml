@@ -93,6 +93,63 @@ jobs:
       - name: Tests
         run: make test PHP= NPM=npm
 
+  tests-mysql:
+    # Même version que la production : contraintes, colonnes calculées et verrous du module Hôtel
+    name: Tests MySQL 8.4
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4.13
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: longchamp_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=3s --health-timeout=5s --health-retries=40
+    env:
+      DB_HOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: PHP 8.4
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_sqlite, pdo_mysql, bcmath, gd, intl, opcache, sockets  # sockets : pestphp/pest-plugin-browser
+          coverage: none
+
+      - name: Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Cache Composer
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Installation Composer
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Installation npm
+        run: npm ci
+
+      - name: Environnement de test
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Les pages testées ont besoin du manifeste Vite
+      - name: Build
+        run: npm run build
+
+      - name: Tests
+        run: make test-mysql PHP=
+
   tests-navigateur:
     # Parcours clés (tests/Browser) en vrai Chromium, sur ordinateur et mobile : Pest browser.
     # Playwright est figé dans package.json (1.63.0 : voir CLAUDE.md, section Qualité).

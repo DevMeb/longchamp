@@ -11,15 +11,14 @@ use Illuminate\Database\Eloquent\Model;
  * Loyer d'un séjour à partir d'une date. Changer le loyer = ajouter une ligne.
  *
  * @property CarbonImmutable $effective_from
- * @property CarbonImmutable|null $effective_to
  */
 #[Table('hotel_stay_rents')]
-#[Fillable(['stay_id', 'amount_cents', 'unit', 'occupants', 'effective_from', 'effective_to'])]
+#[Fillable(['stay_id', 'amount_cents', 'unit', 'occupants', 'effective_from'])]
 class StayRent extends Model
 {
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['effective_from' => 'immutable_date', 'effective_to' => 'immutable_date'];
+        return ['effective_from' => 'immutable_date'];
     }
 }

@@ -104,6 +104,21 @@ services:
       timeout: 5s
       retries: 20
 
+  # MySQL jetable pour `make test-mysql` : en mémoire, jamais démarré par `make dev`.
+  db-test:
+    profiles: ["test"]
+    image: mysql:8.4.13
+    environment:
+      MYSQL_ROOT_PASSWORD: test
+      MYSQL_DATABASE: longchamp_test
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+
   mailpit:
     # Capture tous les mails envoyés en dev : http://localhost:8025
     image: axllent/mailpit:v1.34.1

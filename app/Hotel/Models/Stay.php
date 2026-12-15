@@ -17,11 +17,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property CarbonImmutable $start_date
+ * @property CarbonImmutable $billing_starts_on
  * @property CarbonImmutable|null $planned_end_date
  * @property CarbonImmutable|null $end_date
  */
 #[Table('hotel_stays')]
-#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'planned_end_date', 'end_date', 'opening_balance_cents'])]
+#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents'])]
 #[UseFactory(StayFactory::class)]
 class Stay extends Model
 {
@@ -59,6 +60,7 @@ class Stay extends Model
             'kind' => StayKind::class,
             'status' => StayStatus::class,
             'start_date' => 'immutable_date',
+            'billing_starts_on' => 'immutable_date',
             'planned_end_date' => 'immutable_date',
             'end_date' => 'immutable_date',
         ];

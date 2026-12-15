@@ -2,6 +2,7 @@
 
 namespace App\Hotel\Http\Requests;
 
+use App\Hotel\Models\Room;
 use App\Money\Money;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -9,8 +10,6 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateRoomPricesRequest extends FormRequest
 {
-    private const int MAXIMUM_CENTS = 500_000;
-
     public function authorize(): bool
     {
         return $this->user()?->can('updatePrices', $this->route('room')) ?? false;
@@ -24,8 +23,8 @@ class UpdateRoomPricesRequest extends FormRequest
 
             if ($cents === null || $cents === 0) {
                 $echec('Écrivez un prix, par exemple 450 ou 450,50.');
-            } elseif ($cents > self::MAXIMUM_CENTS) {
-                $echec('Ce prix semble trop élevé : '.Money::format(self::MAXIMUM_CENTS).' au maximum.');
+            } elseif ($cents > Room::PRIX_MAXIMUM_CENTS) {
+                $echec('Ce prix semble trop élevé : '.Money::format(Room::PRIX_MAXIMUM_CENTS).' au maximum.');
             }
         };
 

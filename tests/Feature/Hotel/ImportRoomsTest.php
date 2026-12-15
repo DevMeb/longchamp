@@ -1,5 +1,6 @@
 <?php
 
+use App\Activity\Models\ActivityEntry;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
 use App\Hotel\Models\Zone;
@@ -9,13 +10,13 @@ use Illuminate\Support\Facades\Artisan;
 uses(RefreshDatabase::class);
 
 /** @return array{int, string} Code de sortie et texte affiché */
-function saisirChambres(string $csv, bool $enregistrer = true): array
+function saisirChambres(string $csv, bool $enregistrer = true, bool $retirer = false): array
 {
     $fichier = (string) tempnam(sys_get_temp_dir(), 'chambres');
     file_put_contents($fichier, $csv);
 
     try {
-        return [Artisan::call('chambres:saisir', ['fichier' => $fichier, '--enregistrer' => $enregistrer]), Artisan::output()];
+        return [Artisan::call('chambres:saisir', ['fichier' => $fichier, '--enregistrer' => $enregistrer, '--retirer-absentes' => $retirer]), Artisan::output()];
     } finally {
         unlink($fichier);
     }
@@ -51,6 +52,7 @@ it('refuse tout le fichier à la moindre erreur, en disant où elle est', functi
     'zone inconnue' => ['2;3e;wc;450;530', 'zone « 3e » inconnue'],
     'équipement inconnu' => ['2;1er;jacuzzi;450;530', 'équipement « jacuzzi » inconnu'],
     'prix illisible' => ['2;1er;wc;cher;530', 'prix seul « cher » illisible'],
+    'virgule oubliée' => ['2;1er;wc;45050;530', 'trop élevé'],
     'numéro en double' => ['1;1er;wc;450;530', 'présent deux fois'],
     'numéro avec barre oblique' => ['1/2;1er;wc;450;530', 'vide ou incorrect'],
     'colonne manquante' => ['2;1er;wc;450', '5 colonnes attendues'],
@@ -75,4 +77,42 @@ it('refuse de modifier une chambre qui a déjà eu un locataire', function () {
     [$code, $texte] = saisirChambres(ENTETE.'1;1er;wc;460;530');
 
     expect($code)->toBe(1)->and($texte)->toContain('déjà louée')->and(Room::sole()->price_single_cents)->toBe(45_000);
+});
+
+it('signale une chambre saisie par erreur et la retire seulement si on le demande', function () {
+    saisirChambres(ENTETE."1;rdc;wc;450;530\n51;2e;wc;450;530");
+    $bon = ENTETE."1;rdc;wc;450;530\n15;2e;wc;450;530";
+
+    [, $texte] = saisirChambres($bon);
+    expect($texte)->toContain('absentes du fichier : 51')->and(Room::count())->toBe(3);
+
+    saisirChambres($bon, retirer: true);
+    expect(Room::orderBy('id')->pluck('number')->all())->toBe(['1', '15'])
+        ->and(ActivityEntry::where('action', 'hotel.chambre.retrait')->sole()->before['number'] ?? null)->toBe('51');
+});
+
+it('ne retire jamais une chambre qui a eu un locataire', function () {
+    saisirChambres(ENTETE.'51;2e;wc;450;530');
+    Stay::factory()->inRoom(Room::sole(), 45_000, '2026-01-01', '2026-06-30')->create();
+
+    [$code] = saisirChambres(ENTETE.'1;rdc;wc;450;530', retirer: true);
+
+    expect($code)->toBe(0)->and(Room::count())->toBe(2);
+});
+
+it('annonce ce qui change et ne note dans le journal que les vrais changements', function () {
+    saisirChambres(ENTETE."1;rdc;wc;450;530\n2;1er;wc;400;480");
+    ActivityEntry::query()->delete();
+    Room::where('number', '2')->update(['price_single_cents' => 42_000]);
+
+    [, $texte] = saisirChambres(ENTETE."1;rdc;wc;450;530\n2;1er;wc;400;480");
+
+    expect($texte)->toContain('inchangée')->and($texte)->toContain('remplace l’ancienne saisie')
+        ->and(ActivityEntry::sole()->before['price_single_cents'] ?? null)->toBe(42_000);
+});
+
+it('explique un fichier mal encodé', function () {
+    [$code, $texte] = saisirChambres(ENTETE.mb_convert_encoding('1;privé;wc;450;530', 'Windows-1252', 'UTF-8'));
+
+    expect($code)->toBe(1)->and($texte)->toContain('CSV UTF-8');
 });

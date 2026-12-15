@@ -15,6 +15,8 @@ class UpdateRoomPrices
     {
         DB::transaction(function () use ($room, $singleCents, $doubleCents): void {
             $champs = ['price_single_cents', 'price_double_cents'];
+            // Relue sous verrou : deux envois simultanés noteraient sinon un « avant » faux
+            $room = Room::query()->lockForUpdate()->findOrFail($room->id);
             $avant = $room->only($champs);
 
             $room->update(['price_single_cents' => $singleCents, 'price_double_cents' => $doubleCents]);

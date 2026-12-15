@@ -67,7 +67,8 @@ class RoomDirectory
             ->map(fn (StayRoom $occupation): array => [
                 'nom' => $occupation->stay->person->shortName(),
                 'periode' => $occupation->from_date->locale('fr')->isoFormat('MMM YYYY').' → '.$occupation->to_date?->locale('fr')->isoFormat('MMM YYYY'),
-                'loyer_cents' => $occupation->stay->rentOn($occupation->to_date ?? $occupation->from_date)?->amount_cents,
+                // Veille du départ : le jour même, un nouveau loyer vaut déjà pour la chambre suivante
+                'loyer_cents' => $occupation->stay->rentOn(($occupation->to_date ?? $occupation->from_date)->subDay()->max($occupation->from_date))?->amount_cents,
             ])
             ->all());
     }

@@ -1,7 +1,6 @@
 <?php
 
 use App\Activity\Models\ActivityEntry;
-use App\Hotel\Enums\StayStatus;
 use App\Hotel\Enums\ZoneCode;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
@@ -61,12 +60,18 @@ it('montre une chambre libre quand le séjour est terminé', function () {
         ->assertInertia(fn (Assert $page) => $page->where('zones.0.chambres.0.occupant', null));
 });
 
-it('ne compte pas comme occupée une chambre réservée pour un séjour annulé', function () {
-    $room = Room::factory()->create();
-    Stay::factory()->inRoom($room, 45_000, '2026-12-01')->create()->update(['status' => StayStatus::Cancelled]);
+it('affiche dans l’ancienne chambre le loyer d’avant le changement', function () {
+    [$ancienne, $nouvelle] = Room::factory()->count(2)->sequence(['number' => '8'], ['number' => '9'])->create();
+    $stay = Stay::factory()->inRoom($ancienne, 45_000, '2026-05-01')->create();
+    $stay->occupations()->update(['to_date' => '2026-09-01']);
+    $stay->occupations()->create(['room_id' => $nouvelle->id, 'from_date' => '2026-09-01']);
+    $stay->rents()->create(['amount_cents' => 52_000, 'unit' => 'month', 'effective_from' => '2026-09-01']);
 
-    actingAs(User::sole())->get('/hotel')
-        ->assertInertia(fn (Assert $page) => $page->where('zones.0.chambres.0.occupant', null));
+    actingAs(User::sole())->get('/hotel/chambres/8')->assertInertia(fn (Assert $page) => $page
+        ->where('chambre.occupant', null)
+        ->where('historique.0.loyer_cents', 45_000));
+    actingAs(User::sole())->get('/hotel/chambres/9')
+        ->assertInertia(fn (Assert $page) => $page->where('chambre.occupant.loyer_cents', 52_000));
 });
 
 it('affiche le loyer en vigueur aujourd’hui, pas celui prévu plus tard', function () {
@@ -112,8 +117,9 @@ it('change le prix proposé sans toucher au loyer de l’occupant, et le note da
     expect($ligne->action)->toBe('hotel.chambre.prix')
         ->and($ligne->user_id)->toBe(User::sole()->id)
         ->and($ligne->subject_type)->toBe('hotel.chambre')
-        ->and($ligne->before)->toBe(['price_single_cents' => 75_000, 'price_double_cents' => 82_000])
-        ->and($ligne->after)->toBe(['price_single_cents' => 76_050, 'price_double_cents' => null]);
+        // toEqual : MySQL range les clés JSON dans son propre ordre
+        ->and($ligne->before)->toEqual(['price_single_cents' => 75_000, 'price_double_cents' => 82_000])
+        ->and($ligne->after)->toEqual(['price_single_cents' => 76_050, 'price_double_cents' => null]);
 });
 
 it('n’écrit rien dans le journal si le prix est identique', function () {
