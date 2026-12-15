@@ -13,7 +13,8 @@ RUN npm ci && npm run build
 FROM php:8.4.27-fpm-alpine AS base
 # PHP2Shell (CVE-2026-109618 / CVE-2026-109619) : le build échoue sous 8.4.27
 RUN php -r 'exit(version_compare(PHP_VERSION, "8.4.27", ">=") ? 0 : 1);'
-RUN apk add --no-cache git curl zip unzip libpng-dev libjpeg-turbo-dev freetype-dev icu-dev \
+# icu-data-full : sans lui, Alpine n'a que l'anglais (montants en lettres des reçus)
+RUN apk add --no-cache git curl zip unzip libpng-dev libjpeg-turbo-dev freetype-dev icu-dev icu-data-full \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo pdo_mysql bcmath opcache gd intl pcntl
 COPY --from=composer:2.11.2 /usr/bin/composer /usr/bin/composer

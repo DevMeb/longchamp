@@ -2,8 +2,14 @@
 
 namespace App\Hotel;
 
+use App\Hotel\Console\CreateDueInvoicesCommand;
 use App\Hotel\Console\ImportRoomsCommand;
+use App\Hotel\Models\Invoice;
+use App\Hotel\Models\Payment;
+use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
+use App\Hotel\Models\Stay;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -18,7 +24,13 @@ class HotelServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Nom enregistré dans les tables communes (journal, documents), indépendant du nom de la classe
-        Relation::morphMap(['hotel.chambre' => Room::class]);
+        Relation::morphMap([
+            'hotel.chambre' => Room::class,
+            'hotel.personne' => Person::class,
+            'hotel.sejour' => Stay::class,
+            'hotel.facture' => Invoice::class,
+            'hotel.paiement' => Payment::class,
+        ]);
 
         Route::middleware(['web', 'auth', 'can:hotel.acceder'])
             ->prefix('hotel')
@@ -26,7 +38,9 @@ class HotelServiceProvider extends ServiceProvider
             ->group(base_path('routes/hotel.php'));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportRoomsCommand::class]);
+            $this->commands([ImportRoomsCommand::class, CreateDueInvoicesCommand::class]);
+            // Après minuit à Paris ; en cas d'échec, l'accueil rattrape à la première ouverture
+            $this->app->booted(fn () => $this->app->make(Schedule::class)->command('hotel:factures')->dailyAt('01:00')->withoutOverlapping());
         }
     }
 }

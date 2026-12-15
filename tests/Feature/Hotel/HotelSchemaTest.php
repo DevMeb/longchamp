@@ -51,6 +51,12 @@ it('refuse deux factures du même type pour la même période d’un séjour', f
 
     expect(fn () => DB::table('hotel_invoices')->insert($facture('2027-0003')))
         ->toThrow(UniqueConstraintViolationException::class);
+
+    // Annulée : la période peut être refaite, une fois
+    DB::table('hotel_invoices')->where('number', '2027-0001')->update(['cancelled_at' => now()]);
+    DB::table('hotel_invoices')->insert($facture('2027-0004'));
+    expect(fn () => DB::table('hotel_invoices')->insert($facture('2027-0005')))
+        ->toThrow(UniqueConstraintViolationException::class);
 });
 
 it('refuse d’effacer une chambre ou une personne qui a un séjour', function () {

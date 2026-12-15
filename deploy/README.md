@@ -77,6 +77,22 @@ Le mot de passe est demandé deux fois, sans s'afficher (14 caractères au moins
 
 Retour arrière (rien d'autre n'est touché ; les volumes, donc les données, sont conservés) : `cd /var/www/longchamp && docker compose -p longchamp -f docker-compose.prod.yml down`
 
+### Informations de l'hôtel
+
+Imprimées sur les factures et les reçus. À saisir **avant la première facture** : un document émis n'est jamais refait.
+
+```bash
+docker exec -it lgc_app php artisan etablissement:definir
+```
+
+Attendu : `Informations de l'hôtel enregistrées.` La mention TVA est à confirmer avec le comptable. Pour la signature et le cachet (PNG ou JPEG), les copier d'abord dans le container, puis relancer avec les options (Entrée garde les valeurs déjà saisies) :
+
+```bash
+docker cp ~/signature.png lgc_app:/tmp/signature.png && docker cp ~/cachet.png lgc_app:/tmp/cachet.png
+docker exec -it lgc_app php artisan etablissement:definir --signature=/tmp/signature.png --cachet=/tmp/cachet.png
+docker exec lgc_app chown -R www-data:www-data storage/app/private && rm ~/signature.png ~/cachet.png
+```
+
 ### Saisie des chambres
 
 Une seule fois, avant d'ouvrir l'application au patron. Préparer le fichier dans un tableur (« CSV, séparateur point-virgule »), le garder **hors du dépôt**, puis le déposer sur le serveur dans `~/chambres.csv` :

@@ -48,6 +48,8 @@ return new class extends Migration
             $table->morphs('documentable');
             $table->string('type', 30);
             $table->string('number', 30)->nullable();
+            // Un document émis n'est jamais réécrit : une facture corrigée avant paiement donne une version 2
+            $table->unsignedSmallInteger('version')->default(1);
             $table->string('path');
             $table->char('sha256', 64);
             $table->timestamp('generated_at');
@@ -55,7 +57,7 @@ return new class extends Migration
             $table->string('signature_mode', 20)->nullable();
             $table->timestamps();
 
-            $table->unique(['type', 'number']);
+            $table->unique(['type', 'number', 'version']);
         });
 
         // Écran « Alertes » (notifications Laravel en base)

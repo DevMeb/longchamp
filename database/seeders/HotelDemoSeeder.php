@@ -6,6 +6,8 @@ use App\Hotel\Enums\ZoneCode;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\BillingPeriod;
+use App\Hotel\Services\HotelCalendar;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -52,7 +54,10 @@ class HotelDemoSeeder extends Seeder
 
             if ($prenom !== null) {
                 Stay::factory()->for(Person::factory()->state(['first_name' => $prenom, 'last_name' => $nom]))
-                    ->inRoom($room, $loyer * 100, '2026-02-03')->create();
+                    ->inRoom($room, $loyer * 100, '2026-02-03')
+                    // Facturé à partir de la prochaine échéance : pas de rattrapage depuis février
+                    ->state(['billing_starts_on' => BillingPeriod::nextDueDate(HotelCalendar::today(), 3)])
+                    ->create();
             }
         }
 

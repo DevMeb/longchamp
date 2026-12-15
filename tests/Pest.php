@@ -7,8 +7,24 @@
 | tests/Browser : tests navigateur (Chromium), lancés par `make browser`, pas par `make test`.
 */
 
+use App\Hotel\Actions\CheckIn;
+use App\Hotel\Actions\RecordPayment;
+use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\InvoiceKind;
+use App\Hotel\Enums\PayerKind;
+use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Models\Invoice;
+use App\Hotel\Models\Payment;
+use App\Hotel\Models\Person;
+use App\Hotel\Models\Room;
+use App\Hotel\Models\Stay;
+use App\Hotel\Services\HotelCalendar;
+use Carbon\CarbonImmutable;
 use Pest\Browser\Api\Webpage;
 use Tests\TestCase;
+
+use function Pest\Laravel\artisan;
+use function Pest\Laravel\travelTo;
 
 pest()->extend(TestCase::class)->in('Feature', 'Browser');
 
@@ -31,3 +47,44 @@ function ouvrir(string $url, string $appareil)
 }
 
 dataset('appareils', ['ordinateur', 'mobile']);
+
+/** Jour de l'hôtel, au format des dates de la base. */
+function jour(string $date): CarbonImmutable
+{
+    return CarbonImmutable::parse($date, 'UTC');
+}
+
+/** Fait entrer un locataire fictif le jour même (ou à $arrivee), premier loyer et caution payés. */
+function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee = null, CafStatus $caf = CafStatus::None, ?Person $person = null): Stay
+{
+    return app(CheckIn::class)->handle(
+        $room ?? Room::factory()->create(),
+        $person ?? Person::factory()->create(),
+        occupants: 1,
+        rentCents: $loyerCents,
+        startDate: $arrivee === null ? HotelCalendar::today() : jour($arrivee),
+        caf: $caf,
+        depositCents: 30_000,
+        paidCents: $loyerCents,
+        method: PaymentMethod::Cash,
+    );
+}
+
+function payer(Stay $stay, int $cents, PayerKind $qui = PayerKind::Tenant, PaymentMethod $comment = PaymentMethod::Transfer): Payment
+{
+    return app(RecordPayment::class)->handle($stay, $qui, $cents, $comment);
+}
+
+/** Fait tourner la tâche de nuit à une date. */
+function nuitDu(string $date): void
+{
+    travelTo("{$date} 00:30:00 UTC");
+    artisan('hotel:factures')->assertSuccessful();
+}
+
+/** @return array<string, string> Périodes des factures de loyer valables : début => fin */
+function periodes(Stay $stay): array
+{
+    return $stay->invoices()->valid()->where('kind', InvoiceKind::Rent)->get()
+        ->mapWithKeys(fn (Invoice $facture): array => [$facture->period_start->toDateString() => $facture->period_end->toDateString()])->all();
+}

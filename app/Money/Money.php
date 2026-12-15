@@ -23,6 +23,12 @@ final class Money
         return (int) preg_replace('/\D/u', '', $parties[1]) * 100 + (int) str_pad($parties[2] ?? '', 2, '0');
     }
 
+    /** « 450,00 € » : documents imprimés. */
+    public static function formatFull(int $cents): string
+    {
+        return number_format($cents / 100, 2, ',', "\u{00A0}")."\u{00A0}€";
+    }
+
     /** « 450 € », « 450,50 € », « 1 250 € ». */
     public static function format(int $cents): string
     {
