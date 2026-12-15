@@ -12,6 +12,7 @@ use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\HotelDocuments;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +30,7 @@ class CheckIn
         private readonly CreateDueInvoices $createDueInvoices,
         private readonly RecordPayment $recordPayment,
         private readonly LogActivity $logActivity,
+        private readonly HotelDocuments $documents,
     ) {}
 
     public function handle(
@@ -59,6 +61,10 @@ class CheckIn
             Deposit::create(['stay_id' => $stay->id, 'amount_cents' => $depositCents, 'method' => $method, 'received_on' => $today]);
             $this->createDueInvoices->handle($stay);
             $this->recordPayment->handle($stay, PayerKind::Tenant, $paidCents, $method);
+            // Facture et paiement naissent ensemble : le PDF, pas encore fabriqué, montre ce paiement
+            foreach ($stay->invoices()->get() as $invoice) {
+                $invoice->update(['print_data' => $this->documents->invoiceData($invoice, version: 1)]);
+            }
 
             $this->logActivity->handle('hotel.sejour.entree', $stay, after: [
                 'room_id' => $room->id, 'start_date' => $startDate->toDateString(), 'rent_cents' => $rentCents, 'deposit_cents' => $depositCents,

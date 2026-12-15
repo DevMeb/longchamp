@@ -42,7 +42,9 @@ const form = useForm({
     date: props.aujourdhui,
     deja_la: false,
     jour: '',
-    doit: '0',
+    solde: null as 'a_jour' | 'doit' | 'avance' | null,
+    solde_montant: '',
+    caf_habituel: '',
     caf: 'none' as SituationCaf | null,
     caution: '',
     comment: 'cash' as 'cash' | 'transfer' | null,
@@ -99,7 +101,8 @@ const erreurEtape = (): string | null => {
             if (form.date === '') return 'Choisissez une date.';
             if (form.deja_la && !(Number(form.jour) >= 1 && Number(form.jour) <= 31)) return 'Écrivez le jour de paiement, de 1 à 31.';
 
-            return form.deja_la && lireMontant(form.doit) === null ? 'Écrivez ce qui est déjà dû, ou 0.' : null;
+            return null;
+        case 5: return form.deja_la && form.caf === 'paid_to_hotel' && form.caf_habituel !== '' && !lireMontant(form.caf_habituel) ? 'Écrivez le montant de la CAF, par exemple 280.' : null;
         default: return null;
     }
 };
@@ -118,7 +121,7 @@ async function aller(vers: number): Promise<void> {
     window.scrollTo(0, 0);
 }
 
-const etapeDuChamp: Record<string, number> = { chambre: 1, personne_id: 2, prenom: 2, nom: 2, telephone: 2, identite: 2, personnes: 3, loyer: 3, date: 4, jour: 4, doit: 4, caf: 5, caution: 6, comment: 6 };
+const etapeDuChamp: Record<string, number> = { chambre: 1, personne_id: 2, prenom: 2, nom: 2, telephone: 2, identite: 2, personnes: 3, loyer: 3, date: 4, jour: 4, caf: 5, caf_habituel: 5, solde: 6, solde_montant: 6, caution: 6, comment: 6 };
 
 function enregistrer(): void {
     if (etape.value < DERNIERE) {
@@ -202,10 +205,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                     <div v-if="form.deja_la" class="flex flex-col gap-5 rounded-2xl border-2 border-bordure bg-white p-4">
                         <p class="text-xl font-bold">Pour démarrer l'appli avec {{ prenom }} :</p>
                         <Input v-model="form.jour" label="Paie le … de chaque mois" name="jour" inputmode="numeric" :error="form.errors.jour" />
-                        <template v-if="form.jour && apercu">
-                            <ChampMontant v-model="form.doit" label="Doit déjà aujourd'hui" name="doit" :error="form.errors.doit" />
-                            <p class="rounded-xl bg-attention-fond p-3">Ne comptez pas le loyer du <strong>{{ apercu.premiere_le }}</strong> : l'appli fera cette facture toute seule ({{ apercu.periodes[0] }}).</p>
-                        </template>
+                        <p v-if="form.jour && apercu">Prochaine facture : <strong>le {{ apercu.premiere_le }}</strong> ({{ apercu.periodes[0] }}). L'appli la fera toute seule.</p>
                     </div>
                     <div v-else-if="apercu" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">
                         <p class="font-bold">Cette date compte deux fois :</p>
@@ -220,7 +220,11 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                 <template v-else-if="etape === 5">
                     <h1 ref="titre" tabindex="-1" class="font-titre text-titre font-bold outline-none">Et la CAF ?</h1>
                     <Choix v-model="form.caf" legende="Et la CAF ?" cacher-legende :options="optionsCaf(prenom)" :error="form.errors.caf" />
-                    <p class="text-petit text-texte-secondaire">Pas de montant à donner : l'appli prendra ce que la CAF verse vraiment.</p>
+                    <template v-if="form.deja_la && form.caf === 'paid_to_hotel'">
+                        <ChampMontant v-model="form.caf_habituel" label="La CAF verse d'habitude" name="caf_habituel" :error="form.errors.caf_habituel" />
+                        <p class="text-petit text-texte-secondaire">Son dernier versement, pour démarrer. Ensuite, l'appli prendra ce que la CAF verse vraiment.</p>
+                    </template>
+                    <p v-else class="text-petit text-texte-secondaire">Pas de montant à donner : l'appli prendra ce que la CAF verse vraiment.</p>
                 </template>
 
                 <template v-else>
@@ -231,11 +235,14 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                         <LigneValeur nom="Personnes">{{ form.personnes }}</LigneValeur>
                         <LigneValeur nom="Loyer">{{ euros(loyerCents ?? 0) }} par mois</LigneValeur>
                         <LigneValeur v-if="apercu" :nom="form.deja_la ? 'Première facture' : 'Arrivée'">{{ apercu.premiere_le }}</LigneValeur>
-                        <LigneValeur v-if="form.deja_la" nom="Doit déjà">{{ euros(lireMontant(form.doit) ?? 0) }}</LigneValeur>
                         <LigneValeur nom="CAF">{{ optionsCaf(prenom).find((o) => o.valeur === form.caf)?.titre }}</LigneValeur>
                     </div>
                     <div class="flex flex-col gap-4 rounded-2xl border-3 border-anthracite bg-white p-4">
                         <template v-if="form.deja_la">
+                            <Choix v-model="form.solde" :legende="`Aujourd'hui, ${prenom}…`" :options="[{ valeur: 'a_jour', titre: 'est à jour' }, { valeur: 'doit', titre: 'doit de l\'argent' }, { valeur: 'avance', titre: 'a payé d\'avance' }]" :error="form.errors.solde" />
+                            <ChampMontant v-if="form.solde === 'doit' || form.solde === 'avance'" v-model="form.solde_montant" :label="form.solde === 'doit' ? 'Doit combien ?' : 'A payé combien d\'avance ?'" name="solde_montant" :error="form.errors.solde_montant" />
+                            <p v-if="form.solde === 'doit' && apercu" class="rounded-xl bg-attention-fond p-3">Ne comptez pas le loyer du <strong>{{ apercu.premiere_le }}</strong> : l'appli fera cette facture.<template v-if="form.caf === 'paid_to_hotel'"> Comptez aussi ce que <strong>la CAF n'a pas encore versé</strong> : l'appli l'attendra de la CAF, pas de {{ prenom }}.</template></p>
+                            <p v-if="form.solde === 'avance' && apercu" class="rounded-xl bg-attention-fond p-3">Cet argent paiera la facture du <strong>{{ apercu.premiere_le }}</strong>.</p>
                             <ChampMontant v-model="form.caution" label="Caution déjà reçue" name="caution" :error="form.errors.caution" />
                             <p class="text-petit text-texte-secondaire">0 si vous n'en avez pas.</p>
                         </template>

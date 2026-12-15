@@ -11,14 +11,16 @@ use Illuminate\Database\Eloquent\Model;
  * etablissement:definir, jamais dans le code.
  */
 #[Table('settings')]
-#[Fillable(['name', 'address', 'phone', 'email', 'siret', 'iban', 'vat_notice', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
+#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'vat_notice', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
 class Establishment extends Model
 {
     /** Informations sans lesquelles une facture ne doit pas partir. */
     public const array OBLIGATOIRES = [
-        'name' => 'Nom de l’hôtel',
+        'legal_name' => 'Raison sociale',
+        'name' => 'Nom commercial',
         'address' => 'Adresse complète',
         'siret' => 'SIRET',
+        'iban' => 'IBAN',
         'vat_notice' => 'Mention TVA (voir avec le comptable)',
     ];
 

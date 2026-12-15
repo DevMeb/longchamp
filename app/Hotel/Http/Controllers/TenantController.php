@@ -17,8 +17,8 @@ class TenantController
         Gate::authorize('viewAny', Stay::class);
 
         return Inertia::render('Hotel/Locataires', [
-            'presents' => $this->directory->present()->map($this->directory->row(...))->values(),
-            'partis' => $this->directory->gone()->map($this->directory->row(...))->values(),
+            'presents' => $this->directory->present()->map($this->directory->rowWithFullName(...))->values(),
+            'partis' => $this->directory->gone()->map($this->directory->rowWithFullName(...))->values(),
         ]);
     }
 

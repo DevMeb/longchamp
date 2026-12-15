@@ -14,13 +14,18 @@ const recherche = ref('');
 
 // Sans accents ni majuscules : « fatou » trouve « Fatoú »
 const simple = (texte: string) => texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const liste = computed(() => props[onglet.value].filter((l) => simple(l.nom).includes(simple(recherche.value.trim()))));
+// Nom ou prénom, dans n'importe quel ordre : « lea mar » trouve « MARTIN Léa »
+const liste = computed(() => {
+    const mots = simple(recherche.value).split(/\s+/).filter(Boolean);
+
+    return props[onglet.value].filter((l) => mots.every((mot) => simple(l.nom).split(/[\s-]+/).some((partie) => partie.startsWith(mot))));
+});
 </script>
 
 <template>
     <HotelLayout titre="Locataires">
         <h1 class="font-titre text-titre font-bold">Locataires</h1>
-        <input v-model="recherche" type="search" aria-label="Chercher un prénom" placeholder="Chercher un prénom" class="my-4 min-h-15 w-full rounded-xl border-2 border-champ bg-white px-4 text-xl">
+        <input v-model="recherche" type="search" aria-label="Chercher un nom" placeholder="Chercher un nom" class="my-4 min-h-15 w-full rounded-xl border-2 border-champ bg-white px-4 text-xl">
         <Onglets v-model="onglet" nom="Locataires" :onglets="[{ valeur: 'presents', texte: 'Présents', nombre: presents.length }, { valeur: 'partis', texte: 'Partis', nombre: partis.length }]" />
 
         <p v-if="liste.length === 0" class="mt-4 rounded-2xl border-2 border-bordure bg-white p-5">{{ recherche ? 'Personne à ce nom dans cette liste.' : 'Personne pour l’instant.' }}</p>
@@ -29,7 +34,7 @@ const liste = computed(() => props[onglet.value].filter((l) => simple(l.nom).inc
                 <Link :href="`/hotel/locataires/${locataire.id}`" class="flex min-h-18 items-center gap-3 rounded-xl border-2 border-bordure bg-white px-3 py-2 transition-colors duration-150 hover:bg-fond">
                     <span class="flex min-h-12 min-w-12 flex-none items-center justify-center rounded-xl px-1.5 text-xl font-bold text-white" :class="locataire.parti ? 'bg-texte-secondaire' : 'bg-texte'">{{ locataire.parti ? '–' : locataire.chambre }}</span>
                     <span class="flex min-w-0 flex-1 flex-col">
-                        <span class="text-xl font-bold">{{ locataire.nom }}</span>
+                        <span class="text-xl font-bold wrap-anywhere">{{ locataire.nom }}</span>
                         <span class="text-petit text-texte-secondaire">{{ locataire.detail }}</span>
                     </span>
                     <span class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="etatLocataire(locataire).classes">{{ etatLocataire(locataire).texte }}</span>

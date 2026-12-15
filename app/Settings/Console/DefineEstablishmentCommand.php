@@ -35,9 +35,20 @@ class DefineEstablishmentCommand extends Command
             $images[$champ] = [$fichier, "etablissement/{$option}".image_type_to_extension($type)];
         }
 
-        $champs = [...Establishment::OBLIGATOIRES, 'phone' => 'Téléphone', 'email' => 'E-mail', 'iban' => 'IBAN'];
+        $champs = [...Establishment::OBLIGATOIRES, 'rcs' => 'RCS (ville et numéro)', 'bic' => 'BIC', 'phone' => 'Téléphones', 'email' => 'E-mail'];
         foreach ($champs as $champ => $libelle) {
-            $reglages->setAttribute($champ, $this->ask($libelle, $reglages->getAttribute($champ)));
+            $valeur = trim((string) $this->ask($libelle, $reglages->getAttribute($champ)));
+            $erreur = match ($champ) {
+                'siret' => $valeur !== '' && preg_match('/^\d{14}$/', $this->compact($valeur)) !== 1 ? 'Un SIRET a 14 chiffres.' : null,
+                'iban' => $valeur !== '' && ! $this->validIban($valeur) ? 'Cet IBAN est faux : sa clé de contrôle ne correspond pas.' : null,
+                default => null,
+            };
+            if ($erreur !== null) {
+                $this->error($erreur.' Rien n’a été enregistré.');
+
+                return self::FAILURE;
+            }
+            $reglages->setAttribute($champ, $valeur === '' ? null : $valeur);
         }
         foreach ($images as $champ => [$fichier, $chemin]) {
             Storage::disk('local')->put($chemin, (string) file_get_contents($fichier));
@@ -53,5 +64,27 @@ class DefineEstablishmentCommand extends Command
         $this->info('Informations de l’hôtel enregistrées.');
 
         return self::SUCCESS;
+    }
+
+    private function compact(string $texte): string
+    {
+        return strtoupper((string) preg_replace('/\s+/u', '', $texte));
+    }
+
+    /** Clé de contrôle internationale (reste 1 modulo 97) : un chiffre faux enverrait les loyers ailleurs. */
+    private function validIban(string $iban): bool
+    {
+        $iban = $this->compact($iban);
+        if (preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/', $iban) !== 1) {
+            return false;
+        }
+        $reste = 0;
+        foreach (str_split(substr($iban, 4).substr($iban, 0, 4)) as $caractere) {
+            foreach (str_split(ctype_digit($caractere) ? $caractere : (string) (ord($caractere) - 55)) as $chiffre) {
+                $reste = ($reste * 10 + (int) $chiffre) % 97;
+            }
+        }
+
+        return $reste === 1;
     }
 }

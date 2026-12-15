@@ -8,12 +8,14 @@ use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Contact;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Refund;
 use App\Hotel\Models\Stay;
 use App\Hotel\Models\StayRoom;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /** Données des listes de locataires et de la fiche. Dans les listes : prénom et initiale seulement. */
 class TenantDirectory
@@ -67,10 +69,20 @@ class TenantDirectory
             'detail' => $parti
                 ? 'Parti le '.($stay->end_date === null ? '?' : FrenchDates::full($stay->end_date)).($chambre === null ? '' : " · ch. {$chambre}")
                 : 'Depuis '.$stay->start_date->locale('fr')->isoFormat('MMMM YYYY'),
-            'retard_cents' => $parti ? $etat->balance : $etat->late,
+            'retard_cents' => $parti ? $etat->fromTenant() : $etat->late,
             'a_payer_cents' => $etat->fromTenant(),
             'caf_cents' => $etat->fromCaf,
         ];
+    }
+
+    /**
+     * Écran Locataires seulement : le patron les connaît surtout par leur nom de famille.
+     *
+     * @return array<string, mixed>
+     */
+    public function rowWithFullName(Stay $stay): array
+    {
+        return [...$this->row($stay), 'nom' => Str::upper($stay->person->last_name).' '.$stay->person->first_name];
     }
 
     /** @return array<string, mixed> Fiche d'un locataire */
@@ -94,6 +106,11 @@ class TenantDirectory
             'nom_complet' => $stay->person->fullName(),
             'telephone' => $stay->person->phone,
             'zone' => $occupation?->room->zone->name,
+            'tuteur' => $stay->guardian === null ? null : [
+                'nom' => $stay->guardian->name,
+                'telephone' => $stay->guardian->phone,
+                'adresses' => $stay->recipients->map(fn (Contact $contact): array => ['nom' => $contact->name, 'email' => $contact->email])->all(),
+            ],
             'caf' => $caf->value,
             'solde_cents' => $etat->balance,
             'trop_percu_cents' => $etat->credit,
@@ -131,8 +148,17 @@ class TenantDirectory
         return [
             'id' => $payment->id,
             'cents' => $payment->amount_cents,
-            'qui' => $payment->payer_kind === PayerKind::Caf ? 'CAF' : 'Locataire',
-            'comment' => $payment->method === PaymentMethod::Cash ? 'Espèces' : 'Virement',
+            'qui' => match ($payment->payer_kind) {
+                PayerKind::Caf => 'CAF',
+                PayerKind::Deposit => 'Caution gardée',
+                PayerKind::OpeningAdvance => 'Avant l’appli',
+                default => 'Locataire',
+            },
+            'comment' => match ($payment->method) {
+                PaymentMethod::Cash => 'Espèces',
+                PaymentMethod::Transfer => 'Virement',
+                null => null,
+            },
             'date' => FrenchDates::full($payment->received_on),
             'annule' => $payment->cancelled_at !== null,
             'recu' => $payment->receipt_number,

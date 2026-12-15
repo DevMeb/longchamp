@@ -103,7 +103,7 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                     <div v-for="paiement in locataire.paiements" :key="paiement.id" class="flex flex-wrap items-center justify-between gap-2 border-b border-bordure pb-2.5 last:border-0 last:pb-0">
                         <span class="flex flex-col" :class="paiement.annule ? 'text-texte-secondaire line-through' : ''">
                             <strong class="text-xl">{{ euros(paiement.cents) }}</strong>
-                            <span class="text-petit">{{ paiement.comment }} · {{ paiement.date }} · {{ paiement.qui === 'CAF' ? 'CAF' : locataire.prenom }}</span>
+                            <span class="text-petit">{{ [paiement.comment, paiement.date, paiement.qui === 'Locataire' ? locataire.prenom : paiement.qui].filter(Boolean).join(' · ') }}</span>
                         </span>
                         <strong v-if="paiement.annule" class="text-petit">Annulé</strong>
                         <button v-else-if="aSupprimer !== paiement.id" type="button" class="min-h-12 rounded-xl px-2 font-bold text-retard underline underline-offset-4" @click="aSupprimer = paiement.id">Supprimer</button>
@@ -133,10 +133,19 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                     <p v-if="recus.length === 0 && !locataire.identite">Aucun document pour l'instant.</p>
                 </Volet>
 
-                <Volet v-if="!locataire.parti" titre="Modifier" detail="Loyer, chambre, CAF" icone="modifier" groupe="fiche">
+                <Volet v-if="locataire.tuteur" titre="Son tuteur" :detail="locataire.tuteur.nom" icone="locataire" groupe="fiche">
+                    <p v-if="locataire.tuteur.telephone">{{ locataire.tuteur.telephone }}</p>
+                    <p class="font-bold">Les factures sont envoyées à :</p>
+                    <p v-if="locataire.tuteur.adresses.length === 0">Aucune adresse pour l'instant.</p>
+                    <p v-for="a in locataire.tuteur.adresses" :key="a.email ?? a.nom" class="wrap-anywhere">{{ a.nom === a.email ? a.email : `${a.nom} · ${a.email}` }}</p>
+                    <LienBouton :href="`/hotel/locataires/${locataire.id}/tuteur`">Modifier son tuteur</LienBouton>
+                </Volet>
+
+                <Volet v-if="!locataire.parti" titre="Modifier" detail="Loyer, chambre, CAF, tuteur, sortie" icone="modifier" groupe="fiche">
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/loyer`">Changer son loyer</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/chambre`">Changer de chambre</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/caf`">Sa situation CAF</LienBouton>
+                    <LienBouton :href="`/hotel/locataires/${locataire.id}/tuteur`">Son tuteur</LienBouton>
                 </Volet>
             </section>
         </div>

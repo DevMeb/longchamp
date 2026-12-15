@@ -56,6 +56,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'un locataire' => ['/hotel/locataires/{stay}', true],
     'changer loyer' => ['/hotel/locataires/{stay}/loyer', true],
     'changer chambre' => ['/hotel/locataires/{stay}/chambre', true],
+    'tuteur' => ['/hotel/locataires/{stay}/tuteur', true],
     'situation CAF' => ['/hotel/locataires/{stay}/caf', true],
     'page introuvable' => ['/nulle-part', false],
 ])->with([375, 390]);

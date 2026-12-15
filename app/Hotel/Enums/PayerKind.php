@@ -8,4 +8,7 @@ enum PayerKind: string
     case Caf = 'caf';
     case Organization = 'organization';
     case Deposit = 'deposit';
+
+    /** Reprise : payé d'avance avant l'application. */
+    case OpeningAdvance = 'opening_advance';
 }

@@ -15,12 +15,15 @@ return new class extends Migration
         // Une seule ligne : l'établissement
         Schema::create('settings', function (Blueprint $table) {
             $table->id();
+            $table->string('legal_name')->nullable();
             $table->string('name')->nullable();
             $table->string('address')->nullable();
             $table->string('phone')->nullable();
             $table->string('email')->nullable();
+            $table->string('rcs')->nullable();
             $table->string('siret')->nullable();
             $table->string('iban')->nullable();
+            $table->string('bic')->nullable();
             $table->string('vat_notice')->nullable();
             $table->string('signature_path')->nullable();
             $table->string('stamp_path')->nullable();

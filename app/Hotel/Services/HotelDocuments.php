@@ -62,11 +62,26 @@ class HotelDocuments
             'locataire' => $invoice->stay->person->fullName(),
             'chambre' => $this->roomOn($invoice),
             'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
+            'derniere_apl' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->payer_kind === PayerKind::Caf),
+            'dernieres_especes' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->method === PaymentMethod::Cash && $p->payer_kind === PayerKind::Tenant),
             'total' => Money::formatFull($invoice->total()),
             'par_caf' => Money::formatFull($parCaf),
             'par_locataire' => Money::formatFull($invoice->paid() - $parCaf),
             'reste' => Money::formatFull($invoice->remaining()),
         ];
+    }
+
+    /**
+     * Dernier versement reçu sur le séjour, montant et date, comme sur les factures du patron.
+     *
+     * @param  callable(Payment): bool  $lequel
+     * @return array{montant: string, date: string}|null
+     */
+    private function lastPayment(Invoice $invoice, callable $lequel): ?array
+    {
+        $versement = $invoice->stay->payments->whereNull('cancelled_at')->last($lequel);
+
+        return $versement === null ? null : ['montant' => Money::formatFull($versement->amount_cents), 'date' => $this->longDate($versement->received_on)];
     }
 
     /** @return array<string, mixed> Contenu du reçu au moment du paiement */

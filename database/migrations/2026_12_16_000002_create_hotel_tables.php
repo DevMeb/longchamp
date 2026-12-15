@@ -104,15 +104,29 @@ return new class extends Migration
             $table->string('payer', 20)->default('person');
             $table->foreignId('payer_organization_id')->nullable()->constrained('hotel_organizations')->restrictOnDelete();
             $table->foreignId('payer_contact_id')->nullable()->constrained('hotel_contacts')->restrictOnDelete();
-            $table->foreignId('guardian_contact_id')->nullable()->constrained('hotel_contacts')->restrictOnDelete();
+            // Tuteur (UDAF, mandataire…) : il reçoit les factures, qui restent au nom du locataire
+            $table->foreignId('guardian_organization_id')->nullable()->constrained('hotel_organizations')->restrictOnDelete();
             $table->foreignId('quote_id')->nullable()->unique()->constrained('hotel_quotes')->restrictOnDelete();
-            $table->unsignedInteger('opening_balance_cents')->default(0);
+            // Reprise : positif = doit déjà, négatif = a payé d'avance
+            $table->integer('opening_balance_cents')->default(0);
+            // Reprise seulement : versement habituel de la CAF, en attendant le premier noté dans l'application
+            $table->unsignedInteger('opening_caf_cents')->nullable();
             // Posée par l'écran « Faire entrer » : le même formulaire renvoyé ne crée pas un second séjour
             $table->uuid('submission_key')->nullable()->unique();
             $table->unsignedTinyInteger('is_active')->nullable()->virtualAs("case when status = 'active' then 1 end");
             $table->timestamps();
 
             $table->unique(['person_id', 'is_active']);
+        });
+
+        // « Envoyé à », distinct de « facturé à » : personnes qui reçoivent les factures d'un séjour
+        Schema::create('hotel_stay_recipients', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('stay_id')->constrained('hotel_stays')->restrictOnDelete();
+            $table->foreignId('contact_id')->constrained('hotel_contacts')->restrictOnDelete();
+            $table->timestamps();
+
+            $table->unique(['stay_id', 'contact_id']);
         });
 
         // from_date : premier jour. to_date : jour du départ ou du changement, la chambre est libre ce jour-là.
@@ -256,7 +270,7 @@ return new class extends Migration
     {
         $tables = [
             'hotel_refunds', 'hotel_deposits', 'hotel_payment_allocations', 'hotel_payments', 'hotel_invoice_lines',
-            'hotel_invoices', 'hotel_stay_caf_statuses', 'hotel_stay_rents', 'hotel_stay_rooms', 'hotel_stays',
+            'hotel_invoices', 'hotel_stay_caf_statuses', 'hotel_stay_rents', 'hotel_stay_rooms', 'hotel_stay_recipients', 'hotel_stays',
             'hotel_quotes', 'hotel_contacts', 'hotel_organizations', 'hotel_people', 'hotel_rooms', 'hotel_zones',
         ];
         foreach ($tables as $table) {

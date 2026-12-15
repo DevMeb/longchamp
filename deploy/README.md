@@ -85,7 +85,7 @@ Imprimées sur les factures et les reçus. À saisir **avant la première factur
 docker exec -it lgc_app php artisan etablissement:definir
 ```
 
-Attendu : `Informations de l'hôtel enregistrées.` La mention TVA est à confirmer avec le comptable. Pour la signature et le cachet (PNG ou JPEG), les copier d'abord dans le container, puis relancer avec les options (Entrée garde les valeurs déjà saisies) :
+Demandés : raison sociale, nom commercial, adresse, SIRET (14 chiffres), IBAN (clé vérifiée), mention TVA, puis RCS, BIC, téléphones et e-mail (facultatifs). Attendu : `Informations de l'hôtel enregistrées.` La mention TVA est à confirmer avec le comptable. Pour la signature et le cachet (PNG ou JPEG), les copier d'abord dans le container, puis relancer avec les options (Entrée garde les valeurs déjà saisies) :
 
 ```bash
 docker cp ~/signature.png lgc_app:/tmp/signature.png && docker cp ~/cachet.png lgc_app:/tmp/cachet.png
