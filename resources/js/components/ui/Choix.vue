@@ -23,7 +23,7 @@ const grilles = { 1: 'grid-cols-1', 2: 'grid-cols-2', 4: 'grid-cols-4' };
 </script>
 
 <template>
-    <fieldset>
+    <fieldset class="min-w-0">
         <legend :class="cacherLegende ? 'sr-only' : 'mb-2.5 text-xl font-bold'">{{ legende }}</legend>
         <div class="grid gap-2.5" :class="grilles[colonnes]">
             <label
@@ -37,7 +37,7 @@ const grilles = { 1: 'grid-cols-1', 2: 'grid-cols-2', 4: 'grid-cols-4' };
             >
                 <input v-model="choix" type="radio" :name="nom" :value="option.valeur" class="sr-only">
                 <span v-if="option.pastille" class="flex-none text-2xl font-bold" :class="colonnes === 4 ? '' : 'min-w-8'">{{ option.pastille }}</span>
-                <span class="flex min-w-0 flex-col">
+                <span class="flex min-w-0 flex-col" :class="colonnes === 4 ? 'w-full overflow-hidden' : ''">
                     <span class="font-bold" :class="colonnes === 4 ? 'w-full truncate text-[0.9375rem]' : 'text-xl'">{{ option.titre }}</span>
                     <span v-if="option.detail" class="text-petit">{{ option.detail }}</span>
                 </span>
