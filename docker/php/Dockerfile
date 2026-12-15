@@ -1,4 +1,4 @@
-# Image de production __NOM_SITE__ (squelette DevMeb/laravel-socle).
+# Image de production Le Longchamp (squelette DevMeb/laravel-socle).
 # Toutes les images sont figées sur une version précise.
 
 # ── Stage 1 : Build des assets Vite ──

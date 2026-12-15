@@ -6,7 +6,7 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
 
 > Dans le squelette lui-même : ce dépôt **est** le modèle ; toute amélioration validée sur un projet y est reportée avec ses tests (la CI vérifie les variantes application et vitrine).
 
-- **Nom affiché / domaine / préfixe des containers** : __NOM_SITE__ / __DOMAINE__ / `__PREFIX__`
+- **Nom affiché / domaine / préfixe des containers** : Le Longchamp / longchamp.devmeb.com / `lgc`
 - **Type** : site vitrine | application (avec ou sans pages à référencer)
 - **Domaine métier** : … (entités principales, vocabulaire du client)
 - **Modules** (`app/<Module>/`) : …

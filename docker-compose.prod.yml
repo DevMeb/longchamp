@@ -1,15 +1,15 @@
-# Production __NOM_SITE__ (squelette DevMeb/laravel-socle).
+# Production Le Longchamp (squelette DevMeb/laravel-socle).
 # Le .env du dossier projet fournit les variables ${...} ci-dessous ; deploy.sh
-# l'injecte ensuite dans __PREFIX___app, __PREFIX___queue et __PREFIX___scheduler par `docker cp` (jamais env_file).
+# l'injecte ensuite dans lgc_app, lgc_queue et lgc_scheduler par `docker cp` (jamais env_file).
 # Seul `web` est sur sites_network (joint par le reverse proxy) : app, queue, scheduler et
-# db restent sur le réseau interne `__PREFIX__`.
+# db restent sur le réseau interne `lgc`.
 services:
   app:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
       target: production
-    container_name: __PREFIX___app
+    container_name: lgc_app
     restart: unless-stopped
     # @ssr-debut
     environment:
@@ -17,12 +17,12 @@ services:
       INERTIA_SSR_URL: "http://ssr:13714"
     # @ssr-fin
     volumes:
-      - __PREFIX___storage:/var/www/html/storage
+      - lgc_storage:/var/www/html/storage
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - __PREFIX__
+      - lgc
 
   # @ssr-debut
   # Rendu serveur (SSR) des pages Vue : le HTML envoyé contient déjà le contenu (robots qui
@@ -33,7 +33,7 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
       target: ssr
-    container_name: __PREFIX___ssr
+    container_name: lgc_ssr
     restart: unless-stopped
     read_only: true
     cap_drop:
@@ -50,7 +50,7 @@ services:
       retries: 3
       start_period: 10s
     networks:
-      - __PREFIX__
+      - lgc
   # @ssr-fin
 
   web:
@@ -58,16 +58,16 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
       target: nginx
-    container_name: __PREFIX___web
+    container_name: lgc_web
     restart: unless-stopped
     expose:
       - "80"
     volumes:
-      - __PREFIX___storage:/var/www/html/storage
+      - lgc_storage:/var/www/html/storage
     depends_on:
       - app
     networks:
-      - __PREFIX__
+      - lgc
       - sites_network
 
   queue:
@@ -75,7 +75,7 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
       target: production
-    container_name: __PREFIX___queue
+    container_name: lgc_queue
     restart: unless-stopped
     # www-data : les fichiers écrits dans storage restent lisibles par PHP-FPM
     user: www-data
@@ -83,35 +83,35 @@ services:
     # Laisse le temps au job en cours (envoi SMTP) de se terminer avant SIGKILL
     stop_grace_period: 30s
     volumes:
-      - __PREFIX___storage:/var/www/html/storage
+      - lgc_storage:/var/www/html/storage
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - __PREFIX__
+      - lgc
 
   scheduler:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
       target: production
-    container_name: __PREFIX___scheduler
+    container_name: lgc_scheduler
     restart: unless-stopped
     user: www-data
     # Tâches planifiées (routes/console.php), dont la purge des messages de contact
     command: ["php", "artisan", "schedule:work"]
     stop_grace_period: 30s
     volumes:
-      - __PREFIX___storage:/var/www/html/storage
+      - lgc_storage:/var/www/html/storage
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - __PREFIX__
+      - lgc
 
   db:
     image: mysql:8.4.13
-    container_name: __PREFIX___db
+    container_name: lgc_db
     restart: unless-stopped
     environment:
       # MYSQL_ROOT_PASSWORD est aussi lu par la sauvegarde nocturne du VPS
@@ -120,21 +120,21 @@ services:
       MYSQL_USER: "${DB_USERNAME}"
       MYSQL_PASSWORD: "${DB_PASSWORD}"
     volumes:
-      - __PREFIX___db_data:/var/lib/mysql
+      - lgc_db_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
       timeout: 5s
       retries: 20
     networks:
-      - __PREFIX__
+      - lgc
 
 volumes:
-  __PREFIX___db_data:
-  __PREFIX___storage:
+  lgc_db_data:
+  lgc_storage:
 
 networks:
-  __PREFIX__:
+  lgc:
     driver: bridge
   sites_network:
     external: true

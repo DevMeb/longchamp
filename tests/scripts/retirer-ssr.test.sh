@@ -42,7 +42,7 @@ grep -q '"build": "vite build",' "$T/package.json" || fail "script build non ré
 grep -q "import { createApp, h, type DefineComponent } from 'vue';" "$T/resources/js/app.ts" || fail "createApp non rétabli"
 # Le reste du déploiement est intact
 grep -q 'Déploiement terminé avec succès' "$T/deploy.sh" || fail "fin de deploy.sh perdue"
-grep -q '__PREFIX___web' "$T/docker-compose.prod.yml" || fail "service web perdu"
+grep -q 'lgc_web' "$T/docker-compose.prod.yml" || fail "service web perdu"
 grep -q 'AS nginx' "$T/docker/php/Dockerfile" || fail "stage nginx perdu"
 rm -f "$T.log"
 

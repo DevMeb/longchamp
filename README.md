@@ -19,7 +19,7 @@ Squelette des projets DevMeb : sites vitrines et applications web déployés sur
 - **Laravel Boost** (dev) : serveur MCP `laravel-boost` lancé dans le conteneur (`make mcp`, déclaré dans `.mcp.json`), consignes dans `CLAUDE.md` et skills dans `.claude/skills/`, mises à jour par `make boost`.
 - **Déploiement** : Dockerfile 5 stages (dont `ssr`), `docker-compose.prod.yml` (app, web, queue, scheduler, ssr, db), `deploy.sh`, smoke test local, CI (variantes complète, vitrine et application sans SSR) et CD GitHub Actions, gabarit du reverse proxy, guide de mise en service (`deploy/README.md`).
 
-Les fichiers de déploiement gardent des repères (`__PROJET__`, `__PREFIX__`, `__PROJET_DB__`, `__DOMAINE__`, `__NOM_SITE__`) remplacés à la création d'un projet.
+Les fichiers de déploiement gardent des repères (`longchamp`, `lgc`, `longchamp`, `longchamp.devmeb.com`, `Le Longchamp`) remplacés à la création d'un projet.
 
 ## Vérifier le squelette
 

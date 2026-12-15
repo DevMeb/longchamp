@@ -43,10 +43,10 @@ Si les permissions de la session refusent `gh repo create`, donner la commande �
 À la racine du nouveau projet :
 
 ```bash
-grep -rl -I "__PROJET__\|__PREFIX__\|__PROJET_DB__\|__DOMAINE__\|__NOM_SITE__" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git \
-  | xargs sed -i -e 's/__PROJET_DB__/<nom_base>/g' -e 's/__PROJET__/<nom>/g' -e 's/__PREFIX__/<prefixe>/g' \
-                 -e 's/__DOMAINE__/<domaine>/g' -e 's/__NOM_SITE__/<Nom affiché>/g'
-mv deploy/proxy/__DOMAINE__.conf deploy/proxy/<domaine>.conf
+grep -rl -I "longchamp\|lgc\|longchamp\|longchamp.devmeb.com\|Le Longchamp" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git \
+  | xargs sed -i -e 's/longchamp/<nom_base>/g' -e 's/longchamp/<nom>/g' -e 's/lgc/<prefixe>/g' \
+                 -e 's/longchamp.devmeb.com/<domaine>/g' -e 's/Le Longchamp/<Nom affiché>/g'
+mv deploy/proxy/longchamp.devmeb.com.conf deploy/proxy/<domaine>.conf
 grep -rn "À ADAPTER" --exclude-dir=vendor --exclude-dir=node_modules .   # traiter chaque occurrence
 ```
 

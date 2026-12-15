@@ -12,7 +12,7 @@ permissions: {}
 
 # Un seul déploiement à la fois, sans annuler celui en cours
 concurrency:
-  group: deploy-__PROJET__
+  group: deploy-longchamp
   cancel-in-progress: false
 
 jobs:
@@ -26,4 +26,4 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          script: bash /var/www/__PROJET__/deploy.sh
+          script: bash /var/www/longchamp/deploy.sh

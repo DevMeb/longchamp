@@ -1,22 +1,22 @@
 #!/bin/bash
-# Déploiement de __NOM_SITE__ sur le VPS (squelette DevMeb/laravel-socle).
-# Lancé par le CD (GitHub Actions → SSH) ou à la main : bash /var/www/__PROJET__/deploy.sh
+# Déploiement de Le Longchamp sur le VPS (squelette DevMeb/laravel-socle).
+# Lancé par le CD (GitHub Actions → SSH) ou à la main : bash /var/www/longchamp/deploy.sh
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/var/www/__PROJET__}"
-COMPOSE="docker compose -p __PROJET__ -f docker-compose.prod.yml"
-APP_CONTAINER="__PREFIX___app"
-QUEUE_CONTAINER="__PREFIX___queue"
-SCHEDULER_CONTAINER="__PREFIX___scheduler"
-HEALTH_URL="${HEALTH_URL:-https://__DOMAINE__/}"
+APP_DIR="${APP_DIR:-/var/www/longchamp}"
+COMPOSE="docker compose -p longchamp -f docker-compose.prod.yml"
+APP_CONTAINER="lgc_app"
+QUEUE_CONTAINER="lgc_queue"
+SCHEDULER_CONTAINER="lgc_scheduler"
+HEALTH_URL="${HEALTH_URL:-https://longchamp.devmeb.com/}"
 # Vide = pas de --resolve (smoke test local) ; par défaut, on passe par le proxy local
-HEALTH_RESOLVE="${HEALTH_RESOLVE-__DOMAINE__:443:127.0.0.1}"
+HEALTH_RESOLVE="${HEALTH_RESOLVE-longchamp.devmeb.com:443:127.0.0.1}"
 SKIP_GIT_PULL="${SKIP_GIT_PULL:-0}"
 CURL="${CURL:-curl}"
 WWW_DATA_UID=82   # www-data dans php:8.4.27-fpm-alpine
 
 # Un seul déploiement à la fois (CD et lancement manuel)
-exec 9>/tmp/__PREFIX__-deploy.lock
+exec 9>/tmp/lgc-deploy.lock
 if ! flock -n 9; then
     echo "Erreur : un déploiement est déjà en cours." >&2
     exit 1

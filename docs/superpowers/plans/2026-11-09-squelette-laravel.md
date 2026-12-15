@@ -4,7 +4,7 @@
 
 **Goal:** Construire dans `~/DevMeb/laravel-socle` un dépôt template (Laravel 13 + Inertia v3 + Vue 3 + Tailwind v4 + déploiement VPS) sans identité ni métier, avec pages légales, contact, emplacement statistiques et brique admin retirable, puis le publier en dépôt GitHub template privé.
 
-**Architecture:** Projet Laravel neuf, code rangé par domaine (`app/Contact`, `app/Legal`, `app/Auth`, `app/Admin`). Le socle public ne dépend jamais de la brique admin ; la brique admin est isolée (fichiers propres + lignes marquées `// @admin`) et un script la retire. Les fichiers de déploiement viennent de `~/.claude/templates/laravel-docker/` (version du 09/11/2026) avec leurs repères `__PROJET__`, `__PREFIX__`, `__PROJET_DB__`, `__DOMAINE__`, `__NOM_SITE__`.
+**Architecture:** Projet Laravel neuf, code rangé par domaine (`app/Contact`, `app/Legal`, `app/Auth`, `app/Admin`). Le socle public ne dépend jamais de la brique admin ; la brique admin est isolée (fichiers propres + lignes marquées `// @admin`) et un script la retire. Les fichiers de déploiement viennent de `~/.claude/templates/laravel-docker/` (version du 09/11/2026) avec leurs repères `longchamp`, `lgc`, `longchamp`, `longchamp.devmeb.com`, `Le Longchamp`.
 
 **Tech Stack:** Laravel 13.x, PHP 8.4.27 (via `~/.local/bin/dphp`), inertia-laravel 3.x + @inertiajs/vue3 3.x, Vue 3, Tailwind 4.x (@tailwindcss/vite), @fontsource, PHPUnit, Pint, Docker, GitHub Actions.
 
@@ -173,7 +173,7 @@
 ### Task 8: Déploiement et CI
 
 **Files:**
-- Copy from `~/.claude/templates/laravel-docker/` : `docker/`, `.dockerignore`, `docker-compose.prod.yml`, `deploy.sh`, `scripts/smoke-test-deploy.sh`, `.github/workflows/{ci,deploy}.yml`, `deploy/proxy/__DOMAINE__.conf`, `deploy/README.md`, `.env.production.example`
+- Copy from `~/.claude/templates/laravel-docker/` : `docker/`, `.dockerignore`, `docker-compose.prod.yml`, `deploy.sh`, `scripts/smoke-test-deploy.sh`, `.github/workflows/{ci,deploy}.yml`, `deploy/proxy/longchamp.devmeb.com.conf`, `deploy/README.md`, `.env.production.example`
 - Modify: `deploy.sh` (appel `company:check`), `scripts/smoke-test-deploy.sh` (sections « À ADAPTER »), `.env.example`, `.env.production.example`, `.github/workflows/ci.yml` (job variante vitrine)
 
 **Interfaces:**
@@ -182,8 +182,8 @@
 
 - [ ] **Step 1:** Copier les fichiers en gardant les repères (le squelette n'est jamais déployé tel quel).
 - [ ] **Step 2:** `deploy.sh` : après les seeders, `artisan company:check` ; en cas d'échec, message « Informations légales incomplètes (config/company.php) » et code de sortie non nul.
-- [ ] **Step 3:** Smoke test : section 2 → compter `users` (2 avec ADMIN+CLIENT renseignés dans le `.env` de test) et l'absence de doublon au 2e déploiement ; section 4 → POST `/contact` (`name`, `email`, `message`) et attente de `NewContactMessageMail.*DONE` dans les logs de `__PREFIX___queue`, `contact_messages` = 1. Les `COMPANY_*` du `.env` de test sont remplis ; ajouter un cas où `COMPANY_SIRET` est vidé → `deploy.sh` échoue.
-- [ ] **Step 4:** Lancer le smoke test sur une copie où les repères sont remplacés par des valeurs de test (`__PROJET__`→`socle-test`, `__PREFIX__`→`sct`, `__PROJET_DB__`→`socle_test`, `__DOMAINE__`→`socle.test`, `__NOM_SITE__`→`SOCLE TEST`) : `bash scripts/smoke-test-deploy.sh` → tous les contrôles verts. Noms de containers préfixés `sct_` : aucun conflit avec les vrais containers.
+- [ ] **Step 3:** Smoke test : section 2 → compter `users` (2 avec ADMIN+CLIENT renseignés dans le `.env` de test) et l'absence de doublon au 2e déploiement ; section 4 → POST `/contact` (`name`, `email`, `message`) et attente de `NewContactMessageMail.*DONE` dans les logs de `lgc_queue`, `contact_messages` = 1. Les `COMPANY_*` du `.env` de test sont remplis ; ajouter un cas où `COMPANY_SIRET` est vidé → `deploy.sh` échoue.
+- [ ] **Step 4:** Lancer le smoke test sur une copie où les repères sont remplacés par des valeurs de test (`longchamp`→`socle-test`, `lgc`→`sct`, `longchamp`→`socle_test`, `longchamp.devmeb.com`→`socle.test`, `Le Longchamp`→`SOCLE TEST`) : `bash scripts/smoke-test-deploy.sh` → tous les contrôles verts. Noms de containers préfixés `sct_` : aucun conflit avec les vrais containers.
 - [ ] **Step 5:** CI : ajouter le job `tests-vitrine` (mêmes actions épinglées par SHA que les jobs existants). `deploy.yml` reste gardé par `vars.DEPLOY_ENABLED` (jamais activé sur le squelette).
 - [ ] **Step 6:** Commit `chore: fichiers de déploiement et ci (deux variantes)`.
 
