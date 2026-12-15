@@ -87,29 +87,11 @@ if grep -q '<center>nginx</center>' <<<"$absent"; then fail "fichier .png absent
 # lecture complète avant grep : `grep -q` fermerait le tube en cours de transfert (pipefail → faux échec)
 home_html=$($CURL -s http://lgc_web/)
 if grep -q "Le Longchamp" <<<"$home_html"; then pass "accueil contient Le Longchamp"; else fail "accueil sans Le Longchamp"; fi
-# @ssr-debut
-# Rendu serveur : le contenu (H1) est dans le HTML envoyé, et les meta ne sont pas doublées
-check "lgc_ssr en bonne santé" "$(docker inspect -f '{{.State.Health.Status}}' lgc_ssr 2>/dev/null)" healthy
-check "accueil pré-rendu (H1 dans le HTML)" "$(grep -c '<h1' <<<"$home_html")" 1
-# @ssr-fin
 # Dans le <head> seulement : avec le SSR, les SVG du corps peuvent avoir leur propre <title> d'accessibilité
 home_head=$(sed -n '/<head>/,/<\/head>/p' <<<"$home_html")
 check "une seule balise title dans le head" "$(grep -o '<title' <<<"$home_head" | wc -l)" 1
 check "une seule meta description" "$(grep -o 'name="description"' <<<"$home_head" | wc -l)" 1
 
-# @ssr-debut
-echo "== 1c. SSR injoignable juste avant le contrôle de fin de déploiement : pas d'échec à tort"
-# Une requête pendant que le container ssr est arrêté pose la pause de 30 s (App\Seo\ServiceSsr) ;
-# le service revient aussitôt, mais un contrôle en un seul essai échouerait pendant la pause.
-docker stop lgc_ssr >/dev/null
-$CURL -s -o /dev/null http://lgc_web/
-docker start lgc_ssr >/dev/null
-for _ in $(seq 1 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' lgc_ssr)" = healthy ] && break; sleep 2; done
-ESSAIS=1 HEALTH_RESOLVE="" scripts/verifier-prerendu.sh http://lgc_web/ >/dev/null 2>&1; rc_unique=$?
-check "un seul essai pendant la pause échoue (preuve que la pause est active)" "$rc_unique" 1
-HEALTH_RESOLVE="" scripts/verifier-prerendu.sh http://lgc_web/ >/dev/null 2>&1; rc=$?
-check "contrôle du pré-rendu avec nouveaux essais : réussit après la pause" "$rc" 0
-# @ssr-fin
 
 echo "== 1b. app recréé seul avec une autre IP (déploiement de code PHP seul) : le site doit répondre"
 APP_NET=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' lgc_app)

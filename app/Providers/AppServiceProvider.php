@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Seo\ServiceSsr; // @ssr
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,6 +20,5 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         //
-        ServiceSsr::configurer(); // @ssr
     }
 }

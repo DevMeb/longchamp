@@ -154,15 +154,5 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$SCHEDULER_CONTAINER")" != "true
     exit 1
 fi
 
-# @ssr-debut
-# Rendu serveur (SSR), contrôlé en dernier (une panne du worker passe avant) : le site marche
-# sans, mais le contenu disparaît du HTML pour les robots. On vérifie un vrai rendu (H1 dans
-# le HTML de l'accueil), pas seulement que le service répond.
-# Plusieurs essais sur 45 s (pause du SSR après un instant d'indisponibilité) : voir le script.
-if ! CURL="$CURL" HEALTH_RESOLVE="$HEALTH_RESOLVE" "$APP_DIR/scripts/verifier-prerendu.sh" "$HEALTH_URL"; then
-    echo "Erreur : l'accueil n'est pas pré-rendu (service SSR en panne ou rendu en échec). Le site est en ligne, rendu par le navigateur (voir docker logs du container ssr et de app)." >&2
-    exit 1
-fi
-# @ssr-fin
 
 echo "Déploiement terminé avec succès."

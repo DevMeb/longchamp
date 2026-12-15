@@ -11,11 +11,6 @@ services:
       target: production
     container_name: lgc_app
     restart: unless-stopped
-    # @ssr-debut
-    environment:
-      # Adresse du service de rendu serveur ci-dessous (fixe, sans secret : pas dans le .env)
-      INERTIA_SSR_URL: "http://ssr:13714"
-    # @ssr-fin
     volumes:
       - lgc_storage:/var/www/html/storage
     depends_on:
@@ -24,34 +19,6 @@ services:
     networks:
       - lgc
 
-  # @ssr-debut
-  # Rendu serveur (SSR) des pages Vue : le HTML envoyé contient déjà le contenu (robots qui
-  # n'exécutent pas le JavaScript). S'il est arrêté, le site fonctionne sans (rendu navigateur).
-  # Application sans pages à référencer : scripts/retirer-ssr.sh retire ce service.
-  ssr:
-    build:
-      context: .
-      dockerfile: docker/php/Dockerfile
-      target: ssr
-    container_name: lgc_ssr
-    restart: unless-stopped
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    # VPS partagé : une fuite mémoire de Node ne doit pas peser sur les autres sites
-    mem_limit: 256m
-    pids_limit: 100
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13714/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    networks:
-      - lgc
-  # @ssr-fin
 
   web:
     build:
