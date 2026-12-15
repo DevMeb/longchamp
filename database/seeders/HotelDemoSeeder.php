@@ -6,6 +6,9 @@ use App\Hotel\Enums\ZoneCode;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\BillingPeriod;
+use App\Hotel\Services\HotelCalendar;
+use App\Settings\Models\Establishment;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -20,6 +23,11 @@ class HotelDemoSeeder extends Seeder
         if (app()->isProduction()) {
             throw new RuntimeException('Seeders interdits en production.');
         }
+
+        Establishment::current()->update([
+            'name' => 'Le Longchamp · Hôtel (FICTIF)', 'address' => '1 rue Fictive, 75000 Paris', 'phone' => '01 00 00 00 00',
+            'siret' => '000 000 000 00000', 'vat_notice' => 'Mention TVA fictive',
+        ]);
 
         $wc = ['private_wc' => true];
         $partage = ['shared_kitchen_wc' => true];
@@ -52,7 +60,10 @@ class HotelDemoSeeder extends Seeder
 
             if ($prenom !== null) {
                 Stay::factory()->for(Person::factory()->state(['first_name' => $prenom, 'last_name' => $nom]))
-                    ->inRoom($room, $loyer * 100, '2026-02-03')->create();
+                    ->inRoom($room, $loyer * 100, '2026-02-03')
+                    // Facturé à partir de la prochaine échéance : pas de rattrapage depuis février
+                    ->state(['billing_starts_on' => BillingPeriod::nextDueDate(HotelCalendar::today(), 3)])
+                    ->create();
             }
         }
 

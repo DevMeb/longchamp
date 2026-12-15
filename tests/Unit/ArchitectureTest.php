@@ -49,7 +49,10 @@ const DEPENDANCES_ENTRE_MODULES = [
     'Accounts' => [],
     'Activity' => [],
     'Money' => [],
-    'Hotel' => ['Activity', 'Money'],
+    'Numbering' => [],
+    'Settings' => [],
+    'Documents' => ['Settings'],
+    'Hotel' => ['Activity', 'Money', 'Numbering', 'Settings', 'Documents'],
 ];
 
 $modules = array_values(array_diff(

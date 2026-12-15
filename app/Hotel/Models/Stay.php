@@ -2,6 +2,8 @@
 
 namespace App\Hotel\Models;
 
+use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayKind;
 use App\Hotel\Enums\StayStatus;
 use Carbon\CarbonImmutable;
@@ -14,8 +16,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
+ * @property StayKind $kind
+ * @property StayStatus $status
  * @property CarbonImmutable $start_date
  * @property CarbonImmutable $billing_starts_on
  * @property CarbonImmutable|null $planned_end_date
@@ -41,6 +46,36 @@ class Stay extends Model
         return $this->hasMany(StayRoom::class);
     }
 
+    /** @return HasOne<StayRoom, $this> */
+    public function currentOccupation(): HasOne
+    {
+        return $this->hasOne(StayRoom::class)->whereNull('to_date');
+    }
+
+    /** @return HasMany<StayCafStatus, $this> */
+    public function cafStatuses(): HasMany
+    {
+        return $this->hasMany(StayCafStatus::class)->orderBy('effective_from');
+    }
+
+    /** @return HasMany<Invoice, $this> */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class)->orderBy('due_date')->orderBy('id');
+    }
+
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('received_on')->orderBy('id');
+    }
+
+    /** @return HasOne<Deposit, $this> */
+    public function deposit(): HasOne
+    {
+        return $this->hasOne(Deposit::class)->whereNull('cancelled_at');
+    }
+
     /** @return HasMany<StayRent, $this> */
     public function rents(): HasMany
     {
@@ -51,6 +86,39 @@ class Stay extends Model
     public function rentOn(CarbonInterface $date): ?StayRent
     {
         return $this->rents->last(fn (StayRent $rent): bool => $rent->effective_from->toDateString() <= $date->toDateString());
+    }
+
+    public function cafStatusOn(CarbonInterface $date): CafStatus
+    {
+        return $this->cafStatuses
+            ->last(fn (StayCafStatus $ligne): bool => $ligne->effective_from->toDateString() <= $date->toDateString())
+            ->status ?? CafStatus::None;
+    }
+
+    /** Ce qui reste dû : factures non annulées, y compris celles dont l'échéance arrive. */
+    public function balance(): int
+    {
+        return (int) $this->invoices->sum(fn (Invoice $invoice): int => $invoice->remaining());
+    }
+
+    /** Argent en trop, gardé ou en attente d'un choix du patron. */
+    public function credit(): int
+    {
+        return (int) $this->payments->sum(fn (Payment $payment): int => $payment->surplus());
+    }
+
+    /** Argent en trop sur lequel le patron doit encore choisir : garder pour la suite ou rendre. */
+    public function undecidedCredit(): int
+    {
+        return (int) $this->payments->sum(fn (Payment $payment): int => $payment->undecided());
+    }
+
+    /** Montant « d'habitude » de la CAF : son dernier versement. Null si elle n'a jamais versé. */
+    public function usualCafAmount(): ?int
+    {
+        return $this->payments
+            ->last(fn (Payment $payment): bool => $payment->cancelled_at === null && $payment->payer_kind === PayerKind::Caf)
+            ?->amount_cents;
     }
 
     /** @return array<string, string> */

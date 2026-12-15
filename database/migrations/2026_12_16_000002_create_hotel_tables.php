@@ -166,10 +166,14 @@ return new class extends Migration
             $table->string('kind', 20);
             $table->timestamp('cancelled_at')->nullable();
             $table->string('cancel_reason')->nullable();
+            // Contenu imprimé, figé à l'émission : le PDF ne dépend pas du moment où il est fabriqué
+            $table->json('print_data')->nullable();
+            $table->unsignedTinyInteger('is_valid')->nullable()->virtualAs("case when cancelled_at is null and kind <> 'extra' then 1 end");
             $table->timestamps();
 
-            // La création automatique peut tourner plusieurs fois sans doublon
-            $table->unique(['stay_id', 'period_start', 'kind']);
+            // Une seule facture valable par période : la création automatique peut tourner plusieurs fois sans
+            // doublon, et le patron peut refaire une facture annulée par erreur (décision du 15/12/2026)
+            $table->unique(['stay_id', 'period_start', 'kind', 'is_valid']);
         });
 
         Schema::create('hotel_invoice_lines', function (Blueprint $table) {
@@ -194,6 +198,11 @@ return new class extends Migration
             $table->string('receipt_number', 20)->nullable()->unique();
             $table->string('note')->nullable();
             $table->string('overpayment_decision', 20)->nullable();
+            // Part de l'argent en trop que le patron a choisi de garder et qui n'a pas encore servi
+            $table->unsignedInteger('kept_cents')->default(0);
+            $table->json('print_data')->nullable();
+            // Posée par l'écran : un double appui sur « Enregistrer » ne crée qu'un paiement
+            $table->uuid('submission_key')->nullable()->unique();
             $table->timestamp('cancelled_at')->nullable();
             $table->timestamps();
         });
@@ -230,6 +239,8 @@ return new class extends Migration
         Schema::create('hotel_refunds', function (Blueprint $table) {
             $table->id();
             $table->foreignId('stay_id')->constrained('hotel_stays')->restrictOnDelete();
+            // Trop-perçu rendu : le paiement dont il vient
+            $table->foreignId('payment_id')->nullable()->constrained('hotel_payments')->restrictOnDelete();
             $table->unsignedInteger('amount_cents');
             $table->string('method', 20);
             $table->date('refunded_on');
