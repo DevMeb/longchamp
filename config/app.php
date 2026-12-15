@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Tâches planifiées à l'heure de l'hôtel (les horodatages restent en UTC en base)
+    'schedule_timezone' => 'Europe/Paris',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

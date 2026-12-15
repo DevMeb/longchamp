@@ -1,7 +1,7 @@
 <?php
 
-use App\Contact\Models\ContactMessage;
 use Illuminate\Support\Facades\Schedule;
 
-// Purge des messages de contact au-delà de la durée de conservation annoncée (12 mois)
-Schedule::command('model:prune', ['--model' => [ContactMessage::class]])->daily();
+// Heures de Paris (config/app.php, schedule_timezone). Les tâches de nuit de l'hôtel
+// (factures, alertes) s'ajoutent aux étapes 3 et 4 du lot 1.
+Schedule::command('queue:prune-failed', ['--hours' => 24 * 30])->dailyAt('04:30');

@@ -9,12 +9,13 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/** Écran d'arrivée après connexion : config/site.php (le socle ne connaît pas les modules). */
 class LoginController
 {
     public function create(): Response|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('admin.messages.index');
+            return redirect()->to(config('site.accueil'));
         }
 
         return Inertia::render('Auth/Login');
@@ -25,7 +26,7 @@ class LoginController
         $request->authenticate();
         $request->session()->regenerate();
 
-        return redirect()->intended(route('admin.messages.index', absolute: false));
+        return redirect()->intended(config('site.accueil'));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -33,6 +34,8 @@ class LoginController
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        // Les écrans déjà vus (noms, montants) deviennent illisibles par le bouton « retour »
+        Inertia::clearHistory();
 
         return redirect()->route('login');
     }

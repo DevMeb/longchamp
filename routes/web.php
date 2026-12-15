@@ -1,18 +1,16 @@
 <?php
 
-use App\Contact\Http\Controllers\ContactController;
-use App\Legal\Http\Controllers\LegalController;
-use App\Seo\Http\Controllers\SitemapController;
+use App\Auth\Http\Controllers\LoginController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Home')->name('home');
-Route::inertia('/exemple', 'Exemple')->name('exemple');
-// Titre et description de chaque page : app/Seo/Pages.php
-Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
-Route::get('/mentions-legales', [LegalController::class, 'mentions'])->name('legal.mentions');
-Route::get('/confidentialite', [LegalController::class, 'privacy'])->name('legal.privacy');
-Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
-Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
+// Un seul module pour l'instant ; un choix d'activité (Hôtel, Bar, Tabac) prendra cette place plus tard.
+Route::get('/', fn () => redirect()->to(config('site.accueil')))->name('home');
 
-// Toute adresse inconnue : 404 passant par le groupe web (partage Inertia : nom du site, pied de page).
+// Ni inscription ni « mot de passe oublié » publics : Mehdi définit les comptes (php artisan compte:definir).
+Route::get('/login', [LoginController::class, 'create'])->name('login');
+// throttle : par machine, quel que soit l'e-mail essayé (blocage par compte : LoginRequest)
+Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:30,1');
+Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+
+// Toute adresse inconnue : 404 passant par le groupe web (partage Inertia).
 Route::fallback(fn () => abort(404));

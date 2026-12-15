@@ -1,5 +1,2 @@
 User-agent: *
-Disallow: /admin
-Disallow: /login
-
-Sitemap: https://longchamp.devmeb.com/sitemap.xml
+Disallow: /

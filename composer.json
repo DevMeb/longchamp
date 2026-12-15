@@ -9,7 +9,8 @@
         "php": "^8.4.27",
         "inertiajs/inertia-laravel": "^3.7",
         "laravel/framework": "^13.17",
-        "laravel/tinker": "^3.0"
+        "laravel/tinker": "^3.0",
+        "spatie/laravel-permission": "^8.6"
     },
     "require-dev": {
         "driftingly/rector-laravel": "^2.7",

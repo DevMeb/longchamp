@@ -32,7 +32,8 @@ dev: ## Démarre l'environnement (installe et prépare au premier lancement)
 	@test -d vendor || $(PHP) composer install
 	@test -d node_modules || $(NPM) ci
 	$(COMPOSE) up -d --build --wait
-	@grep -q '^APP_KEY=base64:' .env || $(APP) php artisan key:generate
+	# Redémarrage après la génération : le serveur de dev garde la clé (vide) lue à son démarrage
+	@grep -q '^APP_KEY=base64:' .env || { $(APP) php artisan key:generate && $(COMPOSE) restart app && $(COMPOSE) up -d --wait; }
 	$(APP) php artisan migrate
 	@echo ""
 	@echo "  Site    : http://localhost:$${DEV_PORT_APP:-8000}"
@@ -51,7 +52,7 @@ shell: ## Ouvre un shell dans le conteneur PHP
 mysql: ## Ouvre la console MySQL de la base de dev
 	$(COMPOSE) exec db mysql -uapp -papp app
 
-fresh: ## Recrée la base de dev et lance les seeders (ADMIN_* requis dans .env)
+fresh: ## Recrée la base de dev et lance les seeders (compte fictif, affiché à la fin)
 	$(APP) php artisan migrate:fresh --seed
 
 test: ## Build Vite, tests front (Vitest) puis tests PHP (SQLite en mémoire, jamais la base de dev)

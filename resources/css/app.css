@@ -1,55 +1,59 @@
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
-@source '../**/*.js';
 @source '../**/*.vue';
 
 /*
- * Thème neutre du squelette : à remplacer par l'identité du client.
- * Garder les mêmes noms de jetons (primary, secondary, neutre) ou renommer partout,
- * puis relancer `node scripts/check-contrast.mjs` (contrastes WCAG AA mesurés).
+ * Charte Le Longchamp, piste C « Moderne sobre » (~/DevMeb/docs/specs/hotel-charte/tokens.css).
+ * Le rouge reste au logo et aux filets, jamais à une action ; l'anthracite porte les actions.
+ * Les couleurs d'état sont toujours accompagnées d'un mot.
+ * Après un changement : node scripts/check-contrast.mjs (contrastes WCAG AA).
  */
 @theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Atkinson Hyperlegible', system-ui, sans-serif;
+    --font-titre: 'Oswald', 'Arial Narrow', sans-serif;
 
-    --color-primary-50: #EEF3FA;
-    --color-primary-100: #D9E4F3;
-    --color-primary-200: #B5C9E6;
-    --color-primary-300: #88A7D3;
-    --color-primary-400: #5A82BC;
-    --color-primary-500: #3B66A3;
-    --color-primary-600: #2E5288;
-    --color-primary-700: #26436F;
-    --color-primary-800: #1F3658;
-    --color-primary-900: #192B46;
-    --color-primary-950: #0F1A2B;
+    --color-rouge: #D7192A;
+    --color-anthracite: #2B2B2B;
+    --color-anthracite-fonce: #111111;
+    --color-fond: #F4F4F4;
+    --color-bordure: #DDDDDD;
+    --color-champ: #8A8A8A;
+    --color-texte: #111111;
+    --color-texte-secondaire: #3D3D3D;
 
-    --color-secondary-50: #EDF7F6;
-    --color-secondary-100: #D3EDEA;
-    --color-secondary-200: #A8DAD4;
-    --color-secondary-300: #73C0B7;
-    --color-secondary-400: #43A296;
-    --color-secondary-500: #2A857A;
-    --color-secondary-600: #216B62;
-    --color-secondary-700: #1C5650;
-    --color-secondary-800: #184541;
-    --color-secondary-900: #143935;
-    --color-secondary-950: #0A201E;
+    --color-retard: #B00020;
+    --color-retard-fonce: #8A0019;
+    --color-caf: #0B4AA2;
+    --color-ajour: #0B4A22;
+    --color-ajour-fond: #DDF0E3;
+    --color-attention: #FFD43B;
+    --color-attention-fond: #FFF6D6;
 
-    --color-neutre-50: #F7F8FA;
-    --color-neutre-100: #EEF0F3;
-    --color-neutre-200: #DCE0E6;
-    --color-neutre-300: #C2C8D1;
-    --color-neutre-400: #9AA3B0;
-    --color-neutre-500: #6E7887;
-    --color-neutre-600: #535C6A;
-    --color-neutre-700: #3F4753;
-    --color-neutre-800: #2B313A;
-    --color-neutre-900: #1C2027;
-    --color-neutre-950: #111418;
+    /* Téléphone d'abord, « utilisable par un enfant » : 19 px pour le texte, 17 px au minimum */
+    --text-petit: 1.0625rem;
+    --text-petit--line-height: 1.4;
+    --text-courant: 1.1875rem;
+    --text-courant--line-height: 1.45;
+    --text-titre: 2.125rem;
+    --text-titre--line-height: 1.12;
+}
 
-    --radius-sm: 0.25rem;
-    --radius-md: 0.5rem;
+@layer base {
+    body {
+        background-color: var(--color-fond);
+        color: var(--color-texte);
+        font-size: var(--text-courant);
+        line-height: var(--text-courant--line-height);
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--color-caf);
+        outline-offset: 3px;
+    }
+
+    button:not(:disabled) {
+        cursor: pointer;
+    }
 }

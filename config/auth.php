@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // « Rester connecté » : 180 jours (en minutes), puis le mot de passe est redemandé
+            'remember' => 60 * 24 * 180,
         ],
     ],
 
@@ -111,6 +113,10 @@ return [
     | confirmation screen. By default, the timeout lasts for three hours.
     |
     */
+
+    // Durée minimale d'un essai de connexion (µs) : au-dessus du temps de calcul du mot de passe, pour que
+    // la réponse ne dise pas si le compte existe
+    'timebox_duration' => 500_000,
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 

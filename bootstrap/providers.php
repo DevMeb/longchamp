@@ -1,9 +1,11 @@
 <?php
 
-use App\Admin\AdminServiceProvider; // @admin
+use App\Accounts\AccountsServiceProvider;
+use App\Hotel\HotelServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
     AppServiceProvider::class,
-    AdminServiceProvider::class, // @admin
+    AccountsServiceProvider::class,
+    HotelServiceProvider::class,
 ];
