@@ -104,13 +104,14 @@ final readonly class Standing
 
     /**
      * Attend-on encore le versement de la CAF pour ce mois ? Non le mois d'arrivée (carence), non si elle a
-     * versé depuis le début du mois suivant, non après le jour de marge de ce mois-là.
+     * versé depuis le début du mois suivant, non après le jour de marge de ce mois-là. Le solde de départ d'un
+     * locataire repris compte aussi : il comprend le versement CAF du mois passé, pas encore arrivé.
      */
     private static function isExpected(Stay $stay, Invoice $invoice, CarbonImmutable $today): bool
     {
         $moisSuivant = $invoice->period_start->startOfMonth()->addMonth();
 
-        return $invoice->kind === InvoiceKind::Rent
+        return in_array($invoice->kind, [InvoiceKind::Rent, InvoiceKind::OpeningBalance], true)
             && ! $invoice->period_start->equalTo($stay->start_date)
             && $stay->cafStatusOn($invoice->period_start) === CafStatus::PaidToHotel
             && $today->lte($moisSuivant->setDay(Establishment::current()->caf_late_day))

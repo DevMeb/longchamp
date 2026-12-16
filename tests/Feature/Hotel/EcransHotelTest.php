@@ -7,7 +7,9 @@ use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Contact;
 use App\Hotel\Models\Invoice;
+use App\Hotel\Models\Organization;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Refund;
@@ -72,7 +74,7 @@ it('fait entrer un locataire : séjour, facture, paiement, caution et reçu', fu
 });
 
 it('reprend un locataire déjà là, sans encaisser', function () {
-    post('/hotel/entrer', arrivee(['deja_la' => true, 'date' => '2025-03-01', 'jour' => '20', 'doit' => '120', 'caution' => '0', 'comment' => null]))
+    post('/hotel/entrer', arrivee(['deja_la' => true, 'date' => '2025-03-01', 'jour' => '20', 'solde' => 'doit', 'solde_montant' => '120', 'caution' => '0', 'comment' => null]))
         ->assertSessionHasNoErrors();
 
     $stay = Stay::sole();
@@ -80,6 +82,52 @@ it('reprend un locataire déjà là, sans encaisser', function () {
         ->and($stay->billing_starts_on->toDateString())->toBe('2027-01-20')
         ->and($stay->deposit)->toBeNull()
         ->and(Payment::count())->toBe(0);
+});
+
+it('reprend un locataire qui a payé d’avance : l’avance règle sa première facture', function () {
+    post('/hotel/entrer', arrivee(['deja_la' => true, 'date' => '2025-03-01', 'jour' => '20', 'loyer' => '450', 'solde' => 'avance', 'solde_montant' => '600', 'caution' => '450', 'comment' => null]))
+        ->assertSessionHasNoErrors();
+    $stay = Stay::sole();
+    expect($stay->credit())->toBe(60_000)->and($stay->undecidedCredit())->toBe(0);
+
+    nuitDu('2027-01-15');
+    nuitDu('2027-02-15');
+    $stay->refresh();
+    expect($stay->invoices->map->remaining()->all())->toBe([0, 30_000])->and($stay->credit())->toBe(0);
+});
+
+it('n’affiche pas en retard un locataire repris dont la CAF n’a pas encore versé', function () {
+    travelTo('2026-12-26 09:00:00 UTC');
+    // Doit 280 € : le versement de la CAF pour décembre, attendu vers le 5 janvier
+    post('/hotel/entrer', arrivee(['deja_la' => true, 'date' => '2025-03-01', 'jour' => '1', 'loyer' => '450', 'solde' => 'doit', 'solde_montant' => '280', 'caf' => 'paid_to_hotel', 'caf_habituel' => '280', 'caution' => '0', 'comment' => null]))
+        ->assertSessionHasNoErrors();
+    $stay = Stay::sole();
+    $retard = fn (): int => Standing::of($stay->refresh()->load(Standing::RELATIONS))->late;
+
+    nuitDu('2027-01-02');
+    expect($retard())->toBe(17_000);
+    payer($stay, 17_000);
+    expect($retard())->toBe(0);
+    travelTo('2027-01-05 09:00:00 UTC');
+    payer($stay, 28_000, PayerKind::Caf);
+    expect($retard())->toBe(0)->and($stay->refresh()->balance())->toBe(28_000);
+});
+
+it('garde le tuteur et ses adresses, partagés entre locataires, sans les écrire au journal', function () {
+    [$un, $deux] = [entrer(), entrer()];
+    $tuteur = ['nom' => 'UDAF Fictive', 'telephone' => '01 00 00 00 00', 'adresses' => [['nom' => 'Mme Référente', 'email' => 'Referente@udaf.test'], ['nom' => '', 'email' => 'accueil@udaf.test']]];
+
+    put("/hotel/locataires/{$un->id}/tuteur", $tuteur)->assertSessionHasNoErrors();
+    put("/hotel/locataires/{$deux->id}/tuteur", [...$tuteur, 'adresses' => [['nom' => 'Mme Référente', 'email' => 'referente@udaf.test']]]);
+
+    expect(Organization::count())->toBe(1)->and(Contact::count())->toBe(2)
+        ->and($un->recipients()->count())->toBe(2)->and($deux->recipients()->count())->toBe(1)
+        ->and(ActivityEntry::all()->toJson())->not->toContain('udaf')->and(ActivityEntry::all()->toJson())->not->toContain('UDAF');
+    get("/hotel/locataires/{$un->id}")->assertInertia(fn (Assert $page) => $page->where('locataire.tuteur.nom', 'UDAF Fictive')->has('locataire.tuteur.adresses', 2));
+
+    put("/hotel/locataires/{$un->id}/tuteur", ['nom' => 'X', 'adresses' => [['email' => 'pas une adresse']]])->assertSessionHasErrors('adresses.0.email');
+    put("/hotel/locataires/{$un->id}/tuteur", ['nom' => '', 'adresses' => []])->assertSessionHas('success', 'Tuteur retiré.');
+    expect($un->refresh()->guardian)->toBeNull()->and($un->recipients()->count())->toBe(0);
 });
 
 it('reprend la fiche d’un ancien locataire au lieu d’en créer une autre', function () {
@@ -103,7 +151,9 @@ it('refuse une arrivée incomplète, et n’enregistre rien', function (array $c
     'trois personnes' => [['personnes' => 3], 'personnes'],
     'chambre inconnue' => [['chambre' => '99'], 'chambre'],
     'loyer illisible' => [['loyer' => '45€50'], 'loyer'],
-    'reprise sans jour' => [['deja_la' => true, 'doit' => '0'], 'jour'],
+    'reprise sans jour' => [['deja_la' => true, 'solde' => 'a_jour'], 'jour'],
+    'reprise sans solde' => [['deja_la' => true, 'jour' => '12'], 'solde'],
+    'reprise, dette sans montant' => [['deja_la' => true, 'jour' => '12', 'solde' => 'doit'], 'solde_montant'],
 ]);
 
 it('affiche la règle non respectée et garde la saisie, sans rien enregistrer', function () {
@@ -305,7 +355,13 @@ it('n’envoie que des prénoms et initiales dans les listes', function (string 
     entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Nomsecret', 'phone' => '0600000000']));
 
     get($adresse)->assertOk()->assertDontSee('Nomsecret')->assertDontSee('0600000000')->assertSee('N.');
-})->with(['/hotel', '/hotel/locataires', '/hotel/factures', '/hotel/encaisser']);
+})->with(['/hotel', '/hotel/factures', '/hotel/encaisser']);
+
+it('montre le nom de famille sur l’écran Locataires, sans le téléphone', function () {
+    entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin', 'phone' => '0600000000']));
+
+    get('/hotel/locataires')->assertInertia(fn (Assert $page) => $page->where('presents.0.nom', 'MARTIN Léa'))->assertDontSee('0600000000');
+});
 
 it('[38] sert facture et reçu au patron, jamais sans connexion, sans mise en cache', function () {
     entrer();

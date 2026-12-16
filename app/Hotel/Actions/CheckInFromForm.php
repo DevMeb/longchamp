@@ -44,7 +44,7 @@ class CheckInFromForm
             $loyer = $form->cents('loyer');
 
             $stay = $form->boolean('deja_la')
-                ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $form->cents('doit'), $form->cents('caution'))
+                ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $this->openingBalance($form), $form->cents('caution'), filled($form->validated('caf_habituel')) ? $form->cents('caf_habituel') : null)
                 : $this->checkIn->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution'), $loyer, PaymentMethod::from((string) $form->validated('comment')));
 
             $stay->update(['submission_key' => $cle]);
@@ -56,5 +56,15 @@ class CheckInFromForm
 
             return $stay;
         });
+    }
+
+    /** Positif : doit déjà. Négatif : a payé d'avance. */
+    private function openingBalance(CheckInRequest $form): int
+    {
+        return match ($form->validated('solde')) {
+            'doit' => $form->cents('solde_montant'),
+            'avance' => -$form->cents('solde_montant'),
+            default => 0,
+        };
     }
 }

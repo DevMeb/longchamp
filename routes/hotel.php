@@ -3,6 +3,7 @@
 use App\Hotel\Http\Controllers\ChangeStayController;
 use App\Hotel\Http\Controllers\CheckInController;
 use App\Hotel\Http\Controllers\DocumentController;
+use App\Hotel\Http\Controllers\GuardianController;
 use App\Hotel\Http\Controllers\HomeController;
 use App\Hotel\Http\Controllers\InvoiceController;
 use App\Hotel\Http\Controllers\OverpaymentController;
@@ -44,6 +45,8 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::get('/{stay}/identite', [DocumentController::class, 'identity'])->name('identite');
     Route::post('/{stay}/paiements', [PaymentController::class, 'store'])->name('paiements.store');
     Route::post('/{stay}/trop-percu', [OverpaymentController::class, 'store'])->name('trop_percu');
+    Route::get('/{stay}/tuteur', [GuardianController::class, 'edit'])->name('tuteur.edit');
+    Route::put('/{stay}/tuteur', [GuardianController::class, 'update'])->name('tuteur.update');
     Route::get('/{stay}/{quoi}', [ChangeStayController::class, 'edit'])->whereIn('quoi', ['loyer', 'chambre', 'caf'])->name('modifier');
     Route::put('/{stay}/loyer', [ChangeStayController::class, 'rent'])->name('loyer.update');
     Route::put('/{stay}/chambre', [ChangeStayController::class, 'room'])->name('chambre.update');

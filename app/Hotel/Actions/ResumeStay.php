@@ -5,9 +5,12 @@ namespace App\Hotel\Actions;
 use App\Activity\Actions\LogActivity;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\InvoiceKind;
+use App\Hotel\Enums\OverpaymentDecision;
+use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Deposit;
+use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
@@ -30,7 +33,11 @@ class ResumeStay
         private readonly LogActivity $logActivity,
     ) {}
 
-    /** $depositCents : caution déjà reçue avant l'application (0 si inconnue). */
+    /**
+     * $openingBalanceCents : positif = ce qu'il doit déjà (versement CAF du mois passé compris), négatif = ce
+     * qu'il a payé d'avance. $depositCents : caution déjà reçue (0 si inconnue). $usualCafCents : versement
+     * habituel de la CAF, pour ne pas réclamer sa part au locataire avant le premier versement noté.
+     */
     public function handle(
         Room $room,
         Person $person,
@@ -41,6 +48,7 @@ class ResumeStay
         CafStatus $caf,
         int $openingBalanceCents,
         int $depositCents = 0,
+        ?int $usualCafCents = null,
     ): Stay {
         $today = HotelCalendar::today();
         if ($startDate->gt($today)) {
@@ -49,18 +57,31 @@ class ResumeStay
         if ($billingDay < 1 || $billingDay > 31) {
             throw new HotelRuleException('Le jour de paiement va de 1 à 31.');
         }
-        if ($openingBalanceCents < 0 || $depositCents < 0) {
+        if ($depositCents < 0) {
             throw new HotelRuleException('Ce montant ne peut pas être négatif.');
         }
 
-        return DB::transaction(function () use ($room, $person, $occupants, $rentCents, $startDate, $billingDay, $caf, $openingBalanceCents, $depositCents, $today): Stay {
+        return DB::transaction(function () use ($room, $person, $occupants, $rentCents, $startDate, $billingDay, $caf, $openingBalanceCents, $depositCents, $usualCafCents, $today): Stay {
             $stay = $this->openStay->handle(
                 $room, $person, $occupants, $rentCents, $startDate, $billingDay,
                 BillingPeriod::nextDueDate($today, $billingDay), $caf, $openingBalanceCents,
             );
 
+            $stay->update(['opening_caf_cents' => $caf === CafStatus::PaidToHotel ? $usualCafCents : null]);
+
             if ($depositCents > 0) {
                 Deposit::create(['stay_id' => $stay->id, 'amount_cents' => $depositCents, 'method' => PaymentMethod::Cash, 'received_on' => $startDate]);
+            }
+            if ($openingBalanceCents < 0) {
+                // Avance : gardée d'office, elle règle la première facture créée (décision du 15/12/2026)
+                Payment::create([
+                    'stay_id' => $stay->id,
+                    'payer_kind' => PayerKind::OpeningAdvance,
+                    'amount_cents' => -$openingBalanceCents,
+                    'received_on' => $today,
+                    'overpayment_decision' => OverpaymentDecision::Keep,
+                    'kept_cents' => -$openingBalanceCents,
+                ]);
             }
             if ($openingBalanceCents > 0) {
                 $this->issueInvoice->handle($stay, InvoiceKind::OpeningBalance, $today, $today, [[
@@ -72,7 +93,7 @@ class ResumeStay
 
             $this->logActivity->handle('hotel.sejour.reprise', $stay, after: [
                 'room_id' => $room->id, 'start_date' => $startDate->toDateString(), 'rent_cents' => $rentCents,
-                'billing_day' => $billingDay, 'opening_balance_cents' => $openingBalanceCents, 'deposit_cents' => $depositCents,
+                'billing_day' => $billingDay, 'opening_balance_cents' => $openingBalanceCents, 'opening_caf_cents' => $usualCafCents, 'deposit_cents' => $depositCents,
             ]);
 
             return $stay->refresh();

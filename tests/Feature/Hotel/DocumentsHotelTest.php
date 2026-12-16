@@ -3,6 +3,8 @@
 use App\Documents\Models\Document;
 use App\Hotel\Actions\CancelPayment;
 use App\Hotel\Actions\CorrectInvoice;
+use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
@@ -24,7 +26,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     travelTo('2027-01-12 09:00:00 UTC');
     Storage::fake('local');
-    Establishment::current()->update(['name' => 'Hôtel Fictif', 'address' => '1 rue du Test, 75000 Paris', 'siret' => '12345678900011', 'vat_notice' => 'Mention TVA fictive']);
+    etablissementFictif();
 });
 
 it('[36] archive facture et reçu à l’émission, identiques à chaque ouverture', function () {
@@ -112,16 +114,50 @@ it('saisit les informations de l’hôtel et refuse une image d’un autre forma
     Establishment::query()->delete();
 
     artisan('etablissement:definir')
-        ->expectsQuestion('Nom de l’hôtel', 'Hôtel Fictif')
+        ->expectsQuestion('Raison sociale', 'Société Fictive')
+        ->expectsQuestion('Nom commercial', 'Hôtel Fictif')
         ->expectsQuestion('Adresse complète', '1 rue du Test')
-        ->expectsQuestion('SIRET', '12345678900011')
+        ->expectsQuestion('SIRET', '123 456 789 00011')
+        ->expectsQuestion('IBAN', 'FR76 3000 6000 0112 3456 7890 189')
         ->expectsQuestion('Mention TVA (voir avec le comptable)', 'Mention fictive')
-        ->expectsQuestion('Téléphone', '')
+        ->expectsQuestion('RCS (ville et numéro)', '')
+        ->expectsQuestion('BIC', '')
+        ->expectsQuestion('Téléphones', '')
         ->expectsQuestion('E-mail', '')
-        ->expectsQuestion('IBAN', '')
         ->assertSuccessful();
 
     expect(Establishment::sole()->missing())->toBe([]);
 
     artisan('etablissement:definir', ['--signature' => base_path('composer.json')])->assertFailed();
+});
+
+it('refuse un IBAN dont la clé est fausse', function () {
+    artisan('etablissement:definir')
+        ->expectsQuestion('Raison sociale', 'Société Fictive')
+        ->expectsQuestion('Nom commercial', 'Hôtel Fictif')
+        ->expectsQuestion('Adresse complète', '1 rue du Test')
+        ->expectsQuestion('SIRET', '12345678900011')
+        ->expectsQuestion('IBAN', 'FR76 3000 6000 0112 3456 7890 188')
+        ->assertFailed();
+});
+
+it('montre la dernière APL et les dernières espèces reçues, puis le reste et l’IBAN', function () {
+    $stay = entrer(caf: CafStatus::PaidToHotel);
+    travelTo('2027-02-05 09:00:00 UTC');
+    payer($stay, 28_000, PayerKind::Caf);
+    nuitDu('2027-02-07');
+
+    $facture = $stay->invoices()->reorder('id', 'desc')->firstOrFail();
+    $texte = view('pdf.facture', ['etablissement' => Establishment::current(), 'signature' => null, 'cachet' => null, ...$facture->print_data ?? []])->render();
+    expect($texte)->toContain('APL reçue de la CAF le 5 février 2027')->toContain("280,00\u{00A0}€")
+        ->toContain('Espèces reçues le 12 janvier 2027')->toContain("450,00\u{00A0}€")
+        ->toContain('FR76 3000 6000 0112 3456 7890 189')
+        ->and(strpos($texte, 'APL reçue'))->toBeLessThan((int) strpos($texte, 'Reste à payer'));
+});
+
+it('montre le paiement d’entrée sur la facture d’arrivée', function () {
+    entrer();
+
+    expect(Invoice::sole()->print_data['reste'] ?? null)->toBe("0,00\u{00A0}€")
+        ->and(Invoice::sole()->print_data['dernieres_especes']['montant'] ?? null)->toBe("450,00\u{00A0}€");
 });

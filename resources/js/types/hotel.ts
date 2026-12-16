@@ -38,8 +38,8 @@ export interface LigneLocataire {
 export interface Paiement {
     id: number;
     cents: number;
-    qui: 'CAF' | 'Locataire';
-    comment: 'Espèces' | 'Virement';
+    qui: string;
+    comment: 'Espèces' | 'Virement' | null;
     date: string;
     annule: boolean;
     recu: string | null;
@@ -68,6 +68,7 @@ export interface FicheLocataire extends LigneLocataire {
     nom_complet: string;
     telephone: string | null;
     zone: string | null;
+    tuteur: { nom: string; telephone: string | null; adresses: { nom: string; email: string | null }[] } | null;
     caf: SituationCaf;
     solde_cents: number;
     trop_percu_cents: number;

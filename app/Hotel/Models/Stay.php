@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -30,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 #[Table('hotel_stays')]
 #[UsePolicy(HotelPolicy::class)]
-#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'submission_key'])]
+#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'opening_caf_cents', 'guardian_organization_id', 'submission_key'])]
 #[UseFactory(StayFactory::class)]
 class Stay extends Model
 {
@@ -71,6 +72,18 @@ class Stay extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->orderBy('received_on')->orderBy('id');
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function guardian(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'guardian_organization_id');
+    }
+
+    /** @return BelongsToMany<Contact, $this> « Envoyé à » : personnes qui reçoivent les factures */
+    public function recipients(): BelongsToMany
+    {
+        return $this->belongsToMany(Contact::class, 'hotel_stay_recipients')->withTimestamps();
     }
 
     /** @return HasOne<Deposit, $this> */
@@ -116,12 +129,12 @@ class Stay extends Model
         return (int) $this->payments->sum(fn (Payment $payment): int => $payment->undecided());
     }
 
-    /** Montant « d'habitude » de la CAF : son dernier versement. Null si elle n'a jamais versé. */
+    /** Montant « d'habitude » de la CAF : son dernier versement, sinon celui donné à la reprise. Null si inconnu. */
     public function usualCafAmount(): ?int
     {
         return $this->payments
             ->last(fn (Payment $payment): bool => $payment->cancelled_at === null && $payment->payer_kind === PayerKind::Caf)
-            ?->amount_cents;
+            ->amount_cents ?? $this->opening_caf_cents;
     }
 
     /** @return array<string, string> */

@@ -86,7 +86,7 @@ function nuitDu(string $date): void
 /** Informations fictives de l'hôtel : sans elles, aucun PDF n'est produit. */
 function etablissementFictif(): void
 {
-    Establishment::current()->update(['name' => 'Hôtel Fictif', 'address' => '1 rue du Test, 75000 Paris', 'siret' => '12345678900011', 'vat_notice' => 'Mention TVA fictive']);
+    Establishment::current()->update(['legal_name' => 'Société Fictive', 'name' => 'Hôtel Fictif', 'iban' => 'FR76 3000 6000 0112 3456 7890 189', 'address' => '1 rue du Test, 75000 Paris', 'siret' => '12345678900011', 'vat_notice' => 'Mention TVA fictive']);
 }
 
 /** @return array<string, string> Périodes des factures de loyer valables : début => fin */

@@ -25,7 +25,7 @@ class HotelDemoSeeder extends Seeder
         }
 
         Establishment::current()->update([
-            'name' => 'Le Longchamp · Hôtel (FICTIF)', 'address' => '1 rue Fictive, 75000 Paris', 'phone' => '01 00 00 00 00',
+            'legal_name' => 'SOCIÉTÉ FICTIVE', 'name' => 'Le Longchamp · Hôtel (FICTIF)', 'iban' => 'FR00 0000 0000 0000 0000 0000 000', 'bic' => 'FICTFRPP', 'address' => '1 rue Fictive, 75000 Paris', 'phone' => '01 00 00 00 00',
             'siret' => '000 000 000 00000', 'vat_notice' => 'Mention TVA fictive',
         ]);
 

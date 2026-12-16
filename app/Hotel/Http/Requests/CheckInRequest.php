@@ -29,8 +29,11 @@ class CheckInRequest extends HotelRequest
             'date' => ['required', 'date_format:Y-m-d'],
             'deja_la' => ['required', 'boolean'],
             'jour' => ['bail', 'required_if:deja_la,true,1', 'nullable', 'integer', 'between:1,31'],
-            'doit' => ['bail', 'required_if:deja_la,true,1', 'nullable', $this->montant(zeroPermis: true)],
+            // Reprise : à jour, doit déjà, ou a payé d'avance
+            'solde' => ['bail', 'required_if:deja_la,true,1', 'nullable', Rule::in(['a_jour', 'doit', 'avance'])],
+            'solde_montant' => ['bail', 'exclude_if:deja_la,false,0', 'exclude_if:solde,a_jour', 'required_if:solde,doit,avance', 'nullable', $this->montant()],
             'caf' => ['required', Rule::enum(CafStatus::class)],
+            'caf_habituel' => ['bail', 'exclude_if:deja_la,false,0', 'nullable', $this->montant()],
             'caution' => ['bail', 'required', $this->montant(zeroPermis: $this->boolean('deja_la'))],
             'comment' => ['bail', 'required_if:deja_la,false,0', 'nullable', Rule::enum(PaymentMethod::class)],
         ];

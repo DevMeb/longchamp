@@ -15,7 +15,9 @@
         .titre { font-size: 17pt; font-weight: bold; }
         .trait { border-bottom: 2px solid #111111; padding-bottom: 12px; margin-bottom: 18px; }
         .lignes th, .lignes td { border-bottom: 1px solid #999999; padding: 7px 4px; }
-        .totaux { width: 60%; margin-left: 40%; margin-top: 12px; }
+        .versements { margin-top: 16px; }
+        .versements th, .versements td { padding: 3px 4px; font-size: 9.5pt; }
+        .totaux { width: 66%; margin-left: 34%; margin-top: 12px; }
         .totaux td, .totaux th { padding: 5px 4px; }
         .reste td { border-top: 2px solid #111111; font-weight: bold; font-size: 12pt; }
         .signature { margin-top: 34px; }
@@ -28,9 +30,10 @@
             <td>
                 <div class="marque">{{ mb_strtoupper($etablissement->name ?? '') }}</div>
                 <div class="petit">
+                    @if ($etablissement->legal_name !== $etablissement->name) {{ $etablissement->legal_name }}<br> @endif
                     {{ $etablissement->address }}<br>
                     {{ implode(' · ', array_filter([$etablissement->phone, $etablissement->email])) }}<br>
-                    @if ($etablissement->siret) SIRET {{ $etablissement->siret }} @endif
+                    {{ implode(' · ', array_filter([$etablissement->siret ? 'SIRET '.$etablissement->siret : null, $etablissement->rcs ? 'RCS '.$etablissement->rcs : null])) }}
                 </div>
             </td>
             <td class="droite">@yield('reference')</td>

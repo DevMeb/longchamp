@@ -12,7 +12,7 @@
     <p class="titre">Attestation de paiement en espèces</p>
 
     <p>
-        {{ $etablissement->name }} atteste avoir reçu de <strong>{{ $locataire }}</strong> la somme de
+        {{ $etablissement->legal_name }} atteste avoir reçu de <strong>{{ $locataire }}</strong> la somme de
         <strong>{{ $montant }}</strong> ({{ $en_lettres }}), <strong>en espèces</strong>, le <strong>{{ $date }}</strong>.
     </p>
 
