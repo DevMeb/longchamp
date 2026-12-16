@@ -61,7 +61,7 @@ const actif = computed(
                     :key="lien.href"
                     :href="lien.href"
                     :aria-current="lien.href === actif ? 'page' : undefined"
-                    class="flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.9375rem] font-bold transition-colors duration-150 hover:bg-fond md:flex-row md:justify-start md:gap-3 md:px-4 md:text-courant"
+                    class="flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[min(0.9375rem,4.7vw)] font-bold transition-colors duration-150 hover:bg-fond md:flex-row md:justify-start md:gap-3 md:px-4 md:text-courant"
                     :class="lien.href === actif ? 'bg-fond text-anthracite underline decoration-rouge decoration-3 underline-offset-4' : 'text-texte-secondaire'"
                 >
                     <Icone :nom="lien.icone" />

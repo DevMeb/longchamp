@@ -19,7 +19,8 @@ withDefaults(defineProps<{ legende: string; options: Option<T>[]; colonnes?: 1 |
 const choix = defineModel<T | null>({ required: true });
 const nom = useId();
 
-const grilles = { 1: 'grid-cols-1', 2: 'grid-cols-2', 4: 'grid-cols-4' };
+// Deux colonnes seulement si chacune a la place de son texte, même agrandi
+const grilles = { 1: 'grid-cols-1', 2: 'grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))]', 4: 'grid-cols-4' };
 </script>
 
 <template>
