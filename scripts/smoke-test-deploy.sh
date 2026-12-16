@@ -62,7 +62,7 @@ sed -e "s|^APP_URL=.*|APP_URL=http://lgc_web|" \
 chmod 600 .env
 
 run_deploy() {
-    SKIP_GIT_PULL=1 APP_DIR="$ROOT" HEALTH_URL="http://lgc_web/login" HEALTH_RESOLVE="" ./deploy.sh > "$1" 2>&1
+    SKIP_GIT_PULL=1 APP_DIR="$ROOT" COPIES_DIR="$LOG_DIR/copies" HEALTH_URL="http://lgc_web/login" HEALTH_RESOLVE="" ./deploy.sh > "$1" 2>&1
 }
 count() { docker exec lgc_db mysql -uroot -p"$ROOT_PW" -N -e "SELECT COUNT(*) FROM longchamp.$1" 2>/dev/null; }
 http() { $CURL -s -o /dev/null -w '%{http_code}' "$1"; }
@@ -153,6 +153,36 @@ check "compte retrouvé dans la base restaurée" "$(docker exec lgc_db mysql -ur
 docker exec lgc_app php artisan sauvegarde:verifier >/dev/null 2>&1; check "sauvegarde notée dans l'application" "$?" 0
 DB_CONTAINER=absent DEST="$LOG_DIR/sauvegarde-ko" bash deploy/sauvegarde/backup-longchamp.sh; rc=$?
 check "sauvegarde impossible : échec signalé" "$rc" 1
+
+echo "== 4c. Bloc de restauration du guide (deploy/README.md), exécuté tel quel"
+Q=$(basename "$(find "$LOG_DIR/sauvegarde" -name 'base-*.sql.gz' | head -1)" .sql.gz); Q=${Q#base-}
+docker exec lgc_db mysql -uroot -p"$ROOT_PW" -e "DELETE FROM longchamp.model_has_roles; DELETE FROM longchamp.users" 2>/dev/null
+docker exec -u www-data lgc_app sh -c 'echo abime > storage/app/private/essai.txt'
+sed -n '/^restaurer() {/,/^}; restaurer/p' deploy/README.md | sed -e "s|D=/var/backups/longchamp|D=$LOG_DIR/sauvegarde|" -e "s|AAAAMMJJ-HHMM|$Q|" > "$LOG_DIR/restaurer.sh"
+check "bloc trouvé dans le guide" "$(grep -c 'OK restauration' "$LOG_DIR/restaurer.sh")" 1
+bash "$LOG_DIR/restaurer.sh" > "$LOG_DIR/restaurer.log" 2>&1
+check "bloc de restauration terminé" "$(tail -n 1 "$LOG_DIR/restaurer.log")" "OK restauration"
+check "compte revenu" "$(count users)" 1
+check "document revenu" "$(docker exec lgc_app cat storage/app/private/essai.txt)" essai
+check "site après restauration" "$(http http://lgc_web/login)" 200
+
+echo "== 4d. Migration ratée : base copiée avant, retour arrière du guide"
+check "aucune copie sans migration en attente" "$(find "$LOG_DIR/copies" -name 'base-*' 2>/dev/null | wc -l | tr -d ' ')" 0
+# Dernière migration « oubliée » : la relancer échoue, ses tables existent déjà
+docker exec lgc_db mysql -uroot -p"$ROOT_PW" -e "DELETE FROM longchamp.migrations ORDER BY id DESC LIMIT 1" 2>/dev/null
+run_deploy "$LOG_DIR/deploy-migration.log"; rc=$?
+check "deploy.sh s'arrête sur la migration" "$(grep -c '^Base de départ : ' "$LOG_DIR/deploy-migration.log")-$rc" "1-1"
+copie=$(find "$LOG_DIR/copies" -name 'base-*.sql.gz' | head -1)
+check "copie réservée au compte de déploiement" "$(stat -c %a "$copie" 2>/dev/null)" 600
+sed -n '/^retour() {/,/^}; retour/p' deploy/README.md | sed -e "s|F=FICHIER; C=COMMIT|F=$copie; C=HEAD|" -e "s|cd /var/www/longchamp|cd $ROOT|" -e '/git checkout --detach/d' -e '/SKIP_GIT_PULL=1/d' > "$LOG_DIR/retour.sh"
+bash "$LOG_DIR/retour.sh" > "$LOG_DIR/retour.log" 2>&1; rc=$?
+check "base d'avant restaurée" "$rc-$(count users)" "0-1"
+# Remet la ligne retirée plus haut, puis déploie : c'est ce que fait la version d'avant
+derniere=$(find database/migrations -name '*.php' -exec basename {} .php \; | sort | tail -1)
+docker exec lgc_db mysql -uroot -p"$ROOT_PW" -e "INSERT INTO longchamp.migrations (migration, batch) VALUES ('$derniere', 1)" 2>/dev/null
+run_deploy "$LOG_DIR/deploy-retour.log"; rc=$?
+check "redéploiement après retour arrière" "$rc" 0
+[ "$rc" = 0 ] || tail -20 "$LOG_DIR/deploy-retour.log"
 
 echo "== 5. Isolation réseau"
 $CURL -s -o /dev/null --max-time 5 http://lgc_app:9000/ >/dev/null 2>&1; rc=$?

@@ -183,6 +183,26 @@ Attendu : `E-mail d'essai envoyé.`, sans ligne « aucun e-mail ne part vraiment
 
 Limite : si le VPS entier ou le container `lgc_scheduler` est arrêté, rien ne part.
 
+## 5 ter. Retour arrière après une migration ratée
+
+Avant chaque migration, `deploy.sh` copie la base dans `~/longchamp-avant-migration` (5 dernières copies). Si la copie échoue, rien ne migre. Remplacer `FICHIER` (donné par le message d'erreur) et `COMMIT` (version d'avant : `git -C /var/www/longchamp log --oneline -5`).
+
+```bash
+retour() {
+  F=FICHIER; C=COMMIT
+  gzip -t "$F" || { echo "STOP : copie illisible"; return 1; }
+  cd /var/www/longchamp || return 1
+  git rev-parse --verify "$C^{commit}" || { echo "STOP : version inconnue"; return 1; }
+  docker stop lgc_web lgc_queue lgc_scheduler || { echo "STOP : arrêt"; return 1; }
+  docker exec lgc_db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\`"' || { echo "STOP : base"; return 1; }
+  gzip -dc "$F" | docker exec -i lgc_db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' || { echo "STOP : restauration"; return 1; }
+  git checkout --detach "$C" || { echo "STOP : code"; return 1; }
+  SKIP_GIT_PULL=1 bash deploy.sh
+}; retour
+```
+
+Attendu : `Déploiement terminé avec succès.` Tout ce qui a été saisi depuis la copie est perdu. Avant le prochain déploiement : `git -C /var/www/longchamp checkout main`.
+
 ## 6. Déploiement automatique (plus tard, sur décision)
 
 Tant que la variable GitHub `DEPLOY_ENABLED` n'existe pas, rien ne se déploie tout seul. Pour l'activer, clé SSH dédiée, limitée à `deploy.sh` :

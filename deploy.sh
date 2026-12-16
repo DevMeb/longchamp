@@ -13,6 +13,9 @@ HEALTH_URL="${HEALTH_URL:-https://longchamp.devmeb.com/login}"
 HEALTH_RESOLVE="${HEALTH_RESOLVE-longchamp.devmeb.com:443:127.0.0.1}"
 SKIP_GIT_PULL="${SKIP_GIT_PULL:-0}"
 CURL="${CURL:-curl}"
+# Copies de la base faites avant une migration (hors du dépôt, lisibles par le seul compte de déploiement)
+COPIES_DIR="${COPIES_DIR:-$HOME/longchamp-avant-migration}"
+COPIES_GARDEES=5
 WWW_DATA_UID=82   # www-data dans php:8.4.27-fpm-alpine
 
 # Un seul déploiement à la fois (CD et lancement manuel)
@@ -31,6 +34,36 @@ artisan() { $COMPOSE exec -T app php artisan "$@"; }
 inject_env() {
     tar -C "$APP_DIR" --owner="$WWW_DATA_UID" --group="$WWW_DATA_UID" --mode=600 -cf - .env \
         | docker cp -a - "$1":/var/www/html/
+}
+
+# Copie la base si elle a déjà des données et qu'une migration attend. Sans copie complète, pas de migration.
+copier_base_avant_migration() {
+    local tables statut copie
+    tables=$($COMPOSE exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = \"$MYSQL_DATABASE\" AND table_name = \"migrations\""')
+    if [ "$tables" = 0 ]; then
+        echo "Base neuve : pas de copie avant migration."
+        return 0
+    fi
+    # --pending : code de sortie 1 s'il y a des migrations en attente
+    statut=0
+    artisan migrate:status --pending=1 > /dev/null 2>&1 || statut=$?
+    if [ "$statut" = 0 ]; then
+        return 0
+    fi
+
+    mkdir -p "$COPIES_DIR" && chmod 700 "$COPIES_DIR"
+    copie="$COPIES_DIR/base-$(date +%Y%m%d-%H%M%S).sql.gz"
+    if ! (umask 077; $COMPOSE exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces "$MYSQL_DATABASE"' | gzip > "$copie.tmp") \
+        || ! gzip -dc "$copie.tmp" | tail -n 1 | grep -q '^-- Dump completed'; then
+        rm -f "$copie.tmp"
+        echo "Erreur : copie de la base impossible. Aucune migration n'a été lancée." >&2
+        return 1
+    fi
+    mv "$copie.tmp" "$copie"
+    echo "Copie avant migration : $copie"
+    # Les plus anciennes contiennent des données personnelles : seules les dernières restent
+    find "$COPIES_DIR" -maxdepth 1 -name 'base-*.sql.gz' | sort -r | tail -n +$((COPIES_GARDEES + 1)) | xargs -r rm -f
+    DERNIERE_COPIE="$copie"
 }
 
 # 0. Réglages indispensables du .env, AVANT de construire : un échec laisse l'ancienne version en ligne
@@ -95,7 +128,15 @@ artisan storage:link 2>/dev/null || true
 # 7. Migrations, puis rôles et permissions de config/roles.php.
 # JAMAIS de seeder ici (règle du projet) : l'ancienne application recréait des locataires à chaque
 # déploiement. Le compte du patron se crée à la main : php artisan compte:definir (deploy/README.md).
-artisan migrate --force
+DERNIERE_COPIE=""
+copier_base_avant_migration
+if ! artisan migrate --force; then
+    echo "Erreur : migration en échec." >&2
+    if [ -n "$DERNIERE_COPIE" ]; then
+        echo "Base de départ : $DERNIERE_COPIE (retour arrière : deploy/README.md, § 5 ter)." >&2
+    fi
+    exit 1
+fi
 artisan roles:synchroniser
 
 # 8. Purge du cache applicatif (entrées d'un déploiement précédent)
