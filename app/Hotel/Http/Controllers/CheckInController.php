@@ -3,6 +3,7 @@
 namespace App\Hotel\Http\Controllers;
 
 use App\Hotel\Actions\CheckInFromForm;
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\Http\Requests\CheckInRequest;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\CheckInPreview;
@@ -42,6 +43,7 @@ class CheckInController
     public function done(Stay $stay): Response
     {
         Gate::authorize('view', $stay);
+        abort_if($stay->status === StayStatus::Cancelled, 404);
         $stay->load('person', 'currentOccupation.room', 'payments', 'deposit');
         $paiement = $stay->payments->first();
 

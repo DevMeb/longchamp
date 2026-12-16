@@ -44,7 +44,7 @@ class OpenStay
             throw new HotelRuleException('Le loyer doit être plus grand que zéro.');
         }
         // Les dates de deux locataires ne se chevauchent pas : la chambre est libre le jour du départ
-        if ($room->occupations()->whereDate('to_date', '>', $startDate)->exists()) {
+        if ($room->occupations()->real()->whereDate('to_date', '>', $startDate)->exists()) {
             throw new HotelRuleException("La chambre {$room->number} était encore occupée à cette date.");
         }
 

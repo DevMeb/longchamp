@@ -22,9 +22,11 @@ final readonly class DeparturePlan
         public array $toCancel,
         /** @var list<Invoice> */
         public array $prepaid,
-        /** Ce que le locataire devra encore, hors part attendue de la CAF. */
+        /** Ce que le locataire devra encore, hors part de la CAF. */
         public int $debt,
         public int $fromCaf,
+        /** Part que la CAF aurait déjà dû verser : la caution peut la couvrir, au choix du patron. */
+        public int $cafLate,
         /** Argent en trop qu'il faudra lui rendre (avance pas utilisée, facture annulée payée en partie). */
         public int $toRefund,
     ) {}
@@ -50,6 +52,7 @@ final readonly class DeparturePlan
             prepaid: array_values($payees->all()),
             debt: $etat->fromTenant(),
             fromCaf: $etat->fromCaf,
+            cafLate: $etat->cafLate,
             toRefund: $etat->credit + (int) $aAnnuler->sum(fn (Invoice $invoice): int => $invoice->paid()),
         );
     }

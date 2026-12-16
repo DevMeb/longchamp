@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Maquette : V1Entrer7. Le contrat s'ajoute au lot 2.
+import { Link } from '@inertiajs/vue3';
 import DocumentActions from '@/components/ui/DocumentActions.vue';
 import Icone from '@/components/ui/Icone.vue';
 import LienBouton from '@/components/ui/LienBouton.vue';
@@ -18,6 +19,7 @@ defineProps<{ sejour: number; prenom: string; chambre: string | null; encaisse_c
             <DocumentActions v-if="recu" :adresse="`/hotel/paiements/${recu.id}/recu`" :fichier="`recu-${recu.numero}.pdf`" :titre="`Reçu ${recu.numero}`">Imprimer le reçu</DocumentActions>
             <LienBouton :href="`/hotel/locataires/${sejour}`" icone="locataire">Voir sa fiche</LienBouton>
             <LienBouton href="/hotel" variante="principal" icone="accueil">Accueil</LienBouton>
+            <Link :href="`/hotel/locataires/${sejour}/corriger`" class="flex min-h-12 items-center justify-center rounded-xl font-bold text-retard underline underline-offset-4">Je me suis trompé : corriger ou annuler</Link>
         </div>
     </HotelLayout>
 </template>

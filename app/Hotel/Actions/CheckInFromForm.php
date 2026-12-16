@@ -4,6 +4,8 @@ namespace App\Hotel\Actions;
 
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\HotelRuleException;
 use App\Hotel\Http\Requests\CheckInRequest;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
@@ -24,6 +26,9 @@ class CheckInFromForm
     {
         $cle = (string) $form->validated('cle');
         $dejaLa = Stay::firstWhere('submission_key', $cle);
+        if ($dejaLa?->status === StayStatus::Cancelled) {
+            throw new HotelRuleException('Ce formulaire a déjà servi. Rouvrez « Faire entrer » et recommencez.');
+        }
         if ($dejaLa !== null) {
             return $dejaLa;
         }
@@ -44,7 +49,7 @@ class CheckInFromForm
             $loyer = $form->cents('loyer');
 
             $stay = $form->boolean('deja_la')
-                ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $this->openingBalance($form), $form->cents('caution'), filled($form->validated('caf_habituel')) ? $form->cents('caf_habituel') : null)
+                ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $this->openingBalance($form), $form->cents('caution'), filled($form->validated('caf_habituel')) ? $form->cents('caf_habituel') : null, filled($form->validated('solde_caf')) ? $form->cents('solde_caf') : 0)
                 : $this->checkIn->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution'), $loyer, PaymentMethod::from((string) $form->validated('comment')));
 
             $stay->update(['submission_key' => $cle]);

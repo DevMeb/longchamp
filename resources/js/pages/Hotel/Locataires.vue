@@ -37,7 +37,7 @@ const liste = computed(() => {
                         <span class="text-xl font-bold wrap-anywhere">{{ locataire.nom }}</span>
                         <span class="text-petit text-texte-secondaire">{{ locataire.detail }}</span>
                     </span>
-                    <span class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="etatLocataire(locataire).classes">{{ etatLocataire(locataire).texte }}</span>
+                    <span class="max-w-2/5 flex-none rounded-lg px-2.5 py-1.5 text-center text-petit font-bold" :class="etatLocataire(locataire).classes">{{ etatLocataire(locataire).texte }}</span>
                 </Link>
             </li>
         </ul>

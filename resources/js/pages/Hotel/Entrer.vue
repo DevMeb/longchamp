@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { optionsCaf } from '@/components/hotel/optionsCaf';
+import ChampJour from '@/components/hotel/ChampJour.vue';
 import Button from '@/components/ui/Button.vue';
 import ChampMontant from '@/components/ui/ChampMontant.vue';
 import Choix from '@/components/ui/Choix.vue';
@@ -17,7 +18,7 @@ import { euros, saisie } from '@/utils/argent';
 import { reduirePhoto } from '@/utils/photo';
 import { lireMontant } from '@/utils/saisieMontant';
 
-interface Ancien { id: number; prenom: string; nom: string; parti: string | null }
+interface Ancien { id: number; prenom: string; nom: string; parti: string | null; doit_cents: number }
 
 const props = defineProps<{
     chambres: Chambre[];
@@ -44,6 +45,7 @@ const form = useForm({
     jour: '',
     solde: null as 'a_jour' | 'doit' | 'avance' | null,
     solde_montant: '',
+    solde_caf: '',
     caf_habituel: '',
     caf: 'none' as SituationCaf | null,
     caution: '',
@@ -58,6 +60,7 @@ const titre = ref<HTMLElement | null>(null);
 
 const chambre = computed(() => props.chambres.find((c) => c.numero === form.chambre) ?? null);
 const prenom = computed(() => form.prenom.trim() || 'Cette personne');
+const dette = computed(() => props.anciens.find((a) => a.id === form.personne_id)?.doit_cents ?? 0);
 const loyerCents = computed(() => lireMontant(form.loyer));
 const cautionCents = computed(() => lireMontant(form.caution));
 const total = computed(() => (loyerCents.value ?? 0) + (cautionCents.value ?? 0));
@@ -121,7 +124,7 @@ async function aller(vers: number): Promise<void> {
     window.scrollTo(0, 0);
 }
 
-const etapeDuChamp: Record<string, number> = { chambre: 1, personne_id: 2, prenom: 2, nom: 2, telephone: 2, identite: 2, personnes: 3, loyer: 3, date: 4, jour: 4, caf: 5, caf_habituel: 5, solde: 6, solde_montant: 6, caution: 6, comment: 6 };
+const etapeDuChamp: Record<string, number> = { chambre: 1, personne_id: 2, prenom: 2, nom: 2, telephone: 2, identite: 2, personnes: 3, loyer: 3, date: 4, jour: 4, caf: 5, caf_habituel: 5, solde: 6, solde_montant: 6, solde_caf: 6, caution: 6, comment: 6 };
 
 function enregistrer(): void {
     if (etape.value < DERNIERE) {
@@ -165,6 +168,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                     <h1 ref="titre" tabindex="-1" class="font-titre text-titre font-bold outline-none">Qui arrive ?</h1>
                     <div v-if="form.personne_id !== null" class="flex flex-col gap-2 rounded-2xl bg-ajour-fond p-4 text-ajour">
                         <p class="text-xl"><strong>{{ form.prenom }} {{ form.nom }}</strong> : on reprend sa fiche.</p>
+                        <p v-if="dette > 0" class="rounded-xl bg-retard px-3 py-2 font-bold text-white">Doit encore {{ euros(dette) }} de son ancien séjour.</p>
                         <button type="button" class="min-h-12 self-start rounded-xl font-bold underline underline-offset-4" @click="form.personne_id = null">Non, c'est quelqu'un d'autre</button>
                     </div>
                     <template v-else>
@@ -172,7 +176,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                         <Input v-model="form.nom" label="Nom" name="nom" autocomplete="off" :error="form.errors.nom" />
                         <div v-if="dejaVenus.length > 0" class="flex flex-col gap-2.5 rounded-2xl bg-attention-fond p-4">
                             <p class="text-xl font-bold">Déjà venu ?</p>
-                            <button v-for="ancien in dejaVenus" :key="ancien.id" type="button" class="min-h-15 rounded-xl border-2 border-texte bg-white px-4 py-2 text-left font-bold" @click="reprendre(ancien)">{{ ancien.prenom }} {{ ancien.nom }}<template v-if="ancien.parti"> · parti en {{ ancien.parti }}</template></button>
+                            <button v-for="ancien in dejaVenus" :key="ancien.id" type="button" class="min-h-15 rounded-xl border-2 border-texte bg-white px-4 py-2 text-left font-bold" @click="reprendre(ancien)">{{ ancien.prenom }} {{ ancien.nom }}<template v-if="ancien.parti"> · parti en {{ ancien.parti }}</template><span v-if="ancien.doit_cents > 0" class="block text-retard">Doit encore {{ euros(ancien.doit_cents) }}</span></button>
                             <p class="text-petit">Touchez son nom pour reprendre sa fiche au lieu d'en créer une nouvelle.</p>
                         </div>
                     </template>
@@ -204,14 +208,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
 
                     <div v-if="form.deja_la" class="flex flex-col gap-5 rounded-2xl border-2 border-bordure bg-white p-4">
                         <p class="text-xl font-bold">Pour démarrer l'appli avec {{ prenom }} :</p>
-                        <label class="flex flex-col gap-2">
-                            <span class="text-xl font-bold">{{ prenom }} paie son loyer</span>
-                            <select v-model="form.jour" name="jour" :aria-invalid="!!form.errors.jour" class="min-h-15 w-full rounded-xl border-2 bg-white px-4 text-xl" :class="form.errors.jour ? 'border-retard' : 'border-champ'">
-                                <option value="" disabled>Choisir le jour du mois</option>
-                                <option v-for="jour in 31" :key="jour" :value="String(jour)">le {{ jour === 1 ? '1er' : jour }} de chaque mois</option>
-                            </select>
-                            <span v-if="form.errors.jour" role="alert" class="font-bold text-retard">{{ form.errors.jour }}</span>
-                        </label>
+                        <ChampJour v-model="form.jour" :label="`${prenom} paie son loyer`" :error="form.errors.jour" />
                         <p v-if="form.jour && apercu">Prochaine facture : <strong>le {{ apercu.premiere_le }}</strong> ({{ apercu.periodes[0] }}). L'appli la fera toute seule.</p>
                     </div>
                     <div v-else-if="apercu" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">
@@ -248,7 +245,9 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                         <template v-if="form.deja_la">
                             <Choix v-model="form.solde" :legende="`Aujourd'hui, ${prenom}…`" :options="[{ valeur: 'a_jour', titre: 'est à jour' }, { valeur: 'doit', titre: 'doit de l\'argent' }, { valeur: 'avance', titre: 'a payé d\'avance' }]" :error="form.errors.solde" />
                             <ChampMontant v-if="form.solde === 'doit' || form.solde === 'avance'" v-model="form.solde_montant" :label="form.solde === 'doit' ? 'Doit combien ?' : 'A payé combien d\'avance ?'" name="solde_montant" :error="form.errors.solde_montant" />
-                            <p v-if="form.solde === 'doit' && apercu" class="rounded-xl bg-attention-fond p-3">Ne comptez pas le loyer du <strong>{{ apercu.premiere_le }}</strong> : l'appli fera cette facture.<template v-if="form.caf === 'paid_to_hotel'"> Comptez aussi ce que <strong>la CAF n'a pas encore versé</strong> : l'appli l'attendra de la CAF, pas de {{ prenom }}.</template></p>
+                            <p v-if="form.solde === 'doit' && apercu" class="rounded-xl bg-attention-fond p-3">Ne comptez pas le loyer du <strong>{{ apercu.premiere_le }}</strong> : l'appli fera cette facture.<template v-if="form.caf === 'paid_to_hotel'"> Comptez aussi ce que la CAF n'a pas encore versé.</template></p>
+                            <ChampMontant v-if="form.solde === 'doit' && form.caf === 'paid_to_hotel'" v-model="form.solde_caf" label="Là-dedans, combien doit venir de la CAF ?" name="solde_caf" :error="form.errors.solde_caf" />
+                            <p v-if="form.solde === 'doit' && form.caf === 'paid_to_hotel'" class="text-petit text-texte-secondaire">0 si la CAF a tout versé. L'appli attendra cette part de la CAF, pas de {{ prenom }}.</p>
                             <p v-if="form.solde === 'avance' && apercu" class="rounded-xl bg-attention-fond p-3">Cet argent paiera la facture du <strong>{{ apercu.premiere_le }}</strong>.</p>
                             <ChampMontant v-model="form.caution" label="Caution déjà reçue" name="caution" :error="form.errors.caution" />
                             <p class="text-petit text-texte-secondaire">0 si vous n'en avez pas.</p>

@@ -13,15 +13,16 @@ export interface ReponseCaution {
     comment: 'cash' | 'transfer' | null;
 }
 
-const props = defineProps<{ cents: number; doit: number; plusTard?: boolean; erreurs: Partial<Record<string, string>>; reponse: ReponseCaution }>();
+const props = defineProps<{ cents: number; doit: number; caf?: number; plusTard?: boolean; erreurs: Partial<Record<string, string>>; reponse: ReponseCaution }>();
 // Le formulaire de l'écran (useForm, réactif) : les choix s'y écrivent directement
 const reponse = toRef(props, 'reponse');
 
 const options = computed(() => {
     const gardee = Math.min(props.cents, props.doit);
+    const dontCaf = props.caf ? `, dont ${euros(props.caf)} que la CAF n'a pas versés` : '';
     const liste: Option<NonNullable<ReponseCaution['caution']>>[] = [{ valeur: 'returned', titre: `La rendre (${euros(props.cents)})` }];
     if (gardee > 0) {
-        liste.push({ valeur: 'kept_for_debt', titre: 'La garder pour ce qui est dû', detail: gardee < props.cents ? `${euros(gardee)} gardés, ${euros(props.cents - gardee)} rendus` : `${euros(gardee)} gardés` });
+        liste.push({ valeur: 'kept_for_debt', titre: 'La garder pour ce qui est dû', detail: `${euros(gardee)} gardés${gardee < props.cents ? `, ${euros(props.cents - gardee)} rendus` : ''}. Il manque ${euros(props.doit)}${dontCaf}.` });
     }
     liste.push({ valeur: 'partially_kept', titre: 'En garder une partie (dégâts)' });
     if (props.plusTard) {

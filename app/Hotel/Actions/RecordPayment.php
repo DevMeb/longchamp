@@ -6,6 +6,7 @@ use App\Activity\Actions\LogActivity;
 use App\Hotel\Enums\OverpaymentDecision;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Jobs\ArchiveReceiptPdf;
 use App\Hotel\Models\Payment;
@@ -48,7 +49,13 @@ class RecordPayment
 
         return DB::transaction(function () use ($stay, $payerKind, $amountCents, $method, $receivedOn, $keepSurplus, $submissionKey): Payment {
             $stay = Stay::query()->lockForUpdate()->findOrFail($stay->id);
+            if ($stay->status === StayStatus::Cancelled) {
+                throw new HotelRuleException('L’entrée de ce locataire a été annulée.');
+            }
 
+            if ($receivedOn->lt($stay->start_date->min(HotelCalendar::today()))) {
+                throw new HotelRuleException('Cette date est avant son arrivée.');
+            }
             $dejaLa = $submissionKey === null ? null : Payment::firstWhere('submission_key', $submissionKey);
             if ($dejaLa !== null) {
                 $identique = $dejaLa->cancelled_at === null && $dejaLa->stay_id === $stay->id && $dejaLa->payer_kind === $payerKind
@@ -72,7 +79,7 @@ class RecordPayment
             if ($keepSurplus && $enTrop > 0) {
                 $payment->update(['overpayment_decision' => OverpaymentDecision::Keep, 'kept_cents' => $enTrop]);
             }
-            $this->logActivity->handle('hotel.paiement.recu', $payment, after: $payment->only(['stay_id', 'payer_kind', 'amount_cents', 'method', 'receipt_number']));
+            $this->logActivity->handle('hotel.paiement.recu', $payment, after: [...$payment->only(['stay_id', 'payer_kind', 'amount_cents', 'method', 'receipt_number']), 'received_on' => $receivedOn->toDateString()]);
 
             if ($payment->receipt_number !== null) {
                 $payment->update(['print_data' => $this->documents->receiptData($payment)]);

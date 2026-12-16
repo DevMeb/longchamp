@@ -55,9 +55,10 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
         <p v-if="locataire.telephone"><a :href="`tel:${locataire.telephone.replace(/[^+\d]/g, '')}`" class="inline-flex min-h-12 items-center rounded-sm font-bold underline underline-offset-4">{{ locataire.telephone }}</a></p>
 
         <div class="mt-4 flex flex-col gap-4">
-            <div v-if="locataire.solde_cents > 0" class="rounded-2xl px-4 py-3.5" :class="locataire.retard_cents > 0 ? 'bg-retard text-white' : 'bg-attention-fond'">
+            <div v-if="locataire.solde_cents > 0" class="rounded-2xl px-4 py-3.5" :class="locataire.retard_cents + locataire.caf_retard_cents > 0 ? 'bg-retard text-white' : 'bg-attention-fond'">
                 <p class="text-2xl font-bold">Reste à payer : {{ euros(locataire.solde_cents) }}</p>
                 <p v-if="locataire.retard_cents > 0 && locataire.retard_cents < locataire.solde_cents">dont {{ euros(locataire.retard_cents) }} en retard</p>
+                <p v-if="locataire.caf_retard_cents > 0">dont {{ euros(locataire.caf_retard_cents) }} que la CAF n'a pas versés à temps</p>
                 <p v-if="locataire.caf_cents > 0">dont {{ euros(locataire.caf_cents) }} attendus de la CAF</p>
             </div>
             <p v-else class="rounded-2xl bg-ajour-fond px-4 py-3.5 text-2xl font-bold text-ajour">{{ locataire.parti ? 'Rien à payer' : 'À jour' }}</p>
@@ -76,7 +77,7 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
             </div>
 
             <form v-if="locataire.parti && locataire.caution && locataire.caution.choix === null" class="flex flex-col gap-5 rounded-2xl border-3 border-anthracite bg-white p-4" novalidate @submit.prevent="formCaution.post(`/hotel/locataires/${locataire.id}/caution`, { preserveScroll: true })">
-                <ChoixCaution :reponse="formCaution" :cents="locataire.caution.cents" :doit="locataire.a_payer_cents" :erreurs="formCaution.errors" />
+                <ChoixCaution :reponse="formCaution" :cents="locataire.caution.cents" :doit="locataire.a_payer_cents + locataire.caf_retard_cents" :caf="locataire.caf_retard_cents" :erreurs="formCaution.errors" />
                 <Button type="submit" :loading="formCaution.processing">Régler la caution</Button>
             </form>
 
@@ -165,11 +166,12 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/tuteur`">Modifier son tuteur</LienBouton>
                 </Volet>
 
-                <Volet v-if="!locataire.parti" titre="Modifier" detail="Loyer, chambre, CAF, tuteur, sortie" icone="modifier" groupe="fiche">
+                <Volet v-if="!locataire.parti" titre="Modifier" detail="Loyer, chambre, CAF, tuteur, erreur, sortie" icone="modifier" groupe="fiche">
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/loyer`">Changer son loyer</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/chambre`">Changer de chambre</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/caf`">Sa situation CAF</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/tuteur`">Son tuteur</LienBouton>
+                    <LienBouton :href="`/hotel/locataires/${locataire.id}/corriger`">Corriger une erreur</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/sortir`" icone="sortir" class="border-retard text-retard">Faire sortir</LienBouton>
                 </Volet>
 

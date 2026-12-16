@@ -35,6 +35,7 @@ class PaymentController
             'locataires' => $sejours->map(fn (Stay $stay): array => [...$this->directory->row($stay), 'prenom' => $stay->person->first_name])->values(),
             'choisi' => $choisi,
             'cle' => (string) Str::uuid(),
+            'aujourdhui' => HotelCalendar::today()->toDateString(),
         ]);
     }
 
@@ -57,6 +58,7 @@ class PaymentController
                 ])->values(),
             'choisi' => $choisi,
             'cle' => (string) Str::uuid(),
+            'aujourdhui' => HotelCalendar::today()->toDateString(),
         ]);
     }
 
@@ -78,6 +80,7 @@ class PaymentController
             $request->payerKind(),
             $request->cents('montant'),
             $request->paymentMethod(),
+            $request->day('date'),
             // L'écran annonce l'avance avant « Enregistrer » ; pour la CAF, le patron choisit ensuite
             keepSurplus: $request->payerKind() === PayerKind::Tenant,
             submissionKey: (string) $request->validated('cle'),

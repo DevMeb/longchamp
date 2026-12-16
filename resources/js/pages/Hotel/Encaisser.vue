@@ -2,6 +2,7 @@
 // Maquette : V1Encaisser
 import { computed, ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
+import ChampDate from '@/components/hotel/ChampDate.vue';
 import Button from '@/components/ui/Button.vue';
 import ChampMontant from '@/components/ui/ChampMontant.vue';
 import Choix from '@/components/ui/Choix.vue';
@@ -12,23 +13,25 @@ import type { LigneLocataire } from '@/types/hotel';
 import { euros, saisie } from '@/utils/argent';
 import { lireMontant } from '@/utils/saisieMontant';
 
-const props = defineProps<{ locataires: (LigneLocataire & { prenom: string })[]; choisi: number | null; cle: string }>();
+const props = defineProps<{ locataires: (LigneLocataire & { prenom: string })[]; choisi: number | null; cle: string; aujourdhui: string }>();
 
 const qui = ref<number | null>(props.choisi);
 const locataire = computed(() => props.locataires.find((l) => l.id === qui.value) ?? null);
-const form = useForm({ qui: 'tenant', montant: '', comment: 'cash' as 'cash' | 'transfer' | null, cle: props.cle });
+const form = useForm({ qui: 'tenant', montant: '', comment: 'cash' as 'cash' | 'transfer' | null, date: '', cle: props.cle });
 
 watch(locataire, (l) => { form.montant = l && l.a_payer_cents > 0 ? saisie(l.a_payer_cents) : ''; }, { immediate: true });
 
+// Ce qui manque encore de la CAF, en retard ou non : jamais proposé au locataire
+const partCaf = computed(() => (locataire.value?.caf_cents ?? 0) + (locataire.value?.caf_retard_cents ?? 0));
 const avance = computed(() => {
     const cents = lireMontant(form.montant);
 
-    return locataire.value && cents !== null ? Math.max(0, cents - locataire.value.a_payer_cents - locataire.value.caf_cents) : 0;
+    return locataire.value && cents !== null ? Math.max(0, cents - locataire.value.a_payer_cents - partCaf.value) : 0;
 });
 const pourLaCaf = computed(() => {
     const cents = lireMontant(form.montant);
 
-    return locataire.value && cents !== null ? Math.min(locataire.value.caf_cents, Math.max(0, cents - locataire.value.a_payer_cents)) : 0;
+    return locataire.value && cents !== null ? Math.min(partCaf.value, Math.max(0, cents - locataire.value.a_payer_cents)) : 0;
 });
 </script>
 
@@ -49,6 +52,7 @@ const pourLaCaf = computed(() => {
                     <ChampMontant v-model="form.montant" label="Combien ?" name="montant" :error="form.errors.montant" />
                     <p>
                         <template v-if="locataire.a_payer_cents > 0">{{ locataire.prenom }} doit {{ euros(locataire.a_payer_cents) }}. Le paiement va sur sa facture la plus ancienne.</template>
+                        <template v-else-if="locataire.caf_retard_cents > 0">{{ locataire.prenom }} a payé sa part. C'est la CAF qui est en retard de {{ euros(locataire.caf_retard_cents) }}.</template>
                         <template v-else>{{ locataire.prenom }} est à jour.</template>
                     </p>
                     <p v-if="pourLaCaf > 0" role="status" class="rounded-2xl bg-info-fond p-4 text-info">C'est plus que sa part : <strong>{{ euros(pourLaCaf) }}</strong> paieront ce qu'on attend de la CAF.</p>
@@ -56,6 +60,8 @@ const pourLaCaf = computed(() => {
                 </div>
 
                 <Choix v-model="form.comment" legende="Comment ?" :colonnes="2" :options="[{ valeur: 'cash', titre: 'Espèces' }, { valeur: 'transfer', titre: 'Virement' }]" :error="form.errors.comment" />
+
+                <ChampDate v-model="form.date" legende="Reçu quand ?" propose="Aujourd'hui" :max="aujourdhui" :error="form.errors.date" />
 
                 <Button type="submit" size="lg" :loading="form.processing">
                     <template #icone><Icone nom="coche" /></template>

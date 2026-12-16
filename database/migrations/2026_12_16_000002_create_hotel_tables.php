@@ -111,6 +111,8 @@ return new class extends Migration
             $table->integer('opening_balance_cents')->default(0);
             // Reprise seulement : versement habituel de la CAF, en attendant le premier noté dans l'application
             $table->unsignedInteger('opening_caf_cents')->nullable();
+            // Reprise : part du solde de départ que la CAF n'a pas encore versée (0 = tout est dû par le locataire)
+            $table->unsignedInteger('opening_caf_due_cents')->default(0);
             // Posée par l'écran « Faire entrer » : le même formulaire renvoyé ne crée pas un second séjour
             $table->uuid('submission_key')->nullable()->unique();
             $table->unsignedTinyInteger('is_active')->nullable()->virtualAs("case when status = 'active' then 1 end");

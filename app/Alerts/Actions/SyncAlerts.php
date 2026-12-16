@@ -22,10 +22,16 @@ class SyncAlerts
         foreach ($actuelles as $cle => $alerte) {
             ['type' => $type] = $alerte;
             unset($alerte['type']);
-            $creees += Alert::firstOrCreate(
+            $ligne = Alert::firstOrCreate(
                 ['notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id, 'key' => $cle],
                 ['type' => $type, 'data' => $alerte],
-            )->wasRecentlyCreated ? 1 : 0;
+            );
+            if ($ligne->wasRecentlyCreated) {
+                $creees++;
+            } elseif ($ligne->data != $alerte) {
+                // Montant changé (paiement partiel) : le texte suit, sans redevenir « Nouveau »
+                $ligne->update(['data' => $alerte]);
+            }
         }
 
         // Clé libérée : si la cause revient (paiement annulé, nouvelle sortie), une nouvelle alerte se crée

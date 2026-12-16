@@ -99,7 +99,7 @@ it('reprend un locataire qui a payé d’avance : l’avance règle sa première
 it('n’affiche pas en retard un locataire repris dont la CAF n’a pas encore versé', function () {
     travelTo('2026-12-26 09:00:00 UTC');
     // Doit 280 € : le versement de la CAF pour décembre, attendu vers le 5 janvier
-    post('/hotel/entrer', arrivee(['deja_la' => true, 'date' => '2025-03-01', 'jour' => '1', 'loyer' => '450', 'solde' => 'doit', 'solde_montant' => '280', 'caf' => 'paid_to_hotel', 'caf_habituel' => '280', 'caution' => '0', 'comment' => null]))
+    post('/hotel/entrer', arrivee(['deja_la' => true, 'date' => '2025-03-01', 'jour' => '1', 'loyer' => '450', 'solde' => 'doit', 'solde_montant' => '280', 'caf' => 'paid_to_hotel', 'caf_habituel' => '280', 'solde_caf' => '280', 'caution' => '0', 'comment' => null]))
         ->assertSessionHasNoErrors();
     $stay = Stay::sole();
     $retard = fn (): int => Standing::of($stay->refresh()->load(Standing::RELATIONS))->late;
@@ -144,7 +144,7 @@ it('reprend la fiche d’un ancien locataire au lieu d’en créer une autre', f
     $ancienne = Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']);
     Stay::factory()->for($ancienne)->inRoom(Room::factory()->create(), 45_000, '2025-01-01', '2026-03-31')->create();
 
-    get('/hotel/entrer')->assertInertia(fn (Assert $page) => $page->where('anciens.0', ['id' => $ancienne->id, 'prenom' => 'Léa', 'nom' => 'Martin', 'parti' => 'mars 2026']));
+    get('/hotel/entrer')->assertInertia(fn (Assert $page) => $page->where('anciens.0', ['id' => $ancienne->id, 'prenom' => 'Léa', 'nom' => 'Martin', 'parti' => 'mars 2026', 'doit_cents' => 0]));
     post('/hotel/entrer', arrivee(['personne_id' => $ancienne->id]))->assertSessionHasNoErrors();
 
     expect(Person::count())->toBe(1)->and($ancienne->stays()->count())->toBe(2);
@@ -163,6 +163,7 @@ it('refuse une arrivée incomplète, et n’enregistre rien', function (array $c
     'loyer illisible' => [['loyer' => '45€50'], 'loyer'],
     'reprise sans jour' => [['deja_la' => true, 'solde' => 'a_jour'], 'jour'],
     'reprise sans solde' => [['deja_la' => true, 'jour' => '12'], 'solde'],
+    'reprise, dette sans la part de la CAF' => [['deja_la' => true, 'jour' => '12', 'solde' => 'doit', 'solde_montant' => '100', 'caf' => 'paid_to_hotel'], 'solde_caf'],
     'reprise, dette sans montant' => [['deja_la' => true, 'jour' => '12', 'solde' => 'doit'], 'solde_montant'],
 ]);
 
@@ -212,8 +213,9 @@ it('enregistre un versement de la CAF et laisse le patron décider du trop-perç
 it('attend la part de la CAF en bleu, puis la compte en retard après le jour de marge', function () {
     $stay = entrer(caf: CafStatus::PaidToHotel);
     nuitDu('2027-02-07');
-    payer($stay, 28_000, PayerKind::Caf);
     payer($stay, 17_000);
+    travelTo('2027-03-05 09:00:00 UTC');
+    payer($stay, 28_000, PayerKind::Caf);
     nuitDu('2027-03-07');
 
     travelTo('2027-03-13 09:00:00 UTC');
@@ -226,7 +228,7 @@ it('attend la part de la CAF en bleu, puis la compte en retard après le jour de
     get('/hotel')->assertInertia(fn (Assert $page) => $page->has('en_retard', 0));
 
     travelTo('2027-04-11 09:00:00 UTC');
-    get('/hotel')->assertInertia(fn (Assert $page) => $page->where('en_retard.0.retard_cents', 28_000));
+    get('/hotel')->assertInertia(fn (Assert $page) => $page->where('en_retard.0.caf_retard_cents', 28_000)->where('en_retard.0.retard_cents', 0));
 });
 
 it('ne réclame rien à un locataire qui paie sa part avant que la CAF verse celle du mois d’avant', function () {

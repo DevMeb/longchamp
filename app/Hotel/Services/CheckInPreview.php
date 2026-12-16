@@ -41,7 +41,7 @@ class CheckInPreview
     /**
      * « Déjà venu ? » : personnes sans séjour en cours, avec leur nom complet pour les reconnaître.
      *
-     * @return list<array{id: int, prenom: string, nom: string, parti: string|null}>
+     * @return list<array{id: int, prenom: string, nom: string, parti: string|null, doit_cents: int}>
      */
     public function formerTenants(): array
     {
@@ -49,7 +49,7 @@ class CheckInPreview
             ->whereNull('anonymized_at')
             ->whereHas('stays', fn (Builder $stay) => $stay->where('status', StayStatus::Ended))
             ->whereDoesntHave('stays', fn (Builder $stay) => $stay->where('status', StayStatus::Active))
-            ->with('stays')->orderBy('last_name')->get()
+            ->with(['stays', ...array_map(fn (string $relation): string => "stays.{$relation}", Standing::RELATIONS)])->orderBy('last_name')->get()
             ->map(function (Person $person): array {
                 $fin = $person->stays->map(fn (Stay $stay): ?CarbonImmutable => $stay->end_date)->filter()->max();
 
@@ -58,6 +58,7 @@ class CheckInPreview
                     'prenom' => $person->first_name,
                     'nom' => $person->last_name,
                     'parti' => $fin?->locale('fr')->isoFormat('MMMM YYYY'),
+                    'doit_cents' => (int) $person->stays->where('status', StayStatus::Ended)->sum(fn (Stay $stay): int => Standing::of($stay)->fromTenant()),
                 ];
             })->all());
     }

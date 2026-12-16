@@ -2,9 +2,12 @@
 
 namespace App\Hotel\Models;
 
+use App\Hotel\Enums\StayStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,6 +32,17 @@ class StayRoom extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /**
+     * Sans les entrées faites par erreur : elles n'ont jamais occupé la chambre.
+     *
+     * @param  Builder<$this>  $query
+     */
+    #[Scope]
+    protected function real(Builder $query): void
+    {
+        $query->whereHas('stay', fn (Builder $stay) => $stay->whereNot('status', StayStatus::Cancelled));
     }
 
     /** @return array<string, string> */

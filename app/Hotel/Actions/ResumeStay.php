@@ -49,6 +49,7 @@ class ResumeStay
         int $openingBalanceCents,
         int $depositCents = 0,
         ?int $usualCafCents = null,
+        int $openingCafDueCents = 0,
     ): Stay {
         $today = HotelCalendar::today();
         if ($startDate->gt($today)) {
@@ -57,17 +58,23 @@ class ResumeStay
         if ($billingDay < 1 || $billingDay > 31) {
             throw new HotelRuleException('Le jour de paiement va de 1 à 31.');
         }
+        if ($openingCafDueCents < 0 || $openingCafDueCents > max(0, $openingBalanceCents)) {
+            throw new HotelRuleException('La part de la CAF ne peut pas dépasser ce qui est dû.');
+        }
         if ($depositCents < 0) {
             throw new HotelRuleException('Ce montant ne peut pas être négatif.');
         }
 
-        return DB::transaction(function () use ($room, $person, $occupants, $rentCents, $startDate, $billingDay, $caf, $openingBalanceCents, $depositCents, $usualCafCents, $today): Stay {
+        return DB::transaction(function () use ($room, $person, $occupants, $rentCents, $startDate, $billingDay, $caf, $openingBalanceCents, $depositCents, $usualCafCents, $openingCafDueCents, $today): Stay {
             $stay = $this->openStay->handle(
                 $room, $person, $occupants, $rentCents, $startDate, $billingDay,
                 BillingPeriod::nextDueDate($today, $billingDay), $caf, $openingBalanceCents,
             );
 
-            $stay->update(['opening_caf_cents' => $caf === CafStatus::PaidToHotel ? $usualCafCents : null]);
+            $stay->update([
+                'opening_caf_cents' => $caf === CafStatus::PaidToHotel ? $usualCafCents : null,
+                'opening_caf_due_cents' => $caf === CafStatus::PaidToHotel ? $openingCafDueCents : 0,
+            ]);
 
             if ($depositCents > 0) {
                 Deposit::create(['stay_id' => $stay->id, 'amount_cents' => $depositCents, 'method' => PaymentMethod::Cash, 'received_on' => $startDate]);
@@ -93,7 +100,7 @@ class ResumeStay
 
             $this->logActivity->handle('hotel.sejour.reprise', $stay, after: [
                 'room_id' => $room->id, 'start_date' => $startDate->toDateString(), 'rent_cents' => $rentCents,
-                'billing_day' => $billingDay, 'opening_balance_cents' => $openingBalanceCents, 'opening_caf_cents' => $usualCafCents, 'deposit_cents' => $depositCents,
+                'billing_day' => $billingDay, 'opening_balance_cents' => $openingBalanceCents, 'opening_caf_cents' => $usualCafCents, 'opening_caf_due_cents' => $openingCafDueCents, 'deposit_cents' => $depositCents,
             ]);
 
             return $stay->refresh();

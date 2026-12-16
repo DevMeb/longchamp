@@ -1,5 +1,6 @@
 <?php
 
+use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
@@ -103,4 +104,38 @@ it('refuse un montant nul et n’encaisse qu’une fois un double appui', functi
     $page->script('const b = document.querySelector("button[type=submit]"); b.click(); b.click();');
     $page->assertSee('C\'est noté !')->assertNoJavaScriptErrors();
     expect(Payment::count())->toBe($avant + 1);
+})->with('appareils');
+
+it('corrige un nom mal écrit, puis annule une entrée faite par erreur', function (string $appareil) {
+    $stay = entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martn']));
+
+    ouvrir("/hotel/entrer/{$stay->id}/termine", $appareil)
+        ->click('a:has-text("Je me suis trompé")')
+        ->fill('nom', 'Martin')
+        ->press('Enregistrer')
+        ->assertSee('Fiche corrigée.')
+        ->assertSee('Léa Martin')
+        ->click('summary:has-text("Modifier")')
+        ->click('a:has-text("Corriger une erreur")')
+        ->click('button:has-text("Annuler cette entrée")')
+        ->click('button:has-text("Oui, annuler l")')
+        ->assertSee('la chambre est libre')
+        ->assertNoJavaScriptErrors();
+
+    expect($stay->refresh()->status)->toBe(StayStatus::Cancelled);
+})->with('appareils');
+
+it('note un versement de la CAF à la date où il est arrivé', function (string $appareil) {
+    $stay = entrer(arrivee: now()->subDays(5)->toDateString(), caf: CafStatus::PaidToHotel);
+    $hier = now()->subDay()->toDateString();
+
+    ouvrir("/hotel/caf?locataire={$stay->id}", $appareil)
+        ->fill('montant', '280')
+        ->click('label:has-text("Une autre date")')
+        ->fill('input[type="date"]', $hier)
+        ->press('Enregistrer')
+        ->assertSee('La CAF a versé')
+        ->assertNoJavaScriptErrors();
+
+    expect(Payment::latest('id')->firstOrFail()->received_on->toDateString())->toBe($hier);
 })->with('appareils');

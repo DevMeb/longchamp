@@ -123,6 +123,7 @@ class CheckOutController
             'futur' => $date->gt(HotelCalendar::today()),
             'doit_cents' => $plan->debt,
             'caf_cents' => $plan->fromCaf,
+            'caf_retard_cents' => $plan->cafLate,
             'a_rendre_cents' => $plan->toRefund,
             'annulees' => array_map(fn (Invoice $invoice): string => $invoice->number, $plan->toCancel),
             'paye_avance_cents' => $plan->prepaidCents(),

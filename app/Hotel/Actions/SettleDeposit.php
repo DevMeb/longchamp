@@ -37,7 +37,7 @@ class SettleDeposit
 
             $gardee = match ($choix) {
                 DepositSettlement::Returned => 0,
-                DepositSettlement::KeptForDebt => min($caution->amount_cents, Standing::of($stay->load(Standing::RELATIONS))->fromTenant()),
+                DepositSettlement::KeptForDebt => min($caution->amount_cents, $this->owed($stay)),
                 DepositSettlement::PartiallyKept => $keptCents,
             };
             if ($choix === DepositSettlement::KeptForDebt && $gardee <= 0) {
@@ -70,5 +70,13 @@ class SettleDeposit
             // Le motif, texte libre, reste sur la caution
             $this->logActivity->handle('hotel.caution.reglee', $stay, after: ['settlement' => $choix->value, 'returned_cents' => $rendue, 'kept_cents' => $gardee]);
         });
+    }
+
+    /** Ce que doit le locataire, plus ce que la CAF n'a pas versé à temps : l'écran l'annonce avant ce choix. */
+    private function owed(Stay $stay): int
+    {
+        $etat = Standing::of($stay->load(Standing::RELATIONS));
+
+        return $etat->fromTenant() + $etat->cafLate;
     }
 }
