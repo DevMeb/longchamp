@@ -77,6 +77,27 @@ it('[23, 45] signale la CAF en retard après le 10, une seule fois, sans accuser
         ->and(Alert::where('type', 'hotel.caf_en_retard')->count())->toBe(1);
 });
 
+it('[23] n’accuse jamais un locataire qui a payé ses parts, même si elles sont allées sur les mois d’avant', function () {
+    $stay = entrer(caf: CafStatus::PaidToHotel);
+    nuitDu('2027-02-08');
+    payer($stay, 25_000);
+    travelTo('2027-03-05 09:00:00 UTC');
+    payer($stay, 20_000, PayerKind::Caf); // pour février ; ensuite, plus rien de la CAF
+    nuitDu('2027-03-08');
+    payer($stay, 25_000);
+    nuitDu('2027-04-08');
+    payer($stay, 25_000);
+
+    expect(alertesDu('2027-04-13'))->toBe(['hotel.caf_en_retard']);
+    nuitDu('2027-05-08');
+    payer($stay, 25_000); // mars est maintenant soldé par ses seules parts
+    expect(array_unique(alertesDu('2027-05-13')))->toBe(['hotel.caf_en_retard']);
+
+    // Il ne paie pas sa part de juin : cette fois, l'alerte est pour lui, de sa part seulement
+    expect(alertesDu('2027-06-13'))->toContain('hotel.loyer_en_retard')
+        ->and(Alert::where('type', 'hotel.loyer_en_retard')->sole()->data['detail'])->toStartWith('250');
+});
+
 it('[44] signale un départ prévu la veille', function () {
     $stay = entrer();
     app(PlanDeparture::class)->handle($stay, jour('2027-01-20'));

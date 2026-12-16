@@ -76,9 +76,11 @@ class GenerateAlerts
         $chambre = $stay->currentOccupation?->room->number;
         $etat = Standing::of($stay);
 
-        $attenteCaf = [];
+        // Ce que la CAF aurait dû verser : le locataire n'y est pour rien. Compté par séjour, car sa part d'un mois
+        // a pu payer la facture du mois d'avant (l'argent va toujours sur la plus ancienne).
+        $manqueCaf = 0;
         foreach (Standing::cafOverdue($stay) as $invoice) {
-            $attenteCaf[] = $invoice->id;
+            $manqueCaf += (int) $stay->usualCafAmount();
             $alertes["caf:{$invoice->id}"] = [
                 'type' => 'hotel.caf_en_retard',
                 'titre' => 'La CAF n’a pas versé',
@@ -90,9 +92,10 @@ class GenerateAlerts
 
         foreach ($stay->invoices->filter(fn (Invoice $invoice): bool => $invoice->isLate(HotelCalendar::today())) as $invoice) {
             $du = $invoice->remaining() - $etat->expectedFor($invoice);
-            // Seule la part de la CAF manque : l'alerte CAF suffit, le locataire n'y est pour rien
-            $resteCaf = in_array($invoice->id, $attenteCaf, true) && $du <= (int) $stay->usualCafAmount();
-            if ($du > 0 && ! $resteCaf) {
+            $partCaf = min($du, $manqueCaf);
+            $manqueCaf -= $partCaf;
+            $du -= $partCaf;
+            if ($du > 0) {
                 $alertes["loyer:{$invoice->id}"] = [
                     'type' => 'hotel.loyer_en_retard',
                     'titre' => "{$nom} n’a pas payé",
