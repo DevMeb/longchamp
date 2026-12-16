@@ -3,40 +3,46 @@
 <head>
     <meta charset="utf-8">
     <title>@yield('titre')</title>
-    {{-- Noir et blanc, lisible en photocopie. DomPDF : mise en page par tableaux, pas de flexbox. --}}
+    {{-- Maquettes : documents/DocFacture et DocRecu. DomPDF : mise en page par tableaux, pas de flexbox.
+         DejaVu Sans prend le relais pour les lettres absentes d'Atkinson. --}}
     <style>
-        @page { margin: 18mm 16mm; }
-        body { font-family: 'DejaVu Sans', sans-serif; font-size: 10.5pt; line-height: 1.45; color: #111111; }
+        @font-face { font-family: 'Atkinson'; font-weight: 400; src: url('file://{{ resource_path('fonts/AtkinsonHyperlegible-Regular.ttf') }}') format('truetype'); }
+        @font-face { font-family: 'Atkinson'; font-weight: 700; src: url('file://{{ resource_path('fonts/AtkinsonHyperlegible-Bold.ttf') }}') format('truetype'); }
+        @page { margin: 15mm 19mm; }
+        body { font-family: 'Atkinson', 'DejaVu Sans', sans-serif; font-size: 11.5pt; line-height: 1.05; color: #111111; }
+        p { margin: 0 0 12px; }
         table { width: 100%; border-collapse: collapse; }
         td, th { vertical-align: top; text-align: left; padding: 0; }
         .droite { text-align: right; }
-        .marque { font-size: 15pt; font-weight: bold; letter-spacing: 1px; }
-        .petit { font-size: 9pt; }
-        .titre { font-size: 17pt; font-weight: bold; }
-        .trait { border-bottom: 2px solid #111111; padding-bottom: 12px; margin-bottom: 18px; }
-        .lignes th, .lignes td { border-bottom: 1px solid #999999; padding: 7px 4px; }
-        .versements { margin-top: 16px; }
-        .versements th, .versements td { padding: 3px 4px; font-size: 9.5pt; }
-        .totaux { width: 66%; margin-left: 34%; margin-top: 12px; }
-        .totaux td, .totaux th { padding: 5px 4px; }
-        .reste td { border-top: 2px solid #111111; font-weight: bold; font-size: 12pt; }
-        .signature { margin-top: 34px; }
-        .signature img { max-height: 80px; max-width: 200px; }
+        .titre { font-size: 21pt; font-weight: bold; line-height: 1.1; }
+        .entete { border-bottom: 3px solid #D7192A; margin-bottom: 16px; }
+        .entete td { padding-bottom: 12px; }
+        .entete img { height: 38px; margin-bottom: 6px; }
+        .deux { margin-bottom: 16px; }
+        .deux td { width: 50%; }
+        .cases { margin-bottom: 16px; }
+        .cases td, .cases th { border: 1px solid #8A8A8A; padding: 4px 10px 6px; }
+        .cases th { background: #F0F0F0; }
+        .montant { width: 130px; text-align: right; }
+        .totaux { width: 62%; margin-left: 38%; }
+        .totaux .fort { font-weight: bold; }
+        .totaux .reste { font-size: 13.5pt; }
+        .signature { margin-top: 6px; page-break-inside: avoid; }
+        .signature .images { margin-top: 6px; }
+        .signature img { max-height: 85px; max-width: 220px; }
     </style>
 </head>
 <body>
-    <table class="trait">
+    <table class="entete">
         <tr>
             <td>
-                <div class="marque">{{ mb_strtoupper($etablissement->name ?? '') }}</div>
-                <div class="petit">
-                    @if ($etablissement->legal_name !== $etablissement->name) {{ $etablissement->legal_name }}<br> @endif
-                    {{ $etablissement->address }}<br>
-                    {{ implode(' · ', array_filter([$etablissement->phone, $etablissement->email])) }}<br>
-                    {{ implode(' · ', array_filter([$etablissement->siret ? 'SIRET '.$etablissement->siret : null, $etablissement->rcs ? 'RCS '.$etablissement->rcs : null])) }}
-                </div>
+                <img src="data:image/png;base64,{{ base64_encode((string) file_get_contents(resource_path('images/entete-hotel.png'))) }}" alt="Le Longchamp · Hôtel"><br>
+                {{ $etablissement->legal_name }}<br>
+                {{ $etablissement->address }}<br>
+                @if ($etablissement->phone || $etablissement->email) {{ implode(' · ', array_filter([$etablissement->phone, $etablissement->email])) }}<br> @endif
+                SIRET {{ $etablissement->siret }}@if ($etablissement->rcsNumber()) · RCS {{ $etablissement->rcsNumber() }} @endif
             </td>
-            <td class="droite">@yield('reference')</td>
+            <td class="droite" style="width: 34%">@yield('reference')</td>
         </tr>
     </table>
 
@@ -46,9 +52,11 @@
         <tr>
             <td style="width: 50%"></td>
             <td>
-                <div class="petit">Signature et cachet</div>
-                @if ($signature) <img src="{{ $signature }}" alt=""> @endif
-                @if ($cachet) <img src="{{ $cachet }}" alt=""> @endif
+                <strong>Signature et cachet</strong>
+                <div class="images">
+                    @if ($signature) <img src="{{ $signature }}" alt=""><br> @endif
+                    @if ($cachet) <img src="{{ $cachet }}" alt=""> @endif
+                </div>
             </td>
         </tr>
     </table>

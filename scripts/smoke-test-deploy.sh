@@ -141,6 +141,10 @@ done
 check "tâche traitée par lgc_queue (DONE)" "$done_seen" 1
 check "table jobs vide" "$(count jobs)" 0
 
+echo "== 4a. PDF : polices de la charte lisibles et dossier accessible à PHP"
+pdf=$(docker exec -u www-data lgc_app php artisan tinker --execute '$e = App\Settings\Models\Establishment::current(); $e->iban = "FICTIF"; echo substr_count(Barryvdh\DomPDF\Facade\Pdf::loadView("pdf.recu", ["etablissement" => $e, "signature" => null, "cachet" => null, "numero" => "X", "locataire" => "X", "montant" => "X", "en_lettres" => "X", "date" => "X", "factures" => [], "avance" => null, "caution" => null])->output(), "Atkinson") > 0 ? "oui" : "non";' 2>&1 | tail -n 1)
+check "police de la charte dans un PDF" "$pdf" oui
+
 echo "== 4b. Sauvegarde (base + documents), puis restauration"
 docker exec -u www-data lgc_app sh -c 'mkdir -p storage/app/private && echo essai > storage/app/private/essai.txt'
 DEST="$LOG_DIR/sauvegarde" GROUPE="$(id -gn)" bash deploy/sauvegarde/backup-longchamp.sh; rc=$?
