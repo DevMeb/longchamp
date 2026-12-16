@@ -118,16 +118,18 @@ final readonly class Standing
     }
 
     /**
-     * Versements de la CAF en retard : jour de marge passé, rien reçu pour ce mois, facture pas soldée.
+     * Versements de la CAF en retard : jour de marge passé, rien reçu depuis, et il reste à payer. La facture
+     * du mois peut être soldée : la part suivante du locataire est allée dessus, et c'est la suivante qui reste ouverte.
      *
      * @return list<Invoice>
      */
     public static function cafOverdue(Stay $stay): array
     {
         $today = HotelCalendar::today();
+        $reste = $stay->usualCafAmount() !== null && $stay->balance() > 0;
 
         return array_values($stay->invoices
-            ->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0 && $today->gt(self::cafLimit($invoice)) && self::cafHasNotPaid($stay, $invoice))
+            ->filter(fn (Invoice $invoice): bool => $invoice->cancelled_at === null && ($reste || $invoice->remaining() > 0) && $today->gt(self::cafLimit($invoice)) && self::cafHasNotPaid($stay, $invoice))
             ->all());
     }
 
