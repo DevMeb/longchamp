@@ -78,7 +78,7 @@ it('reprend un locataire déjà là et montre la facture à venir', function (st
         ->press('Suivant')
         ->click('label:has-text("Déjà là")')
         ->fill('date', '2025-03-01')
-        ->fill('jour', '12')
+        ->select('jour', '12')
         ->assertSee('Prochaine facture')
         ->press('Suivant')
         ->press('Suivant')

@@ -99,7 +99,7 @@ const erreurEtape = (): string | null => {
         case 3: return !loyerCents.value ? 'Écrivez le loyer, par exemple 450.' : null;
         case 4:
             if (form.date === '') return 'Choisissez une date.';
-            if (form.deja_la && !(Number(form.jour) >= 1 && Number(form.jour) <= 31)) return 'Écrivez le jour de paiement, de 1 à 31.';
+            if (form.deja_la && !(Number(form.jour) >= 1 && Number(form.jour) <= 31)) return 'Choisissez le jour où le loyer est payé.';
 
             return null;
         case 5: return form.deja_la && form.caf === 'paid_to_hotel' && form.caf_habituel !== '' && !lireMontant(form.caf_habituel) ? 'Écrivez le montant de la CAF, par exemple 280.' : null;
@@ -204,7 +204,14 @@ async function choisirPhoto(evenement: Event): Promise<void> {
 
                     <div v-if="form.deja_la" class="flex flex-col gap-5 rounded-2xl border-2 border-bordure bg-white p-4">
                         <p class="text-xl font-bold">Pour démarrer l'appli avec {{ prenom }} :</p>
-                        <Input v-model="form.jour" label="Paie le … de chaque mois" name="jour" inputmode="numeric" :error="form.errors.jour" />
+                        <label class="flex flex-col gap-2">
+                            <span class="text-xl font-bold">{{ prenom }} paie son loyer</span>
+                            <select v-model="form.jour" name="jour" :aria-invalid="!!form.errors.jour" class="min-h-15 w-full rounded-xl border-2 bg-white px-4 text-xl" :class="form.errors.jour ? 'border-retard' : 'border-champ'">
+                                <option value="" disabled>Choisir le jour du mois</option>
+                                <option v-for="jour in 31" :key="jour" :value="String(jour)">le {{ jour === 1 ? '1er' : jour }} de chaque mois</option>
+                            </select>
+                            <span v-if="form.errors.jour" role="alert" class="font-bold text-retard">{{ form.errors.jour }}</span>
+                        </label>
                         <p v-if="form.jour && apercu">Prochaine facture : <strong>le {{ apercu.premiere_le }}</strong> ({{ apercu.periodes[0] }}). L'appli la fera toute seule.</p>
                     </div>
                     <div v-else-if="apercu" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">
