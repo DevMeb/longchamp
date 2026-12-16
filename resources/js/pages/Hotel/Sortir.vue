@@ -136,7 +136,7 @@ function valider(): void {
                 </template>
 
                 <p v-if="manque" role="alert" class="font-bold text-retard">{{ manque }}</p>
-                <div class="flex gap-3" :class="etape === DERNIERE ? 'flex-col-reverse' : ''">
+                <div class="flex flex-wrap gap-3" :class="etape === DERNIERE ? 'flex-col-reverse' : ''">
                     <Button v-if="etape > 1" variant="secondary" size="lg" @click="aller(etape - 1)"><template #icone><Icone nom="retour" /></template>Retour</Button>
                     <Button type="submit" size="lg" class="flex-1" :variant="etape === DERNIERE ? 'danger' : 'primary'" :loading="form.processing">
                         <template v-if="etape === DERNIERE" #icone><Icone nom="sortir" /></template>

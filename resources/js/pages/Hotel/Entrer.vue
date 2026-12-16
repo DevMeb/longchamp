@@ -264,7 +264,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                 </template>
 
                 <p v-if="manque" role="alert" class="font-bold text-retard">{{ manque }}</p>
-                <div class="flex gap-3">
+                <div class="flex flex-wrap gap-3">
                     <Button v-if="etape > 1" variant="secondary" size="lg" @click="aller(etape - 1)"><template #icone><Icone nom="retour" /></template>Retour</Button>
                     <Button type="submit" size="lg" class="flex-1" :loading="form.processing">{{ etape < DERNIERE ? 'Suivant' : form.deja_la ? 'Enregistrer' : `${prenom} a payé : faire entrer` }}</Button>
                 </div>

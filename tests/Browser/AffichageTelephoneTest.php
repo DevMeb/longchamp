@@ -69,3 +69,30 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'alertes' => ['/hotel/alertes', true],
     'page introuvable' => ['/nulle-part', false],
 ])->with([375, 390]);
+
+// Étapes des formulaires, avec un texte normal puis agrandi de 25 % (réglage courant sur un téléphone) :
+// les boutons du bas débordaient à la dernière étape, que la liste ci-dessus ne voit pas.
+it('tient dans la largeur à chaque étape, même avec un texte agrandi', function (int $largeur, int $texte) {
+    etablissementFictif();
+    Room::factory()->create(['number' => '10']);
+    $stay = entrer();
+    actingAs(User::factory()->patron()->create());
+    $verifier = function ($page) use ($largeur, $texte): void {
+        $page->script("document.documentElement.style.fontSize = '{$texte}%'");
+        expect($page->script('document.documentElement.scrollWidth'))->toBeLessThanOrEqual($largeur);
+    };
+
+    $page = visit('/hotel/entrer?chambre=10')->resize($largeur, 844)->waitForEvent('networkidle');
+    $page->fill('prenom', 'Maximilien')->fill('nom', 'Delagrandmaison')->press('Suivant')->assertSee('étape 3');
+    $verifier($page);
+    $page->press('Suivant')->assertSee('étape 4')->click('label:has-text("Déjà là")')->select('jour', '20')->assertSee('Prochaine facture');
+    $verifier($page);
+    $page->press('Suivant')->assertSee('étape 5')->press('Suivant')->assertSee('étape 6')->click('label:has-text("doit de l")');
+    $verifier($page);
+
+    $page = visit("/hotel/locataires/{$stay->id}/sortir")->resize($largeur, 844)->waitForEvent('networkidle');
+    $page->press('Suivant')->assertSee('étape 2')->click('label:has-text("En garder une partie")');
+    $verifier($page);
+    $page->fill('gardee', '50')->fill('motif', 'Porte')->press('Suivant')->assertSee('étape 3');
+    $verifier($page);
+})->with([320, 375, 393])->with([100, 125]);
