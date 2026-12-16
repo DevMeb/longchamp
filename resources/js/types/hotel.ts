@@ -41,6 +41,7 @@ export interface Paiement {
     qui: string;
     comment: 'Espèces' | 'Virement' | null;
     date: string;
+    caution: boolean;
     annule: boolean;
     recu: string | null;
 }
@@ -68,6 +69,9 @@ export interface FicheLocataire extends LigneLocataire {
     nom_complet: string;
     telephone: string | null;
     zone: string | null;
+    depart_prevu: string | null;
+    sortie_annulable: boolean;
+    caution: { cents: number; choix: 'returned' | 'kept_for_debt' | 'partially_kept' | null; rendue_cents: number | null; gardee_cents: number | null; motif: string | null } | null;
     tuteur: { nom: string; telephone: string | null; adresses: { nom: string; email: string | null }[] } | null;
     caf: SituationCaf;
     solde_cents: number;
@@ -78,7 +82,6 @@ export interface FicheLocataire extends LigneLocataire {
         personnes: number | null;
         jour: number | null;
         arrivee: string;
-        caution_cents: number | null;
         caf_habituel_cents: number | null;
         part_habituelle_cents: number | null;
         prevu: { cents: number; des: string } | null;

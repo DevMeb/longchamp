@@ -45,6 +45,11 @@ class CreateDueInvoices
                 if (! $arrivee && $periode->start->gt($limite)) {
                     break;
                 }
+                // Départ annoncé : pas de facture pour une période qui commencerait après. Si la date passe sans
+                // sortie, la facturation reprend d'elle-même.
+                if (! $arrivee && $stay->planned_end_date?->gte(HotelCalendar::today()) && $periode->start->gte($stay->planned_end_date)) {
+                    break;
+                }
                 if (! $dejaFaites->has($periode->start->toDateString())) {
                     $this->issue($stay, $periode);
                     $creees++;

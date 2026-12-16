@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Maquettes : V1Locataire, V1LocataireDocs. « Faire sortir » s'ajoute à l'étape 4 ; contrat, attestation et
-// état des lieux au lot 2.
+// Maquettes : V1Locataire, V1LocataireDocs. Contrat, attestation et état des lieux arrivent au lot 2.
 import { computed, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
+import ChoixCaution, { type ReponseCaution } from '@/components/hotel/ChoixCaution.vue';
 import LienFacture from '@/components/hotel/LienFacture.vue';
 import Button from '@/components/ui/Button.vue';
 import LienBouton from '@/components/ui/LienBouton.vue';
@@ -28,7 +28,16 @@ function envoyer(adresse: string, donnees: Record<string, string | number> = {})
         onFinish: () => { enCours.value = false; aSupprimer.value = null; },
     });
 }
+const formCaution = useForm<ReponseCaution>({ caution: null, gardee: '', motif: '', comment: 'cash' });
+const texteCaution = computed(() => {
+    const c = props.locataire.caution;
+    if (c === null) return 'Aucune';
+    if (c.choix === null) return euros(c.cents);
+
+    return [c.gardee_cents ? `${euros(c.gardee_cents)} gardés` : '', c.rendue_cents ? `${euros(c.rendue_cents)} rendus` : ''].filter(Boolean).join(', ');
+});
 const rendre = ref(false);
+const rouvrir = ref(false);
 function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'cash'): void {
     rendre.value = false;
     envoyer(`/hotel/locataires/${props.locataire.id}/trop-percu`, { choix, comment, cents: props.locataire.trop_percu_cents });
@@ -58,10 +67,23 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                 <LienBouton v-if="locataire.caf === 'paid_to_hotel' || locataire.caf === 'pending'" :href="`/hotel/caf?locataire=${locataire.id}`" variante="caf" icone="caf">La CAF a payé</LienBouton>
             </div>
 
+            <div v-if="locataire.depart_prevu" class="flex flex-col gap-2.5 rounded-2xl bg-attention-fond p-4">
+                <p class="text-xl">Départ prévu le <strong>{{ locataire.depart_prevu }}</strong></p>
+                <div class="grid gap-2.5 sm:grid-cols-2">
+                    <LienBouton :href="`/hotel/locataires/${locataire.id}/sortir`" icone="sortir">Faire sortir</LienBouton>
+                    <Button variant="secondary" :disabled="enCours" @click="envoyer(`/hotel/locataires/${locataire.id}/depart/annuler`)">Finalement, {{ locataire.prenom }} reste</Button>
+                </div>
+            </div>
+
+            <form v-if="locataire.parti && locataire.caution && locataire.caution.choix === null" class="flex flex-col gap-5 rounded-2xl border-3 border-anthracite bg-white p-4" novalidate @submit.prevent="formCaution.post(`/hotel/locataires/${locataire.id}/caution`, { preserveScroll: true })">
+                <ChoixCaution :reponse="formCaution" :cents="locataire.caution.cents" :doit="locataire.a_payer_cents" :erreurs="formCaution.errors" />
+                <Button type="submit" :loading="formCaution.processing">Régler la caution</Button>
+            </form>
+
             <div v-if="locataire.a_decider_cents > 0" class="flex flex-col gap-3 rounded-2xl border-2 border-texte bg-attention-fond p-4">
                 <p><strong>Trop-perçu : {{ euros(locataire.trop_percu_cents) }}</strong>. Que faire de cet argent ?</p>
                 <div class="grid gap-2.5 sm:grid-cols-2">
-                    <Button variant="secondary" :disabled="enCours" @click="tropPercu('keep')">Déduire des prochains loyers</Button>
+                    <Button v-if="!locataire.parti" variant="secondary" :disabled="enCours" @click="tropPercu('keep')">Déduire des prochains loyers</Button>
                     <Button variant="secondary" :disabled="enCours" @click="rendre = true">Rendu à {{ locataire.prenom }}</Button>
                 </div>
             </div>
@@ -94,7 +116,9 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                         <LigneValeur nom="La CAF verse d'habitude">{{ euros(locataire.loyer.caf_habituel_cents) }}</LigneValeur>
                         <LigneValeur v-if="locataire.loyer.part_habituelle_cents !== null" :nom="`${locataire.prenom} paie d'habitude`">{{ euros(locataire.loyer.part_habituelle_cents) }}</LigneValeur>
                     </template>
-                    <LigneValeur nom="Caution reçue">{{ locataire.loyer.caution_cents === null ? 'Aucune' : euros(locataire.loyer.caution_cents) }}</LigneValeur>
+                    <LigneValeur nom="Caution">{{ texteCaution }}</LigneValeur>
+                    <p v-if="locataire.caution?.motif" class="text-petit text-texte-secondaire">Part gardée : {{ locataire.caution.motif }}</p>
+                    <button v-if="locataire.caution?.choix" type="button" :disabled="enCours" class="min-h-12 self-start rounded-xl font-bold text-retard underline underline-offset-4" @click="envoyer(`/hotel/locataires/${locataire.id}/caution/annuler`)">Caution réglée par erreur : l'annuler</button>
                     <p class="text-petit text-texte-secondaire">Paie le {{ locataire.loyer.jour }} de chaque mois · {{ locataire.loyer.personnes }} {{ (locataire.loyer.personnes ?? 1) > 1 ? 'personnes' : 'personne' }} · dans l'hôtel depuis le {{ locataire.loyer.arrivee }}.<template v-if="locataire.loyer.caf_habituel_cents !== null"> « D'habitude » = dernier versement de la CAF.</template></p>
                 </Volet>
 
@@ -106,8 +130,8 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                             <span class="text-petit">{{ [paiement.comment, paiement.date, paiement.qui === 'Locataire' ? locataire.prenom : paiement.qui].filter(Boolean).join(' · ') }}</span>
                         </span>
                         <strong v-if="paiement.annule" class="text-petit">Annulé</strong>
-                        <button v-else-if="aSupprimer !== paiement.id" type="button" class="min-h-12 rounded-xl px-2 font-bold text-retard underline underline-offset-4" @click="aSupprimer = paiement.id">Supprimer</button>
-                        <div v-else class="flex w-full flex-col gap-2.5">
+                        <button v-else-if="aSupprimer !== paiement.id && !paiement.caution" type="button" class="min-h-12 rounded-xl px-2 font-bold text-retard underline underline-offset-4" @click="aSupprimer = paiement.id">Supprimer</button>
+                        <div v-else-if="aSupprimer === paiement.id" class="flex w-full flex-col gap-2.5">
                             <p>Ce paiement ne comptera plus. Il restera visible, marqué « annulé ».</p>
                             <Button variant="danger" :loading="enCours" @click="envoyer(`/hotel/paiements/${paiement.id}/annuler`)">Supprimer {{ euros(paiement.cents) }}</Button>
                             <Button variant="secondary" @click="aSupprimer = null">Ne rien changer</Button>
@@ -146,7 +170,17 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/chambre`">Changer de chambre</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/caf`">Sa situation CAF</LienBouton>
                     <LienBouton :href="`/hotel/locataires/${locataire.id}/tuteur`">Son tuteur</LienBouton>
+                    <LienBouton :href="`/hotel/locataires/${locataire.id}/sortir`" icone="sortir" class="border-retard text-retard">Faire sortir</LienBouton>
                 </Volet>
+
+                <template v-if="locataire.sortie_annulable">
+                    <button v-if="!rouvrir" type="button" class="min-h-12 self-start rounded-xl font-bold text-retard underline underline-offset-4" @click="rouvrir = true">Sortie faite par erreur : l'annuler</button>
+                    <div v-else class="flex flex-col gap-2.5 rounded-2xl border-3 border-anthracite bg-white p-4">
+                        <p>{{ locataire.prenom }} revient dans sa chambre. Sa caution et ses loyers redeviennent comme avant.</p>
+                        <Button variant="danger" :loading="enCours" @click="envoyer(`/hotel/locataires/${locataire.id}/sortie/annuler`)">Oui, annuler la sortie</Button>
+                        <Button variant="secondary" @click="rouvrir = false">Ne rien changer</Button>
+                    </div>
+                </template>
             </section>
         </div>
     </HotelLayout>

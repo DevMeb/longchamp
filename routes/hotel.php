@@ -1,7 +1,9 @@
 <?php
 
+use App\Hotel\Http\Controllers\AlertController;
 use App\Hotel\Http\Controllers\ChangeStayController;
 use App\Hotel\Http\Controllers\CheckInController;
+use App\Hotel\Http\Controllers\CheckOutController;
 use App\Hotel\Http\Controllers\DocumentController;
 use App\Hotel\Http\Controllers\GuardianController;
 use App\Hotel\Http\Controllers\HomeController;
@@ -15,6 +17,10 @@ use Illuminate\Support\Facades\Route;
 
 // Chargé par App\Hotel\HotelServiceProvider : préfixe /hotel, noms hotel.*, connexion et permission exigées.
 Route::get('/', HomeController::class)->name('accueil');
+
+Route::get('/alertes', [AlertController::class, 'index'])->name('alertes.index');
+Route::post('/alertes/lues', [AlertController::class, 'readAll'])->name('alertes.lues');
+Route::post('/alertes/{alert}/ouvrir', [AlertController::class, 'open'])->whereUuid('alert')->name('alertes.ouvrir');
 
 Route::get('/chambres', [RoomController::class, 'index'])->name('chambres.index');
 Route::get('/chambres/{room}', [RoomController::class, 'show'])->name('chambres.show');
@@ -45,6 +51,13 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::get('/{stay}/identite', [DocumentController::class, 'identity'])->name('identite');
     Route::post('/{stay}/paiements', [PaymentController::class, 'store'])->name('paiements.store');
     Route::post('/{stay}/trop-percu', [OverpaymentController::class, 'store'])->name('trop_percu');
+    Route::get('/{stay}/sortir', [CheckOutController::class, 'create'])->name('sortir.create');
+    Route::post('/{stay}/sortir', [CheckOutController::class, 'store'])->name('sortir.store');
+    Route::get('/{stay}/sortir/termine', [CheckOutController::class, 'done'])->name('sortir.termine');
+    Route::post('/{stay}/depart/annuler', [CheckOutController::class, 'cancelPlan'])->name('depart.annuler');
+    Route::post('/{stay}/sortie/annuler', [CheckOutController::class, 'reopen'])->name('sortie.annuler');
+    Route::post('/{stay}/caution', [CheckOutController::class, 'settleDeposit'])->name('caution');
+    Route::post('/{stay}/caution/annuler', [CheckOutController::class, 'cancelDepositSettlement'])->name('caution.annuler');
     Route::get('/{stay}/tuteur', [GuardianController::class, 'edit'])->name('tuteur.edit');
     Route::put('/{stay}/tuteur', [GuardianController::class, 'update'])->name('tuteur.update');
     Route::get('/{stay}/{quoi}', [ChangeStayController::class, 'edit'])->whereIn('quoi', ['loyer', 'chambre', 'caf'])->name('modifier');

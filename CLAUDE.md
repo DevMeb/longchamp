@@ -9,7 +9,7 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
 - **Spécifications (elles font foi)** : `~/DevMeb/docs/specs/hotel-LIRE-EN-PREMIER.md`, puis `hotel-social-plan-lots.md` pour l'étape en cours. Maquettes : `specs/hotel-maquettes/ecrans/` (libellés à reprendre tels quels).
 - **Domaine métier** : hôtel social de 15 chambres. Vocabulaire du patron, à l'écran comme dans les messages : locataire, chambre, faire entrer, faire sortir, encaisser, doit, payé, CAF. Jamais : bail, statut, brouillon.
 - **Modules** (`app/<Module>/`) :
-  - socle commun : `Auth` (connexion), `Accounts` (comptes, rôles, permissions), `Activity` (journal : `LogActivity`, dans la même transaction que le changement), `Money` (lecture et affichage des montants), `Numbering` (numéros sans trou), `Settings` (établissement), `Documents` (PDF archivés) ; les alertes s'ajouteront au même niveau ;
+  - socle commun : `Auth` (connexion), `Accounts` (comptes, rôles, permissions), `Activity` (journal : `LogActivity`, dans la même transaction que le changement), `Money` (lecture et affichage des montants), `Numbering` (numéros sans trou), `Settings` (établissement), `Documents` (PDF archivés), `Alerts` (alertes par personne : `SyncAlerts`), `Monitoring` (e-mail à Mehdi en cas de panne technique : `ReportFailure`) ;
   - `Hotel` : tout passe par `HotelServiceProvider` (routes `/hotel`, permission `hotel.acceder`), tables préfixées `hotel_`. Le socle ne dépend **jamais** de lui (`ArchitectureTest`) : Bar, Tabac et PMU viendront, et chaque module doit pouvoir être retiré.
 - **Règles propres au projet** :
   - **jamais de seeder en production** : `deploy.sh` n'en lance pas, `db:seed` y est interdit (`AppServiceProvider`), `DatabaseSeeder` refuse de tourner (`ProductionTest`) ;
@@ -22,6 +22,9 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - écran avec un formulaire : `<HotelLayout formulaire>` (pas de barre du bas sur téléphone) ;
   - argent : toujours par une Action de `app/Hotel/Actions` (séjour verrouillé, journal, dans une transaction) ; l'argent en trop n'est jamais utilisé sans choix du patron (`DecideOverpayment`) ; une règle non respectée lève `HotelRuleException`, message affiché tel quel au patron ;
   - « qui doit quoi » : toujours `Standing::of($stay)` (séjour chargé avec `Standing::RELATIONS`), jamais facture par facture : la part CAF attendue n'est pas un retard du locataire ;
+  - sortie : `CheckOut` (défaite par `ReopenStay`), aperçu et sortie calculés par le même `DeparturePlan` ; caution réglée par `SettleDeposit`, défaite par `CancelDepositSettlement` seulement ; une date future ne fait que noter un départ prévu (`PlanDeparture`) ;
+  - alertes : une clé stable par sujet (`loyer:{facture}`…) ; `GenerateAlerts` les recalcule la nuit et à l'ouverture de l'accueil, et éteint celles dont la cause a disparu ;
+  - nouvelle tâche planifiée : toujours `->onFailure()` vers `ReportFailure`, sans donnée de l'hôtel dans le message ;
   - numéro de facture : année du **début de la période** ; un numéro se prend dans la transaction de la pièce (`TakeNextNumber`) ; après l'avoir modifié, lancer `tests/Manual/numerotation-simultanee.php` ;
   - un PDF émis n'est jamais réécrit : une correction crée une version ; son contenu est figé dans `print_data` au moment de l'émission ;
   - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;

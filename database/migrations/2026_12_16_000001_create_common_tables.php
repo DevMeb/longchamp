@@ -31,6 +31,8 @@ return new class extends Migration
             $table->unsignedTinyInteger('caf_late_day')->default(10);
             $table->unsignedTinyInteger('morning_digest_hour')->default(9);
             $table->unsignedTinyInteger('quote_validity_days')->default(30);
+            // Dernière sauvegarde de nuit réussie, notée par le script du serveur
+            $table->timestamp('last_backup_at')->nullable();
             $table->timestamps();
         });
 
@@ -70,7 +72,11 @@ return new class extends Migration
             $table->morphs('notifiable');
             $table->text('data');
             $table->timestamp('read_at')->nullable();
+            // Même alerte, même clé : créée une seule fois par personne, même si la tâche de nuit retourne
+            $table->string('key', 100)->nullable();
             $table->timestamps();
+
+            $table->unique(['notifiable_type', 'notifiable_id', 'key']);
         });
 
         // Journal d'activité : on ajoute, on ne modifie jamais

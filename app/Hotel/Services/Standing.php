@@ -64,6 +64,11 @@ final readonly class Standing
         return $this->balance - $this->fromCaf;
     }
 
+    public function expectedFor(Invoice $invoice): int
+    {
+        return $this->expected[$invoice->id] ?? 0;
+    }
+
     /** Tout le reste de cette facture est-il attendu de la CAF ? */
     public function waitsOnlyForCaf(Invoice $invoice): bool
     {
@@ -109,12 +114,36 @@ final readonly class Standing
      */
     private static function isExpected(Stay $stay, Invoice $invoice, CarbonImmutable $today): bool
     {
+        return $today->lte(self::cafLimit($invoice)) && self::cafHasNotPaid($stay, $invoice);
+    }
+
+    /**
+     * Versements de la CAF en retard : jour de marge passé, rien reçu pour ce mois, facture pas soldée.
+     *
+     * @return list<Invoice>
+     */
+    public static function cafOverdue(Stay $stay): array
+    {
+        $today = HotelCalendar::today();
+
+        return array_values($stay->invoices
+            ->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0 && $today->gt(self::cafLimit($invoice)) && self::cafHasNotPaid($stay, $invoice))
+            ->all());
+    }
+
+    /** Jour de marge, le mois d'après : la CAF verse vers le 5 pour le mois passé. */
+    public static function cafLimit(Invoice $invoice): CarbonImmutable
+    {
+        return $invoice->period_start->startOfMonth()->addMonth()->setDay(Establishment::current()->caf_late_day);
+    }
+
+    private static function cafHasNotPaid(Stay $stay, Invoice $invoice): bool
+    {
         $moisSuivant = $invoice->period_start->startOfMonth()->addMonth();
 
         return in_array($invoice->kind, [InvoiceKind::Rent, InvoiceKind::OpeningBalance], true)
             && ! $invoice->period_start->equalTo($stay->start_date)
             && $stay->cafStatusOn($invoice->period_start) === CafStatus::PaidToHotel
-            && $today->lte($moisSuivant->setDay(Establishment::current()->caf_late_day))
             && ! $stay->payments->contains(fn (Payment $payment): bool => $payment->cancelled_at === null
                 && $payment->payer_kind === PayerKind::Caf && $payment->received_on->gte($moisSuivant));
     }

@@ -34,7 +34,7 @@ etape2() {
 }; etape2
 ```
 
-Attendu : `OK étape 2`. Les mots de passe de la base sont générés sans être affichés. `APP_KEY` reste vide : `deploy.sh` la crée. Aucune autre valeur à remplir au lot 1 (pas d'e-mail avant l'étape 4).
+Attendu : `OK étape 2`. Les mots de passe de la base sont générés sans être affichés. `APP_KEY` reste vide : `deploy.sh` la crée. Les valeurs d'e-mail se remplissent au § 5 bis.
 
 > **Garder une copie de `APP_KEY`** (gestionnaire de mots de passe) après le premier déploiement : sans elle, les données chiffrées d'une sauvegarde sont illisibles.
 
@@ -168,6 +168,20 @@ restaurer() {
 Attendu : `OK restauration`. Tous les appareils sont déconnectés. **Si le mot de passe a changé depuis la date de la sauvegarde** (téléphone perdu…), relancer `compte:definir` : l'ancien mot de passe est revenu avec la base.
 
 Les documents remplacés sont gardés dans `storage/app/private.avant-restauration`. Une fois la restauration vérifiée, les supprimer (ils contiennent des données personnelles) : `docker exec lgc_app rm -r storage/app/private.avant-restauration`
+
+Chaque sauvegarde réussie est notée dans l'application (`sauvegarde:noter`). À 7 h UTC, elle vérifie qu'il y en a eu une depuis 26 heures ; sinon, e-mail à Mehdi (§ 5 bis).
+
+## 5 bis. E-mail à Mehdi en cas de panne
+
+Prévenu si une tâche de nuit, une tâche en file ou la sauvegarde échoue : un e-mail par panne et par heure, sans aucune donnée de l'hôtel. Dans `/var/www/longchamp/.env`, avec un éditeur, remplir `TECH_ALERT_EMAIL` et les lignes `MAIL_*` (`MAIL_MAILER=smtp`, explications dans `.env.production.example`), puis relancer `bash deploy.sh` pour que l'application les lise. Essai :
+
+```bash
+docker exec lgc_app php artisan technique:essai
+```
+
+Attendu : `E-mail d'essai envoyé.`, sans ligne « aucun e-mail ne part vraiment », et l'e-mail reçu (regarder aussi les indésirables).
+
+Limite : si le VPS entier ou le container `lgc_scheduler` est arrêté, rien ne part.
 
 ## 6. Déploiement automatique (plus tard, sur décision)
 

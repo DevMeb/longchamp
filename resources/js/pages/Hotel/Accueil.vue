@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Maquette : V1Accueil. « Faire un devis » arrive au lot 2, le bouton Alertes à l'étape 4.
+// Maquette : V1Accueil. « Faire un devis » arrive au lot 2.
 import { Link } from '@inertiajs/vue3';
 import EtagesRepliables from '@/components/hotel/EtagesRepliables.vue';
 import { etatLocataire } from '@/components/hotel/etats';
@@ -9,7 +9,7 @@ import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { Chambre, LigneLocataire, Zone } from '@/types/hotel';
 import { euros } from '@/utils/argent';
 
-defineProps<{ aujourdhui: string; zones: Zone[]; en_retard: LigneLocataire[]; a_venir: number }>();
+defineProps<{ aujourdhui: string; zones: Zone[]; en_retard: LigneLocataire[]; a_venir: number; alertes: number }>();
 
 function resume(zone: Zone): string {
     const total = zone.chambres.length;
@@ -30,8 +30,16 @@ const lien = (chambre: Chambre) =>
 
 <template>
     <HotelLayout titre="Accueil">
-        <h1 class="font-titre text-titre font-bold">Bonjour</h1>
-        <p class="text-xl text-texte-secondaire">{{ aujourdhui }}</p>
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h1 class="font-titre text-titre font-bold">Bonjour</h1>
+                <p class="text-xl text-texte-secondaire">{{ aujourdhui }}</p>
+            </div>
+            <Link href="/hotel/alertes" class="relative flex min-h-16 min-w-18 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-texte bg-white text-[0.9375rem] font-bold transition-colors duration-150 hover:bg-fond">
+                <Icone nom="cloche" />Alertes
+                <span v-if="alertes > 0" class="absolute -right-2 -top-2 flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-fond bg-retard px-1.5 text-petit text-white">{{ alertes }}<span class="sr-only"> {{ alertes > 1 ? 'nouvelles' : 'nouvelle' }}</span></span>
+            </Link>
+        </div>
 
         <section aria-label="Actions" class="mt-5 grid gap-3 sm:grid-cols-2">
             <LienBouton href="/hotel/encaisser" variante="principal" icone="argent" class="min-h-18">Encaisser</LienBouton>
