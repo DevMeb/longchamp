@@ -1,0 +1,106 @@
+<?php
+
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Payment;
+use App\Hotel\Models\Person;
+use App\Hotel\Models\Room;
+use App\Hotel\Models\Stay;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use function Pest\Laravel\actingAs;
+
+// Parcours autour d'un locataire présent : modifier sa fiche, prévoir son départ, le retrouver, se tromper.
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    etablissementFictif();
+    actingAs(User::factory()->patron()->create());
+});
+
+function lea(): Stay
+{
+    return entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+}
+
+it('change le loyer pour la prochaine facture, puis la chambre', function (string $appareil) {
+    $stay = lea();
+    Room::factory()->create(['number' => '12', 'price_single_cents' => 43_000]);
+
+    ouvrir("/hotel/locataires/{$stay->id}/loyer", $appareil)
+        ->fill('loyer', '470')
+        ->press('Enregistrer')
+        ->click('summary:has-text("Son loyer")')
+        ->assertSee('À partir du')
+        ->assertSee('470')
+        ->navigate("/hotel/locataires/{$stay->id}/chambre")
+        ->click('label:has-text("Chambre 12")')
+        ->assertValue('input[name="loyer"]', '430')
+        ->press('Enregistrer')
+        ->assertSee('Chambre 12')
+        ->assertNoJavaScriptErrors();
+
+    expect($stay->refresh()->currentOccupation?->room->number)->toBe('12');
+})->with('appareils');
+
+it('garde le tuteur et refuse une adresse e-mail fausse', function (string $appareil) {
+    $stay = lea();
+
+    ouvrir("/hotel/locataires/{$stay->id}/tuteur", $appareil)
+        ->fill('nom', 'UDAF Fictive')
+        ->press('Ajouter une adresse')
+        ->fill('email-0', 'pas-une-adresse')
+        ->press('Enregistrer')
+        ->assertVisible('[role="alert"]')
+        ->fill('email-0', 'referente@udaf.test')
+        ->press('Enregistrer')
+        ->assertSee('Tuteur enregistré.')
+        ->assertNoJavaScriptErrors();
+
+    expect($stay->refresh()->recipients()->sole()->email)->toBe('referente@udaf.test');
+})->with('appareils');
+
+it('note un départ prévu, puis l’annule', function (string $appareil) {
+    $stay = lea();
+
+    ouvrir("/hotel/locataires/{$stay->id}/sortir", $appareil)
+        ->click('label:has-text("Une autre date")')
+        ->fill('date', now()->addDays(10)->toDateString())
+        ->assertSee('garde sa chambre')
+        ->press('Noter ce départ')
+        ->assertSee('Départ prévu le')
+        ->click('button:has-text("Léa reste")')
+        ->assertSee('Départ annulé.')
+        ->assertNoJavaScriptErrors();
+
+    expect($stay->refresh()->status)->toBe(StayStatus::Active)->and($stay->planned_end_date)->toBeNull();
+})->with('appareils');
+
+it('retrouve un locataire par son nom de famille', function (string $appareil) {
+    lea();
+    entrer(person: Person::factory()->create(['first_name' => 'Karim', 'last_name' => 'Bertin']));
+
+    ouvrir('/hotel/locataires', $appareil)
+        ->assertSee('BERTIN Karim')
+        ->fill('input[type="search"]', 'mart')
+        ->assertSee('MARTIN Léa')
+        ->assertDontSee('BERTIN Karim')
+        ->assertNoJavaScriptErrors();
+})->with('appareils');
+
+it('refuse un montant nul et n’encaisse qu’une fois un double appui', function (string $appareil) {
+    $stay = lea();
+    $avant = Payment::count();
+
+    $page = ouvrir("/hotel/encaisser?locataire={$stay->id}", $appareil)
+        ->fill('montant', '0')
+        ->press('Enregistrer')
+        ->assertVisible('[role="alert"]');
+    expect(Payment::count())->toBe($avant);
+
+    $page->fill('montant', '50');
+    $page->script('const b = document.querySelector("button[type=submit]"); b.click(); b.click();');
+    $page->assertSee('C\'est noté !')->assertNoJavaScriptErrors();
+    expect(Payment::count())->toBe($avant + 1);
+})->with('appareils');
