@@ -16,6 +16,12 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['stay_id', 'payment_id', 'amount_cents', 'method', 'refunded_on', 'reason', 'cancelled_at'])]
 class Refund extends Model
 {
+    public const string TROP_PERCU = 'overpayment';
+
+    public const string MOIS_PAYE_D_AVANCE = 'prepaid_period';
+
+    public const string CAUTION = 'deposit';
+
     /** @return array<string, string> */
     protected function casts(): array
     {

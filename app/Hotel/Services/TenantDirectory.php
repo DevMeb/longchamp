@@ -3,6 +3,7 @@
 namespace App\Hotel\Services;
 
 use App\Documents\Models\Document;
+use App\Hotel\Actions\ReopenStay;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
@@ -106,6 +107,15 @@ class TenantDirectory
             'nom_complet' => $stay->person->fullName(),
             'telephone' => $stay->person->phone,
             'zone' => $occupation?->room->zone->name,
+            'depart_prevu' => $stay->status === StayStatus::Active && $stay->planned_end_date !== null ? FrenchDates::full($stay->planned_end_date) : null,
+            'sortie_annulable' => ReopenStay::isPossible($stay),
+            'caution' => $stay->deposit === null ? null : [
+                'cents' => $stay->deposit->amount_cents,
+                'choix' => $stay->deposit->settlement?->value,
+                'rendue_cents' => $stay->deposit->returned_cents,
+                'gardee_cents' => $stay->deposit->kept_cents,
+                'motif' => $stay->deposit->kept_reason,
+            ],
             'tuteur' => $stay->guardian === null ? null : [
                 'nom' => $stay->guardian->name,
                 'telephone' => $stay->guardian->phone,
@@ -120,7 +130,6 @@ class TenantDirectory
                 'personnes' => $loyer?->occupants,
                 'jour' => $stay->billing_day,
                 'arrivee' => FrenchDates::full($stay->start_date),
-                'caution_cents' => $stay->deposit?->amount_cents,
                 'caf_habituel_cents' => $habituel,
                 'part_habituelle_cents' => $habituel === null || $loyer === null ? null : max(0, $loyer->amount_cents - $habituel),
                 'prevu' => $prochainLoyer !== null && $prochainLoyer->effective_from->gt($today)
@@ -135,7 +144,7 @@ class TenantDirectory
                 'reste_cents' => $courante->remaining(),
             ],
             'paiements' => $stay->payments->reverse()->map(fn (Payment $p): array => $this->payment($p))->values()->all(),
-            'remboursements' => Refund::where('stay_id', $stay->id)->whereNull('cancelled_at')->orderByDesc('id')->get()
+            'remboursements' => Refund::where('stay_id', $stay->id)->whereNot('reason', Refund::CAUTION)->whereNull('cancelled_at')->orderByDesc('id')->get()
                 ->map(fn (Refund $r): array => ['id' => $r->id, 'cents' => $r->amount_cents, 'date' => FrenchDates::full($r->refunded_on)])->all(),
             'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
             'identite' => Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])->exists(),
@@ -160,6 +169,7 @@ class TenantDirectory
                 null => null,
             },
             'date' => FrenchDates::full($payment->received_on),
+            'caution' => $payment->payer_kind === PayerKind::Deposit,
             'annule' => $payment->cancelled_at !== null,
             'recu' => $payment->receipt_number,
         ];

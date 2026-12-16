@@ -26,7 +26,10 @@ class SetGuardian
 
             if ($nom !== null) {
                 $tuteur = Organization::firstOrCreate(['kind' => Organization::TUTEUR, 'name' => $nom]);
-                $tuteur->update(['phone' => $telephone]);
+                // Organisme partagé : un champ vide n'efface son téléphone que si l'écran le montrait déjà
+                if ($telephone !== null || $stay->guardian_organization_id === $tuteur->id) {
+                    $tuteur->update(['phone' => $telephone]);
+                }
                 foreach ($adresses as $adresse) {
                     $contacts[] = Contact::updateOrCreate(
                         ['organization_id' => $tuteur->id, 'email' => $adresse['email']],
@@ -36,7 +39,9 @@ class SetGuardian
             }
 
             $stay->update(['guardian_organization_id' => $tuteur?->id]);
-            $stay->recipients()->sync($contacts);
+            $retires = $stay->recipients()->sync($contacts)['detached'];
+            // Adresse qui ne sert plus à personne : effacée, pour ne pas être proposée au locataire suivant
+            Contact::whereKey($retires)->whereNotIn('id', DB::table('hotel_stay_recipients')->select('contact_id'))->delete();
             // Ni nom ni adresse dans le journal : une tutelle est une information sensible
             $this->logActivity->handle($tuteur === null ? 'hotel.tuteur.retire' : 'hotel.tuteur.modifie', $stay, after: ['adresses' => count($contacts)]);
         });

@@ -45,7 +45,7 @@ class DecideOverpayment
                         'amount_cents' => $enTrop,
                         'method' => $method,
                         'refunded_on' => HotelCalendar::today(),
-                        'reason' => 'overpayment',
+                        'reason' => Refund::TROP_PERCU,
                     ]);
                 }
                 $payment->update([

@@ -113,6 +113,16 @@ it('n’affiche pas en retard un locataire repris dont la CAF n’a pas encore v
     expect($retard())->toBe(0)->and($stay->refresh()->balance())->toBe(28_000);
 });
 
+it('oublie une adresse de tuteur qui ne sert plus à personne, garde le téléphone partagé', function () {
+    [$un, $deux] = [entrer(), entrer()];
+    put("/hotel/locataires/{$un->id}/tuteur", ['nom' => 'UDAF Fictive', 'telephone' => '01 00 00 00 00', 'adresses' => [['email' => 'fausse@udaf.test'], ['email' => 'bonne@udaf.test']]]);
+    put("/hotel/locataires/{$deux->id}/tuteur", ['nom' => 'UDAF Fictive', 'telephone' => '', 'adresses' => [['email' => 'bonne@udaf.test']]]);
+    put("/hotel/locataires/{$un->id}/tuteur", ['nom' => 'UDAF Fictive', 'telephone' => '01 00 00 00 00', 'adresses' => []]);
+
+    expect(Contact::pluck('email')->all())->toBe(['bonne@udaf.test'])
+        ->and(Organization::sole()->phone)->toBe('01 00 00 00 00');
+});
+
 it('garde le tuteur et ses adresses, partagés entre locataires, sans les écrire au journal', function () {
     [$un, $deux] = [entrer(), entrer()];
     $tuteur = ['nom' => 'UDAF Fictive', 'telephone' => '01 00 00 00 00', 'adresses' => [['nom' => 'Mme Référente', 'email' => 'Referente@udaf.test'], ['nom' => '', 'email' => 'accueil@udaf.test']]];
@@ -405,7 +415,7 @@ it('refuse un fichier qui n’est pas une photo', function () {
 it('refuse toute action à un compte sans la permission', function () {
     $stay = entrer();
     $rendu = Refund::create(['stay_id' => $stay->id, 'amount_cents' => 100, 'method' => 'cash', 'refunded_on' => '2027-01-12', 'reason' => 'overpayment']);
-    $ids = ['stay' => $stay->id, 'invoice' => Invoice::sole()->id, 'payment' => Payment::sole()->id, 'refund' => $rendu->id, 'room' => $stay->currentOccupation?->room->number, 'quoi' => 'loyer'];
+    $ids = ['stay' => $stay->id, 'invoice' => Invoice::sole()->id, 'payment' => Payment::sole()->id, 'refund' => $rendu->id, 'room' => $stay->currentOccupation?->room->number, 'quoi' => 'loyer', 'alert' => fake()->uuid()];
     actingAs(User::factory()->create());
 
     $routes = collect(Routes::getRoutes()->getRoutes())->filter(fn (Route $route) => str_starts_with($route->uri(), 'hotel'));

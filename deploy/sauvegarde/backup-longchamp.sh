@@ -7,6 +7,7 @@
 set -uo pipefail
 
 DB_CONTAINER="${DB_CONTAINER:-lgc_db}"
+APP_CONTAINER="${APP_CONTAINER:-lgc_app}"
 VOLUME="${VOLUME:-longchamp_lgc_storage}"
 DEST="${DEST:-/var/backups/longchamp}"
 JOURS="${JOURS:-14}"
@@ -41,6 +42,8 @@ gzip -t "$documents.tmp" 2>>"$LOG" || echec "archive des documents illisible"
 mv "$base.tmp" "$base" && mv "$documents.tmp" "$documents" || echec "mise en place des archives"
 chgrp "$GROUPE" "$base" "$documents" 2>/dev/null
 log "OK     base $(du -h "$base" | cut -f1), documents $(du -h "$documents" | cut -f1)"
+# L'application vérifie chaque matin qu'une sauvegarde récente a été notée, sinon elle prévient Mehdi
+docker exec -u www-data "$APP_CONTAINER" php artisan sauvegarde:noter >/dev/null 2>&1 || log "ATTENTION sauvegarde faite, mais pas notée dans l'application"
 find "$DEST" -maxdepth 1 \( -name 'base-*.sql.gz' -o -name 'documents-*.tar.gz' \) -mtime +"$JOURS" -delete
 exit 0
 

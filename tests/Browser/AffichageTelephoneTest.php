@@ -1,9 +1,12 @@
 <?php
 
+use App\Hotel\Actions\CheckOut;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PayerKind;
+use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
+use App\Hotel\Services\HotelCalendar;
 use App\Models\User;
 use Database\Seeders\HotelDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,6 +31,9 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     travelBack();
     artisan('hotel:factures');
     payer($stay, 12_345, PayerKind::Caf);
+    if (str_contains($adresse, 'termine') && str_contains($adresse, 'sortir')) {
+        app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
+    }
     $adresse = str_replace(['{stay}', '{facture}', '{paiement}'], [(string) $stay->id, (string) $stay->invoices()->firstOrFail()->id, (string) $stay->payments()->firstOrFail()->id], $adresse);
     if ($connecte) {
         actingAs(User::factory()->patron()->create());
@@ -58,5 +64,8 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'changer chambre' => ['/hotel/locataires/{stay}/chambre', true],
     'tuteur' => ['/hotel/locataires/{stay}/tuteur', true],
     'situation CAF' => ['/hotel/locataires/{stay}/caf', true],
+    'sortir' => ['/hotel/locataires/{stay}/sortir', true],
+    'sortie faite' => ['/hotel/locataires/{stay}/sortir/termine', true],
+    'alertes' => ['/hotel/alertes', true],
     'page introuvable' => ['/nulle-part', false],
 ])->with([375, 390]);

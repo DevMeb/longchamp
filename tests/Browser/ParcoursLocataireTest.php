@@ -1,15 +1,21 @@
 <?php
 
+use App\Hotel\Actions\CheckOut;
 use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\HotelCalendar;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\travelBack;
+use function Pest\Laravel\travelTo;
 
-// Plan de tests, section J, n° 48 : parcours du patron de bout en bout (la sortie s'ajoute à l'étape 4).
+// Plan de tests, section J, n° 48 : parcours du patron de bout en bout.
 
 uses(RefreshDatabase::class);
 
@@ -112,4 +118,54 @@ it('note un versement CAF, choisit le trop-perçu, annule et refait une facture'
         ->assertVisible('a[href="/hotel/factures/'.($facture->id + 1).'/pdf"]')
         ->assertSee('Payée')
         ->assertNoJavaScriptErrors();
+})->with('appareils');
+
+it('fait sortir un locataire qui doit de l’argent, garde sa caution, puis se ravise', function (string $appareil) {
+    travelTo(now()->subDays(40));
+    $stay = entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+    travelBack();
+    $chambre = $stay->currentOccupation?->room->number;
+
+    ouvrir('/hotel', $appareil)
+        ->assertSee('nouvelle')
+        ->click('a[href="/hotel/alertes"]')
+        ->assertSee('n’a pas payé')
+        ->click('button:has-text("Encaisser")')
+        ->assertSee('Enregistrer')
+        ->navigate("/hotel/locataires/{$stay->id}")
+        ->click('summary:has-text("Modifier")')
+        ->click('a:has-text("Faire sortir")')
+        ->assertSee('Léa part quand ?')
+        ->press('Suivant')
+        ->assertSee('Léa doit encore')
+        ->press('Suivant')
+        ->assertSee('Choisissez ce que devient la caution.')
+        ->click('label:has-text("La garder pour ce qui est dû")')
+        ->press('Suivant')
+        ->assertSee("Léa sort de la chambre {$chambre} ?")
+        ->assertSee('gardés pour la dette')
+        ->click('button[type="submit"]:has-text("Léa sort")')
+        ->assertSee('Sortie enregistrée')
+        ->click('button:has-text("Je me suis trompé")')
+        ->assertSee('Sortie annulée')
+        ->assertNoJavaScriptErrors();
+
+    expect($stay->refresh()->status)->toBe(StayStatus::Active)->and($stay->deposit?->settlement)->toBeNull();
+})->with('appareils');
+
+it('règle plus tard, depuis la fiche, une caution gardée en partie', function (string $appareil) {
+    $stay = entrer();
+    app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
+
+    ouvrir('/hotel/alertes', $appareil)
+        ->click('button:has-text("Voir la fiche")')
+        ->click('label:has-text("En garder une partie")')
+        ->fill('gardee', '50')
+        ->fill('motif', 'Porte abîmée')
+        ->click('label:has-text("Virement")')
+        ->press('Régler la caution')
+        ->assertSee('Caution réglée.')
+        ->assertNoJavaScriptErrors();
+
+    expect($stay->deposit()->sole()->only(['kept_cents', 'returned_cents', 'kept_reason']))->toBe(['kept_cents' => 5_000, 'returned_cents' => 25_000, 'kept_reason' => 'Porte abîmée']);
 })->with('appareils');

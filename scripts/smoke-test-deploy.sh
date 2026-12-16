@@ -52,6 +52,9 @@ fi
 ROOT_PW="$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)"
 sed -e "s|^APP_URL=.*|APP_URL=http://lgc_web|" \
     -e "s|^MAIL_MAILER=.*|MAIL_MAILER=log|" \
+    -e "s|^TECH_ALERT_EMAIL=.*|TECH_ALERT_EMAIL=technique@example.test|" \
+    -e "s|^MAIL_FROM_ADDRESS=.*|MAIL_FROM_ADDRESS=hotel@example.test|" \
+    -e "s|^LOG_LEVEL=.*|LOG_LEVEL=debug|" \
     -e "s|^SESSION_SECURE_COOKIE=.*|SESSION_SECURE_COOKIE=false|" \
     -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)|" \
     -e "s|^DB_ROOT_PASSWORD=.*|DB_ROOT_PASSWORD=$ROOT_PW|" \
@@ -147,12 +150,24 @@ check "document dans l'archive" "$(tar xzOf "$LOG_DIR"/sauvegarde/documents-*.ta
 docker exec lgc_db mysql -uroot -p"$ROOT_PW" -e "CREATE DATABASE essai_restauration" 2>/dev/null
 gzip -dc "$LOG_DIR"/sauvegarde/base-*.sql.gz | docker exec -i lgc_db mysql -uroot -p"$ROOT_PW" essai_restauration 2>/dev/null
 check "compte retrouvé dans la base restaurée" "$(docker exec lgc_db mysql -uroot -p"$ROOT_PW" -N -e "SELECT email FROM essai_restauration.users" 2>/dev/null)" patron@example.test
+docker exec lgc_app php artisan sauvegarde:verifier >/dev/null 2>&1; check "sauvegarde notée dans l'application" "$?" 0
 DB_CONTAINER=absent DEST="$LOG_DIR/sauvegarde-ko" bash deploy/sauvegarde/backup-longchamp.sh; rc=$?
 check "sauvegarde impossible : échec signalé" "$rc" 1
 
 echo "== 5. Isolation réseau"
 $CURL -s -o /dev/null --max-time 5 http://lgc_app:9000/ >/dev/null 2>&1; rc=$?
 if [ "$rc" != 0 ]; then pass "lgc_app injoignable depuis sites_network (curl rc=$rc)"; else fail "lgc_app joignable depuis sites_network"; fi
+
+echo "== 5b. Base arrêtée : le planificateur s'arrête aussi, mais Mehdi est prévenu (une seule fois)"
+docker stop lgc_db >/dev/null
+docker exec lgc_scheduler php artisan schedule:run > "$LOG_DIR/panne.log" 2>&1
+docker exec lgc_scheduler php artisan schedule:run >> "$LOG_DIR/panne.log" 2>&1
+docker logs lgc_scheduler >> "$LOG_DIR/panne.log" 2>&1
+docker logs lgc_queue >> "$LOG_DIR/panne.log" 2>&1
+check "e-mail technique, base injoignable" "$(grep -c 'Problème sur Le Longchamp : base de données injoignable' "$LOG_DIR/panne.log")" 1
+docker start lgc_db >/dev/null
+for _ in $(seq 1 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' lgc_db)" = healthy ] && break; sleep 2; done
+check "site de retour avec la base" "$(http http://lgc_web/login)" 200
 
 echo "== 6. Mode debug laissé actif : le déploiement doit échouer avant la mise en ligne"
 sed -i "s|^APP_DEBUG=.*|APP_DEBUG=true|" .env

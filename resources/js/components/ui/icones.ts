@@ -16,6 +16,8 @@ export const traces = {
     modifier: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
     calendrier: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     envoyer: 'M4 6h16v12H4zM4 7l8 6 8-6',
+    sortir: 'M10 4H5v16h5M8 12h12M16 8l4 4-4 4',
+    cloche: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
     cadenas: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3',
 } as const;
 

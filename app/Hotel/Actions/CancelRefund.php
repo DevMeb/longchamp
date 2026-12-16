@@ -3,6 +3,7 @@
 namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
+use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Refund;
 use App\Hotel\Models\Stay;
@@ -20,6 +21,9 @@ class CancelRefund
             $refund = Refund::findOrFail($refund->id);
             if ($refund->cancelled_at !== null) {
                 return;
+            }
+            if ($refund->reason === Refund::CAUTION) {
+                throw new HotelRuleException('Cet argent vient de la caution : annulez le règlement de la caution.');
             }
 
             $refund->update(['cancelled_at' => now()]);

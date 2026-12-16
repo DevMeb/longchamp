@@ -3,6 +3,7 @@
 namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
+use App\Hotel\Enums\PayerKind;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
@@ -24,6 +25,9 @@ class CancelPayment
 
             if ($payment->cancelled_at !== null) {
                 return;
+            }
+            if ($payment->payer_kind === PayerKind::Deposit) {
+                throw new HotelRuleException('Cet argent vient de la caution : annulez le règlement de la caution.');
             }
             if ($payment->refunds->whereNull('cancelled_at')->isNotEmpty()) {
                 throw new HotelRuleException('Une partie de ce paiement a déjà été rendue : il ne peut plus être annulé.');

@@ -2,6 +2,7 @@
 
 namespace App\Settings\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -9,9 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Réglages de l'établissement : une seule ligne. Les vraies valeurs se saisissent par la commande
  * etablissement:definir, jamais dans le code.
+ *
+ * @property CarbonImmutable|null $last_backup_at
  */
 #[Table('settings')]
-#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'vat_notice', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
+#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'vat_notice', 'last_backup_at', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
 class Establishment extends Model
 {
     /** Informations sans lesquelles une facture ne doit pas partir. */
@@ -43,5 +46,11 @@ class Establishment extends Model
             fn (string $libelle, string $champ): bool => blank($this->getAttribute($champ)),
             ARRAY_FILTER_USE_BOTH,
         ));
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['last_backup_at' => 'immutable_datetime'];
     }
 }
