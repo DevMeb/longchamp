@@ -3,8 +3,10 @@
 namespace App\Hotel\Actions;
 
 use App\Alerts\Actions\SyncAlerts;
+use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Invoice;
+use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\FrenchDates;
 use App\Hotel\Services\HotelCalendar;
@@ -55,14 +57,25 @@ class GenerateAlerts
             ];
         }
 
-        foreach ($this->tenants->gone()->filter(fn (Stay $stay): bool => $stay->undecidedCredit() > 0) as $stay) {
-            $alertes["rendre:{$stay->id}"] = [
-                'type' => 'hotel.argent_a_rendre',
-                'titre' => "Argent à rendre à {$stay->person->shortName()}",
-                'detail' => Money::format($stay->undecidedCredit()).' payés en trop · parti le '.($stay->end_date === null ? '' : FrenchDates::full($stay->end_date)),
-                'lien' => "/hotel/locataires/{$stay->id}",
-                'action' => 'Voir la fiche',
-            ];
+        foreach ($this->tenants->gone() as $stay) {
+            // Versement encore attendu après le départ
+            $alertes += $this->caf($stay);
+            $aRendre = $stay->undecidedCredit();
+            if ($aRendre > 0) {
+                $deLaCaf = $stay->payments->contains(fn (Payment $payment): bool => $payment->undecided() > 0 && $payment->payer_kind === PayerKind::Caf);
+                $cautionUtilisee = $deLaCaf && $stay->payments->contains(fn (Payment $payment): bool => $payment->cancelled_at === null && $payment->payer_kind === PayerKind::Deposit);
+                $alertes["rendre:{$stay->id}"] = [
+                    'type' => 'hotel.argent_a_rendre',
+                    'titre' => $deLaCaf ? "Argent en trop : {$stay->person->shortName()}" : "Argent à rendre à {$stay->person->shortName()}",
+                    'detail' => Money::format($aRendre).match (true) {
+                        $cautionUtilisee => ' · la CAF a payé, mais sa caution avait servi à sa place : à lui rendre',
+                        $deLaCaf => ' · versés par la CAF : à vérifier avant de rendre',
+                        default => ' payés en trop',
+                    }.($stay->end_date === null ? '' : ' · parti le '.FrenchDates::full($stay->end_date)),
+                    'lien' => "/hotel/locataires/{$stay->id}",
+                    'action' => 'Voir la fiche',
+                ];
+            }
         }
 
         return $alertes;
@@ -71,39 +84,37 @@ class GenerateAlerts
     /** @return array<string, array{type: string, titre: string, detail: string, lien: string, action: string}> */
     private function money(Stay $stay): array
     {
-        $alertes = [];
-        $nom = $stay->person->shortName();
-        $chambre = $stay->currentOccupation?->room->number;
+        $alertes = $this->caf($stay);
         $etat = Standing::of($stay);
 
-        // Ce que la CAF aurait dû verser : le locataire n'y est pour rien. Compté par séjour, car sa part d'un mois
-        // a pu payer la facture du mois d'avant (l'argent va toujours sur la plus ancienne).
-        $manqueCaf = 0;
-        foreach (Standing::cafOverdue($stay) as $invoice) {
-            $manqueCaf += (int) $stay->usualCafAmount();
-            $alertes["caf:{$invoice->id}"] = [
-                'type' => 'hotel.caf_en_retard',
-                'titre' => 'La CAF n’a pas versé',
-                'detail' => "APL de {$nom} pour ".$invoice->period_start->locale('fr')->isoFormat('MMMM').' : toujours rien le '.FrenchDates::day(Standing::cafLimit($invoice)),
-                'lien' => "/hotel/locataires/{$stay->id}",
-                'action' => 'Voir la fiche',
-            ];
-        }
-
         foreach ($stay->invoices->filter(fn (Invoice $invoice): bool => $invoice->isLate(HotelCalendar::today())) as $invoice) {
-            $du = $invoice->remaining() - $etat->expectedFor($invoice);
-            $partCaf = min($du, $manqueCaf);
-            $manqueCaf -= $partCaf;
-            $du -= $partCaf;
+            $du = $etat->tenantPartOf($invoice);
             if ($du > 0) {
                 $alertes["loyer:{$invoice->id}"] = [
                     'type' => 'hotel.loyer_en_retard',
-                    'titre' => "{$nom} n’a pas payé",
-                    'detail' => Money::format($du)." pour la chambre {$chambre}, à payer le ".FrenchDates::day($invoice->due_date),
+                    'titre' => "{$stay->person->shortName()} n’a pas payé",
+                    'detail' => Money::format($du)." pour la chambre {$stay->currentOccupation?->room->number}, à payer le ".FrenchDates::day($invoice->due_date),
                     'lien' => "/hotel/encaisser?locataire={$stay->id}",
                     'action' => 'Encaisser',
                 ];
             }
+        }
+
+        return $alertes;
+    }
+
+    /** @return array<string, array{type: string, titre: string, detail: string, lien: string, action: string}> */
+    private function caf(Stay $stay): array
+    {
+        $alertes = [];
+        foreach (Standing::of($stay)->cafLateMonths as ['invoice' => $invoice, 'limit' => $limite]) {
+            $alertes["caf:{$invoice->id}"] = [
+                'type' => 'hotel.caf_en_retard',
+                'titre' => 'La CAF n’a pas versé',
+                'detail' => "APL de {$stay->person->shortName()} pour ".$invoice->period_start->locale('fr')->isoFormat('MMMM').' : toujours rien le '.FrenchDates::day($limite),
+                'lien' => "/hotel/locataires/{$stay->id}",
+                'action' => 'Voir la fiche',
+            ];
         }
 
         return $alertes;

@@ -41,7 +41,7 @@ class TenantDirectory
     {
         return array_values($this->present()->concat($this->gone())
             ->map($this->row(...))
-            ->filter(fn (array $ligne): bool => $ligne['retard_cents'] > 0)
+            ->filter(fn (array $ligne): bool => $ligne['retard_cents'] + $ligne['caf_retard_cents'] > 0)
             ->all());
     }
 
@@ -67,12 +67,13 @@ class TenantDirectory
             'nom' => $stay->person->shortName(),
             'chambre' => $chambre,
             'parti' => $parti,
-            'detail' => $parti
+            'detail' => $stay->status === StayStatus::Cancelled ? 'Entrée annulée' : ($parti
                 ? 'Parti le '.($stay->end_date === null ? '?' : FrenchDates::full($stay->end_date)).($chambre === null ? '' : " · ch. {$chambre}")
-                : 'Depuis '.$stay->start_date->locale('fr')->isoFormat('MMMM YYYY'),
+                : 'Depuis '.$stay->start_date->locale('fr')->isoFormat('MMMM YYYY')),
             'retard_cents' => $parti ? $etat->fromTenant() : $etat->late,
             'a_payer_cents' => $etat->fromTenant(),
             'caf_cents' => $etat->fromCaf,
+            'caf_retard_cents' => $etat->cafLate,
         ];
     }
 

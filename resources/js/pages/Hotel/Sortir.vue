@@ -21,7 +21,7 @@ const props = defineProps<{
     caution_cents: number | null;
     aujourdhui: string;
     prevu: string | null;
-    apercu: { date: string; futur: boolean; doit_cents: number; caf_cents: number; a_rendre_cents: number; annulees: string[]; paye_avance_cents: number };
+    apercu: { date: string; futur: boolean; doit_cents: number; caf_cents: number; caf_retard_cents: number; a_rendre_cents: number; annulees: string[]; paye_avance_cents: number };
 }>();
 
 const DERNIERE = 3;
@@ -38,17 +38,19 @@ const actualiser = () => router.reload({ only: ['apercu'], preserveUrl: true, da
 watch(quand, (valeur) => { if (valeur === 'aujourdhui') form.date = props.aujourdhui; });
 watch(() => form.date, (date) => { if (date) actualiser(); });
 
+// La caution peut couvrir sa dette et, au choix du patron, ce que la CAF n'a pas versé à temps
+const du = computed(() => props.apercu.doit_cents + props.apercu.caf_retard_cents);
 const texteCaution = computed(() => {
     const cents = props.caution_cents ?? 0;
     switch (form.caution) {
         case 'returned': return `${euros(cents)} rendus`;
-        case 'kept_for_debt': return `${euros(Math.min(cents, props.apercu.doit_cents))} gardés pour la dette`;
+        case 'kept_for_debt': return `${euros(Math.min(cents, du.value))} gardés pour la dette`;
         case 'partially_kept': return `${euros(lireMontant(form.gardee) ?? 0)} gardés`;
         case 'plus_tard': return 'à régler plus tard';
         default: return 'aucune';
     }
 });
-const resteApres = computed(() => props.apercu.doit_cents - (form.caution === 'kept_for_debt' ? Math.min(props.caution_cents ?? 0, props.apercu.doit_cents) : 0));
+const resteApres = computed(() => du.value - (form.caution === 'kept_for_debt' ? Math.min(props.caution_cents ?? 0, du.value) : 0));
 
 function erreur(): string | null {
     if (etape.value === 1) {
@@ -114,12 +116,16 @@ function valider(): void {
                         <p class="rounded-2xl bg-retard px-4 py-3.5 text-white">{{ prenom }} doit encore <strong class="block text-2xl">{{ euros(apercu.doit_cents) }}</strong></p>
                         <LienBouton :href="`/hotel/encaisser?locataire=${sejour}`" icone="argent">{{ prenom }} paie maintenant</LienBouton>
                     </div>
-                    <p v-else class="rounded-2xl bg-ajour-fond px-4 py-3.5 text-2xl font-bold text-ajour">Rien à payer</p>
-                    <p v-if="apercu.caf_cents > 0" class="rounded-2xl bg-info-fond p-4 text-info"><strong>{{ euros(apercu.caf_cents) }}</strong> sont encore attendus de la CAF. Vous pourrez les noter après son départ.</p>
+                    <p v-else class="rounded-2xl bg-ajour-fond px-4 py-3.5 text-2xl font-bold text-ajour">{{ du > 0 ? `${prenom} a payé sa part` : 'Rien à payer' }}</p>
+                    <div v-if="apercu.caf_cents + apercu.caf_retard_cents > 0" class="flex flex-col gap-2 rounded-2xl bg-info-fond p-4 text-info">
+                        <p v-if="apercu.caf_retard_cents > 0">La CAF est en retard de <strong>{{ euros(apercu.caf_retard_cents) }}</strong>.</p>
+                        <p v-if="apercu.caf_cents > 0"><strong>{{ euros(apercu.caf_cents) }}</strong> sont encore attendus de la CAF.</p>
+                        <p>Vous pourrez noter ce versement après son départ. Pour attendre avant de rendre la caution, choisissez « Décider plus tard ».</p>
+                    </div>
                     <p v-if="apercu.annulees.length > 0">{{ apercu.annulees.length > 1 ? 'Les factures' : 'La facture' }} {{ apercu.annulees.join(', ') }}, pour après son départ, {{ apercu.annulees.length > 1 ? 'seront annulées' : 'sera annulée' }}.</p>
                     <p v-if="apercu.a_rendre_cents > 0" class="rounded-2xl bg-attention-fond p-4">{{ prenom }} a <strong>{{ euros(apercu.a_rendre_cents) }}</strong> en trop. Après la sortie, sa fiche vous demandera de les rendre.</p>
                     <Choix v-if="apercu.paye_avance_cents > 0" v-model="form.rembourser" :legende="`Un mois pas commencé est déjà payé : ${euros(apercu.paye_avance_cents)}`" :options="[{ valeur: true, titre: 'Le rembourser' }, { valeur: false, titre: 'Le garder' }]" />
-                    <ChoixCaution v-if="caution_cents !== null" :reponse="form" :cents="caution_cents" :doit="apercu.doit_cents" plus-tard :erreurs="form.errors" />
+                    <ChoixCaution v-if="caution_cents !== null" :reponse="form" :cents="caution_cents" :doit="du" :caf="apercu.caf_retard_cents" plus-tard :erreurs="form.errors" />
                     <p v-else>Aucune caution à régler.</p>
                     <Choix v-if="form.rembourser && (form.caution === null || form.caution === 'plus_tard' || form.caution === 'kept_for_debt')" v-model="form.comment" legende="Remboursé comment ?" :colonnes="2" :options="[{ valeur: 'cash', titre: 'Espèces' }, { valeur: 'transfer', titre: 'Virement' }]" />
                 </template>

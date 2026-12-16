@@ -22,6 +22,8 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - écran avec un formulaire : `<HotelLayout formulaire>` (pas de barre du bas sur téléphone) ;
   - argent : toujours par une Action de `app/Hotel/Actions` (séjour verrouillé, journal, dans une transaction) ; l'argent en trop n'est jamais utilisé sans choix du patron (`DecideOverpayment`) ; une règle non respectée lève `HotelRuleException`, message affiché tel quel au patron ;
   - « qui doit quoi » : toujours `Standing::of($stay)` (séjour chargé avec `Standing::RELATIONS`), jamais facture par facture : la part CAF attendue n'est pas un retard du locataire ;
+  - CAF : `CafSchedule` associe chaque versement au mois attendu le plus ancien ; un retard de la CAF (`Standing::cafLate`) n'est **jamais** présenté comme une dette du locataire ; la date d'un paiement est celle où l'argent est arrivé ;
+  - erreur à l'entrée : `CorrectTenant` (nom, téléphone, caution, jour ; nouvelle version des PDF) ou `CancelCheckIn` (séjour `cancelled`, tant que rien d'autre n'est enregistré) ; les occupations d'une chambre se lisent avec `->real()` ;
   - sortie : `CheckOut` (défaite par `ReopenStay`), aperçu et sortie calculés par le même `DeparturePlan` ; caution réglée par `SettleDeposit`, défaite par `CancelDepositSettlement` seulement ; une date future ne fait que noter un départ prévu (`PlanDeparture`) ;
   - alertes : une clé stable par sujet (`loyer:{facture}`…) ; `GenerateAlerts` les recalcule la nuit et à l'ouverture de l'accueil, et éteint celles dont la cause a disparu ;
   - nouvelle tâche planifiée : toujours `->onFailure()` vers `ReportFailure`, sans donnée de l'hôtel dans le message ;

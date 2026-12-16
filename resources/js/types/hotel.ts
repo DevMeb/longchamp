@@ -7,7 +7,7 @@ export interface Chambre {
     wc: boolean;
     prix_seul_cents: number;
     prix_deux_cents: number | null;
-    occupant: { sejour: number; nom: string; loyer_cents: number | null; depuis: string; retard_cents: number; caf_cents: number } | null;
+    occupant: { sejour: number; nom: string; loyer_cents: number | null; depuis: string; retard_cents: number; caf_cents: number; caf_retard_cents: number } | null;
 }
 
 export interface Zone {
@@ -33,6 +33,7 @@ export interface LigneLocataire {
     retard_cents: number;
     a_payer_cents: number;
     caf_cents: number;
+    caf_retard_cents: number;
 }
 
 export interface Paiement {

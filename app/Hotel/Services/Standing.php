@@ -2,13 +2,8 @@
 
 namespace App\Hotel\Services;
 
-use App\Hotel\Enums\CafStatus;
-use App\Hotel\Enums\InvoiceKind;
-use App\Hotel\Enums\PayerKind;
 use App\Hotel\Models\Invoice;
-use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
-use App\Settings\Models\Establishment;
 use Carbon\CarbonImmutable;
 
 /**
@@ -26,127 +21,121 @@ final readonly class Standing
         'invoices.lines', 'invoices.allocations.payment', 'payments.allocations.invoice', 'payments.refunds', 'cafStatuses', 'rents',
     ];
 
-    /** @param  array<int, int>  $expected */
+    /**
+     * @param  array<int, int>  $expected
+     * @param  array<int, int>  $overdue
+     */
     private function __construct(
         /** Reste à payer, toutes factures ouvertes. */
         public int $balance,
-        /** Part du reste attendue de la CAF. */
+        /** Part du reste attendue de la CAF, dans les temps. */
         public int $fromCaf,
+        /** Ce que la CAF aurait déjà dû verser (jour de marge passé). Le locataire n'y est pour rien. */
+        public int $cafLate,
         /** Part du locataire dont l'échéance est passée. */
         public int $late,
         /** Argent en trop : total, puis part sur laquelle le patron doit choisir. */
         public int $credit,
         public int $undecided,
+        /** @var list<array{invoice: Invoice, limit: CarbonImmutable, amount: int}> Mois que la CAF n'a pas versés, en retard */
+        public array $cafLateMonths,
         /** Part attendue de la CAF sur chaque facture ouverte. */
         private array $expected,
+        /** Part en retard de la CAF sur chaque facture ouverte. */
+        private array $overdue,
     ) {}
 
     public static function of(Stay $stay): self
     {
         $today = HotelCalendar::today();
-        $ouvertes = $stay->invoices->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0);
-        $attendu = self::expectedByInvoice($stay, $today);
+        $factures = $stay->invoices->whereNull('cancelled_at')->sortBy([['period_start', 'asc'], ['id', 'asc']])->values();
+        $ouvertes = $factures->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0);
+        $balance = (int) $ouvertes->sum(fn (Invoice $invoice): int => $invoice->remaining());
+
+        $caf = CafSchedule::of($stay);
+        $enRetard = array_values(array_filter($caf->unpaid, fn (array $mois): bool => $today->gt($mois['limit'])));
+        $dansLesTemps = array_filter($caf->unpaid, fn (array $mois): bool => $today->lte($mois['limit']));
+
+        $libre = $factures->mapWithKeys(fn (Invoice $invoice): array => [$invoice->id => $invoice->remaining()])->all();
+        $attendu = [];
+        foreach ($dansLesTemps as $mois) {
+            // Le versement couvre d'abord sa facture ; si le locataire l'a déjà en partie payée avec sa part
+            // suivante, le reste couvre les factures plus récentes
+            $depuis = $factures->search(fn (Invoice $invoice): bool => $invoice->id === $mois['invoice']->id);
+            self::cover($mois['amount'], $factures->slice((int) $depuis)->modelKeys(), $libre, $attendu);
+        }
+        $retardCaf = [];
+        self::cover((int) array_sum(array_column($enRetard, 'amount')), $factures->modelKeys(), $libre, $retardCaf);
+        $totalRetardCaf = array_sum($retardCaf);
 
         return new self(
-            balance: (int) $ouvertes->sum(fn (Invoice $invoice): int => $invoice->remaining()),
+            balance: $balance,
             fromCaf: array_sum($attendu),
+            cafLate: $totalRetardCaf,
             late: (int) $ouvertes->filter(fn (Invoice $invoice): bool => $invoice->isLate($today))
-                ->sum(fn (Invoice $invoice): int => $invoice->remaining() - ($attendu[$invoice->id] ?? 0)),
+                ->sum(fn (Invoice $invoice): int => $invoice->remaining() - ($attendu[$invoice->id] ?? 0) - ($retardCaf[$invoice->id] ?? 0)),
             credit: $stay->credit(),
-            undecided: (int) $stay->payments->sum(fn (Payment $payment): int => $payment->undecided()),
+            undecided: $stay->undecidedCredit(),
+            // Le locataire a pu payer lui-même la part de la CAF : seulement les mois où il manque de l'argent.
+            // Montant d'habitude inconnu : les mois dont la facture est ouverte
+            cafLateMonths: self::monthsMissing($enRetard, $totalRetardCaf),
             expected: $attendu,
+            overdue: $retardCaf,
         );
+    }
+
+    /**
+     * @param  list<array{invoice: Invoice, limit: CarbonImmutable, amount: int}>  $mois
+     * @return list<array{invoice: Invoice, limit: CarbonImmutable, amount: int}>
+     */
+    private static function monthsMissing(array $mois, int $cents): array
+    {
+        $manquants = [];
+        foreach ($mois as $un) {
+            if ($un['amount'] === 0 ? $un['invoice']->remaining() > 0 : $cents > 0) {
+                $manquants[] = $un;
+                $cents -= $un['amount'];
+            }
+        }
+
+        return $manquants;
     }
 
     /** Ce que le locataire a lui-même à payer, échéances à venir comprises. */
     public function fromTenant(): int
     {
-        return $this->balance - $this->fromCaf;
+        return $this->balance - $this->fromCaf - $this->cafLate;
     }
 
-    public function expectedFor(Invoice $invoice): int
+    /** Part du locataire sur cette facture. */
+    public function tenantPartOf(Invoice $invoice): int
     {
-        return $this->expected[$invoice->id] ?? 0;
+        return $invoice->remaining() - ($this->expected[$invoice->id] ?? 0) - ($this->overdue[$invoice->id] ?? 0);
     }
 
-    /** Tout le reste de cette facture est-il attendu de la CAF ? */
+    /** Tout le reste de cette facture est-il attendu de la CAF, dans les temps ? */
     public function waitsOnlyForCaf(Invoice $invoice): bool
     {
         return $invoice->remaining() > 0 && ($this->expected[$invoice->id] ?? 0) === $invoice->remaining();
     }
 
     /**
-     * Chaque mois encore attendu compte pour un versement habituel. Il couvre d'abord sa facture ; si le
-     * locataire l'a déjà en partie payée avec sa part suivante, le reste couvre les factures plus récentes.
+     * Répartit une somme sur des factures, dans l'ordre, sans dépasser ce qui y reste.
      *
-     * @return array<int, int> Facture → centimes attendus de la CAF
+     * @param  array<array-key, int|string>  $factures  identifiants
+     * @param  array<int, int>  $libre
+     * @param  array<int, int>  $parts
      */
-    private static function expectedByInvoice(Stay $stay, CarbonImmutable $today): array
+    private static function cover(int $cents, array $factures, array &$libre, array &$parts): void
     {
-        $habituel = $stay->usualCafAmount();
-        if ($habituel === null) {
-            return [];
-        }
-
-        $factures = $stay->invoices->whereNull('cancelled_at')->sortBy([['period_start', 'asc'], ['id', 'asc']])->values();
-        $libre = $factures->mapWithKeys(fn (Invoice $invoice): array => [$invoice->id => $invoice->remaining()])->all();
-        $attendu = [];
-
-        foreach ($factures as $index => $invoice) {
-            $reste = self::isExpected($stay, $invoice, $today) ? $habituel : 0;
-            foreach ($factures->slice($index) as $couverte) {
-                $part = min($reste, $libre[$couverte->id]);
-                if ($part > 0) {
-                    $attendu[$couverte->id] = ($attendu[$couverte->id] ?? 0) + $part;
-                    $libre[$couverte->id] -= $part;
-                    $reste -= $part;
-                }
+        foreach ($factures as $cle) {
+            $id = (int) $cle;
+            $part = min($cents, $libre[$id] ?? 0);
+            if ($part > 0) {
+                $parts[$id] = ($parts[$id] ?? 0) + $part;
+                $libre[$id] -= $part;
+                $cents -= $part;
             }
         }
-
-        return $attendu;
-    }
-
-    /**
-     * Attend-on encore le versement de la CAF pour ce mois ? Non le mois d'arrivée (carence), non si elle a
-     * versé depuis le début du mois suivant, non après le jour de marge de ce mois-là. Le solde de départ d'un
-     * locataire repris compte aussi : il comprend le versement CAF du mois passé, pas encore arrivé.
-     */
-    private static function isExpected(Stay $stay, Invoice $invoice, CarbonImmutable $today): bool
-    {
-        return $today->lte(self::cafLimit($invoice)) && self::cafHasNotPaid($stay, $invoice);
-    }
-
-    /**
-     * Versements de la CAF en retard : jour de marge passé, rien reçu depuis, et il reste à payer. La facture
-     * du mois peut être soldée : la part suivante du locataire est allée dessus, et c'est la suivante qui reste ouverte.
-     *
-     * @return list<Invoice>
-     */
-    public static function cafOverdue(Stay $stay): array
-    {
-        $today = HotelCalendar::today();
-        $reste = $stay->usualCafAmount() !== null && $stay->balance() > 0;
-
-        return array_values($stay->invoices
-            ->filter(fn (Invoice $invoice): bool => $invoice->cancelled_at === null && ($reste || $invoice->remaining() > 0) && $today->gt(self::cafLimit($invoice)) && self::cafHasNotPaid($stay, $invoice))
-            ->all());
-    }
-
-    /** Jour de marge, le mois d'après : la CAF verse vers le 5 pour le mois passé. */
-    public static function cafLimit(Invoice $invoice): CarbonImmutable
-    {
-        return $invoice->period_start->startOfMonth()->addMonth()->setDay(Establishment::current()->caf_late_day);
-    }
-
-    private static function cafHasNotPaid(Stay $stay, Invoice $invoice): bool
-    {
-        $moisSuivant = $invoice->period_start->startOfMonth()->addMonth();
-
-        return in_array($invoice->kind, [InvoiceKind::Rent, InvoiceKind::OpeningBalance], true)
-            && ! $invoice->period_start->equalTo($stay->start_date)
-            && $stay->cafStatusOn($invoice->period_start) === CafStatus::PaidToHotel
-            && ! $stay->payments->contains(fn (Payment $payment): bool => $payment->cancelled_at === null
-                && $payment->payer_kind === PayerKind::Caf && $payment->received_on->gte($moisSuivant));
     }
 }

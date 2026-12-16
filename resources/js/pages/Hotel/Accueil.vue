@@ -19,7 +19,7 @@ function resume(zone: Zone): string {
 }
 
 function retards(zone: Zone): string | null {
-    const nombre = zone.chambres.filter((chambre) => (chambre.occupant?.retard_cents ?? 0) > 0).length;
+    const nombre = zone.chambres.filter((chambre) => (chambre.occupant?.retard_cents ?? 0) + (chambre.occupant?.caf_retard_cents ?? 0) > 0).length;
 
     return nombre === 0 ? null : `${nombre} ${nombre > 1 ? 'retards' : 'retard'}`;
 }
@@ -58,7 +58,7 @@ const lien = (chambre: Chambre) =>
                 <li v-for="locataire in en_retard" :key="locataire.id">
                     <Link :href="`/hotel/locataires/${locataire.id}`" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-retard bg-white px-3.5 py-2 text-xl transition-colors duration-150 hover:bg-fond">
                         <span><strong>{{ locataire.nom }}</strong> · {{ locataire.parti ? 'parti' : `ch. ${locataire.chambre}` }}</span>
-                        <strong class="whitespace-nowrap text-retard">{{ euros(locataire.retard_cents) }}</strong>
+                        <strong class="text-right text-retard"><span v-if="locataire.retard_cents > 0" class="block whitespace-nowrap">{{ euros(locataire.retard_cents) }}</span><span v-if="locataire.caf_retard_cents > 0" class="block whitespace-nowrap">CAF {{ euros(locataire.caf_retard_cents) }}</span></strong>
                     </Link>
                 </li>
             </ul>
@@ -68,7 +68,7 @@ const lien = (chambre: Chambre) =>
         <EtagesRepliables ecran="accueil" :zones="zones" :resume="resume" :alerte="retards" :lien="lien">
             <template #chambre="{ chambre }">
                 <span class="min-w-0 flex-1 text-xl font-bold wrap-anywhere">{{ chambre.occupant?.nom ?? 'Chambre libre' }}</span>
-                <span v-if="chambre.occupant" class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="etatLocataire(chambre.occupant).classes">{{ etatLocataire(chambre.occupant).texte }}</span>
+                <span v-if="chambre.occupant" class="max-w-1/2 flex-none rounded-lg px-2.5 py-1.5 text-center text-petit font-bold" :class="etatLocataire(chambre.occupant).classes">{{ etatLocataire(chambre.occupant).texte }}</span>
                 <span v-else class="flex-none rounded-lg bg-anthracite px-2.5 py-1.5 text-petit font-bold text-white">Faire entrer ›</span>
             </template>
         </EtagesRepliables>

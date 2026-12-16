@@ -2,6 +2,7 @@
 // Maquette : V1VersementCAF
 import { computed, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import ChampDate from '@/components/hotel/ChampDate.vue';
 import Button from '@/components/ui/Button.vue';
 import ChampMontant from '@/components/ui/ChampMontant.vue';
 import Choix from '@/components/ui/Choix.vue';
@@ -11,11 +12,11 @@ import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { LigneLocataire } from '@/types/hotel';
 import { euros, saisie } from '@/utils/argent';
 
-const props = defineProps<{ locataires: (LigneLocataire & { habituel_cents: number | null; en_cours: boolean })[]; choisi: number | null; cle: string }>();
+const props = defineProps<{ locataires: (LigneLocataire & { habituel_cents: number | null; en_cours: boolean })[]; choisi: number | null; cle: string; aujourdhui: string }>();
 
 const qui = ref<number | null>(props.choisi);
 const locataire = computed(() => props.locataires.find((l) => l.id === qui.value) ?? null);
-const form = useForm({ qui: 'caf', montant: '', cle: props.cle });
+const form = useForm({ qui: 'caf', montant: '', date: '', cle: props.cle });
 watch(locataire, (l) => { form.montant = saisie(l?.habituel_cents ?? null); }, { immediate: true });
 
 function detail(l: (typeof props.locataires)[number]): string {
@@ -41,6 +42,7 @@ function detail(l: (typeof props.locataires)[number]): string {
                     <ChampMontant v-model="form.montant" label="Combien ?" name="montant" :error="form.errors.montant" />
                     <p>Le montant peut changer d'un mois à l'autre : tapez ce que la CAF a vraiment versé. L'appli le répartit toute seule.</p>
                 </div>
+                <ChampDate v-model="form.date" legende="Reçu quand, sur le compte ?" propose="Aujourd'hui" :max="aujourdhui" :error="form.errors.date" />
                 <Button type="submit" size="lg" :loading="form.processing">
                     <template #icone><Icone nom="coche" /></template>
                     Enregistrer

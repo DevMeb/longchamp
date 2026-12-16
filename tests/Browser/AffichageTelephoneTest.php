@@ -62,6 +62,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'un locataire' => ['/hotel/locataires/{stay}', true],
     'changer loyer' => ['/hotel/locataires/{stay}/loyer', true],
     'changer chambre' => ['/hotel/locataires/{stay}/chambre', true],
+    'corriger une erreur' => ['/hotel/locataires/{stay}/corriger', true],
     'tuteur' => ['/hotel/locataires/{stay}/tuteur', true],
     'situation CAF' => ['/hotel/locataires/{stay}/caf', true],
     'sortir' => ['/hotel/locataires/{stay}/sortir', true],
@@ -87,7 +88,7 @@ it('tient dans la largeur à chaque étape, même avec un texte agrandi', functi
     $verifier($page);
     $page->press('Suivant')->assertSee('étape 4')->click('label:has-text("Déjà là")')->select('jour', '20')->assertSee('Prochaine facture');
     $verifier($page);
-    $page->press('Suivant')->assertSee('étape 5')->press('Suivant')->assertSee('étape 6')->click('label:has-text("doit de l")');
+    $page->press('Suivant')->assertSee('étape 5')->click('label:has-text("La CAF paie")')->press('Suivant')->assertSee('étape 6')->click('label:has-text("doit de l")');
     $verifier($page);
 
     $page = visit("/hotel/locataires/{$stay->id}/sortir")->resize($largeur, 844)->waitForEvent('networkidle');

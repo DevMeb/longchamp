@@ -45,7 +45,7 @@ class ReopenStay
             }
             $occupation = $stay->occupations()->orderByDesc('from_date')->orderByDesc('id')->firstOrFail();
             $room = Room::query()->lockForUpdate()->findOrFail($occupation->room_id);
-            if ($room->occupations()->whereKeyNot($occupation->id)->where(fn ($autre) => $autre->whereNull('to_date')->orWhereDate('to_date', '>', $stay->end_date))->exists()) {
+            if ($room->occupations()->real()->whereKeyNot($occupation->id)->where(fn ($autre) => $autre->whereNull('to_date')->orWhereDate('to_date', '>', $stay->end_date))->exists()) {
                 throw new HotelRuleException("La chambre {$room->number} a été relouée : la sortie ne peut plus être annulée.");
             }
             if ($stay->person->stays()->where('status', StayStatus::Active)->exists()) {

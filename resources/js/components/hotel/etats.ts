@@ -22,9 +22,13 @@ export const etatsFacture: Record<EtatFacture, Etiquette> = {
     annulee: { texte: 'Annulée', classes: tons.neutre },
 };
 
-export function etatLocataire(locataire: Pick<LigneLocataire, 'retard_cents' | 'caf_cents'> & { parti?: boolean }): Etiquette {
+export function etatLocataire(locataire: Pick<LigneLocataire, 'retard_cents' | 'caf_cents' | 'caf_retard_cents'> & { parti?: boolean }): Etiquette {
     if (locataire.retard_cents > 0) {
         return { texte: `Doit ${euros(locataire.retard_cents)}`, classes: tons.retard };
+    }
+    // Le locataire a payé sa part : ce n'est pas lui qui doit
+    if (locataire.caf_retard_cents > 0) {
+        return { texte: `CAF en retard ${euros(locataire.caf_retard_cents)}`, classes: tons.retard };
     }
     if (locataire.caf_cents > 0) {
         return { texte: `CAF ${euros(locataire.caf_cents)}`, classes: tons.caf };

@@ -3,10 +3,10 @@
 namespace App\Hotel\Models;
 
 use App\Hotel\Enums\CafStatus;
-use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayKind;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Policies\HotelPolicy;
+use App\Hotel\Services\CafSchedule;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\Hotel\StayFactory;
@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 #[Table('hotel_stays')]
 #[UsePolicy(HotelPolicy::class)]
-#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'opening_caf_cents', 'guardian_organization_id', 'submission_key'])]
+#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'opening_caf_cents', 'opening_caf_due_cents', 'guardian_organization_id', 'submission_key'])]
 #[UseFactory(StayFactory::class)]
 class Stay extends Model
 {
@@ -111,6 +111,12 @@ class Stay extends Model
             ->status ?? CafStatus::None;
     }
 
+    /** Déjà là avant l'application : facturé à partir de sa prochaine échéance, et non de son arrivée. */
+    public function isResumed(): bool
+    {
+        return ! $this->billing_starts_on->equalTo($this->start_date);
+    }
+
     /** Ce qui reste dû : factures non annulées, y compris celles dont l'échéance arrive. */
     public function balance(): int
     {
@@ -129,12 +135,10 @@ class Stay extends Model
         return (int) $this->payments->sum(fn (Payment $payment): int => $payment->undecided());
     }
 
-    /** Montant « d'habitude » de la CAF : son dernier versement, sinon celui donné à la reprise. Null si inconnu. */
+    /** Montant « d'habitude » de la CAF pour un mois. Null si inconnu. */
     public function usualCafAmount(): ?int
     {
-        return $this->payments
-            ->last(fn (Payment $payment): bool => $payment->cancelled_at === null && $payment->payer_kind === PayerKind::Caf)
-            ->amount_cents ?? $this->opening_caf_cents;
+        return CafSchedule::of($this)->usual;
     }
 
     /** @return array<string, string> */

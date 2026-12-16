@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 /**
  * Données des écrans Accueil et Chambres. Seuls le prénom et l'initiale du nom sont envoyés.
  *
- * @phpstan-type Occupant array{sejour: int, nom: string, loyer_cents: int|null, depuis: string, retard_cents: int, caf_cents: int}
+ * @phpstan-type Occupant array{sejour: int, nom: string, loyer_cents: int|null, depuis: string, retard_cents: int, caf_cents: int, caf_retard_cents: int}
  * @phpstan-type Chambre array{numero: string, zone: string, equipement: string, partagee: bool, wc: bool, prix_seul_cents: int, prix_deux_cents: int|null, occupant: Occupant|null}
  */
 class RoomDirectory
@@ -61,6 +61,7 @@ class RoomDirectory
                 'depuis' => FrenchDates::full($occupation->from_date),
                 'retard_cents' => $etat->late,
                 'caf_cents' => $etat->fromCaf,
+                'caf_retard_cents' => $etat->cafLate,
             ] : null,
         ];
     }
@@ -74,6 +75,7 @@ class RoomDirectory
     {
         return array_values($room->occupations()
             ->whereNotNull('to_date')
+            ->real()
             ->with('stay.person', 'stay.rents')
             ->orderByDesc('to_date')
             ->get()

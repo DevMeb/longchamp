@@ -43,8 +43,11 @@ class HotelDocuments
             $payment->refresh();
             $numero = $payment->receipt_number ?? throw new LogicException('Seul un paiement en espèces a un reçu.');
 
-            return $payment->documents()->first()
-                ?? $this->archivePdf->handle($payment, 'recu', $numero, 1, 'pdf.recu', $payment->print_data ?? []);
+            $donnees = $payment->print_data ?? [];
+            $version = (int) ($donnees['version'] ?? 1);
+
+            return $payment->documents()->where('version', $version)->first()
+                ?? $this->archivePdf->handle($payment, 'recu', $numero, $version, 'pdf.recu', $donnees);
         });
     }
 

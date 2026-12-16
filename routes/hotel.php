@@ -4,6 +4,7 @@ use App\Hotel\Http\Controllers\AlertController;
 use App\Hotel\Http\Controllers\ChangeStayController;
 use App\Hotel\Http\Controllers\CheckInController;
 use App\Hotel\Http\Controllers\CheckOutController;
+use App\Hotel\Http\Controllers\CorrectTenantController;
 use App\Hotel\Http\Controllers\DocumentController;
 use App\Hotel\Http\Controllers\GuardianController;
 use App\Hotel\Http\Controllers\HomeController;
@@ -58,6 +59,9 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::post('/{stay}/sortie/annuler', [CheckOutController::class, 'reopen'])->name('sortie.annuler');
     Route::post('/{stay}/caution', [CheckOutController::class, 'settleDeposit'])->name('caution');
     Route::post('/{stay}/caution/annuler', [CheckOutController::class, 'cancelDepositSettlement'])->name('caution.annuler');
+    Route::get('/{stay}/corriger', [CorrectTenantController::class, 'edit'])->name('corriger.edit');
+    Route::put('/{stay}/corriger', [CorrectTenantController::class, 'update'])->name('corriger.update');
+    Route::post('/{stay}/entree/annuler', [CorrectTenantController::class, 'cancel'])->name('entree.annuler');
     Route::get('/{stay}/tuteur', [GuardianController::class, 'edit'])->name('tuteur.edit');
     Route::put('/{stay}/tuteur', [GuardianController::class, 'update'])->name('tuteur.update');
     Route::get('/{stay}/{quoi}', [ChangeStayController::class, 'edit'])->whereIn('quoi', ['loyer', 'chambre', 'caf'])->name('modifier');

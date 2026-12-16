@@ -4,6 +4,7 @@ namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
 use App\Hotel\Enums\InvoiceKind;
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\InvoiceLine;
@@ -28,6 +29,9 @@ class RedoInvoice
     {
         return DB::transaction(function () use ($annulee): Invoice {
             $stay = Stay::query()->lockForUpdate()->findOrFail($annulee->stay_id);
+            if ($stay->status === StayStatus::Cancelled) {
+                throw new HotelRuleException('L’entrée de ce locataire a été annulée.');
+            }
             $annulee = Invoice::with('lines', 'allocations')->findOrFail($annulee->id);
 
             if ($annulee->cancelled_at === null) {

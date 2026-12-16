@@ -33,6 +33,8 @@ class CheckInRequest extends HotelRequest
             'solde' => ['bail', 'required_if:deja_la,true,1', 'nullable', Rule::in(['a_jour', 'doit', 'avance'])],
             'solde_montant' => ['bail', 'exclude_if:deja_la,false,0', 'exclude_if:solde,a_jour', 'required_if:solde,doit,avance', 'nullable', $this->montant()],
             'caf' => ['required', Rule::enum(CafStatus::class)],
+            // Part de « doit » que la CAF n'a pas encore versée : sans elle, la dette du locataire serait fausse
+            'solde_caf' => ['bail', 'exclude_if:deja_la,false,0', 'exclude_unless:solde,doit', 'exclude_unless:caf,paid_to_hotel', 'required', $this->montant(zeroPermis: true)],
             'caf_habituel' => ['bail', 'exclude_if:deja_la,false,0', 'nullable', $this->montant()],
             'caution' => ['bail', 'required', $this->montant(zeroPermis: $this->boolean('deja_la'))],
             'comment' => ['bail', 'required_if:deja_la,false,0', 'nullable', Rule::enum(PaymentMethod::class)],
