@@ -19,6 +19,7 @@ use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
+use App\Settings\Models\Establishment;
 use Carbon\CarbonImmutable;
 use Pest\Browser\Api\Webpage;
 use Tests\TestCase;
@@ -80,6 +81,12 @@ function nuitDu(string $date): void
 {
     travelTo("{$date} 00:30:00 UTC");
     artisan('hotel:factures')->assertSuccessful();
+}
+
+/** Informations fictives de l'hôtel : sans elles, aucun PDF n'est produit. */
+function etablissementFictif(): void
+{
+    Establishment::current()->update(['name' => 'Hôtel Fictif', 'address' => '1 rue du Test, 75000 Paris', 'siret' => '12345678900011', 'vat_notice' => 'Mention TVA fictive']);
 }
 
 /** @return array<string, string> Périodes des factures de loyer valables : début => fin */

@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Hotel\Http\Controllers;
+
+use App\Activity\Actions\LogActivity;
+use App\Documents\Models\Document;
+use App\Hotel\Models\Invoice;
+use App\Hotel\Models\Payment;
+use App\Hotel\Models\Stay;
+use App\Hotel\Services\HotelDocuments;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
+
+/** Documents privés : servis seulement ici, après contrôle des droits, jamais gardés en cache. */
+class DocumentController
+{
+    public function __construct(private readonly HotelDocuments $documents) {}
+
+    public function invoice(Invoice $invoice): Response
+    {
+        Gate::authorize('view', $invoice);
+
+        return $this->send($this->documents->invoice($invoice), "facture-{$invoice->number}.pdf");
+    }
+
+    public function receipt(Payment $payment): Response
+    {
+        Gate::authorize('view', $payment);
+        abort_if($payment->receipt_number === null, 404);
+
+        return $this->send($this->documents->receipt($payment), "recu-{$payment->receipt_number}.pdf");
+    }
+
+    /** Donnée sensible : chaque ouverture est notée dans le journal. */
+    public function identity(Stay $stay, LogActivity $logActivity): Response
+    {
+        Gate::authorize('view', $stay);
+        $photo = Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])
+            ->orderByDesc('id')->firstOrFail();
+        $logActivity->handle('hotel.identite.ouverte', $stay->person);
+
+        return $this->send($photo, 'piece-identite.jpg', 'image/jpeg');
+    }
+
+    private function send(Document $document, string $nom, string $type = 'application/pdf'): Response
+    {
+        return response($document->contents(), 200, [
+            'Content-Type' => $type,
+            'Content-Disposition' => "inline; filename=\"{$nom}\"",
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+}

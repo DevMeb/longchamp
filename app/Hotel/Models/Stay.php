@@ -6,12 +6,14 @@ use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayKind;
 use App\Hotel\Enums\StayStatus;
+use App\Hotel\Policies\HotelPolicy;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\Hotel\StayFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,7 +29,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $end_date
  */
 #[Table('hotel_stays')]
-#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents'])]
+#[UsePolicy(HotelPolicy::class)]
+#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'submission_key'])]
 #[UseFactory(StayFactory::class)]
 class Stay extends Model
 {

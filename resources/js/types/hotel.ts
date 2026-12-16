@@ -1,4 +1,4 @@
-// Données envoyées par app/Hotel/Services/RoomDirectory.php
+// Données envoyées par app/Hotel/Services (RoomDirectory, TenantDirectory, InvoiceDirectory)
 export interface Chambre {
     numero: string;
     zone: string;
@@ -7,7 +7,7 @@ export interface Chambre {
     wc: boolean;
     prix_seul_cents: number;
     prix_deux_cents: number | null;
-    occupant: { nom: string; loyer_cents: number | null; depuis: string } | null;
+    occupant: { sejour: number; nom: string; loyer_cents: number | null; depuis: string; retard_cents: number; caf_cents: number } | null;
 }
 
 export interface Zone {
@@ -17,7 +17,74 @@ export interface Zone {
 }
 
 export interface Location {
+    sejour: number;
     nom: string;
     periode: string;
     loyer_cents: number | null;
+}
+
+/** Ligne d'une liste de locataires */
+export interface LigneLocataire {
+    id: number;
+    nom: string;
+    chambre: string | null;
+    parti: boolean;
+    detail: string;
+    retard_cents: number;
+    a_payer_cents: number;
+    caf_cents: number;
+}
+
+export interface Paiement {
+    id: number;
+    cents: number;
+    qui: 'CAF' | 'Locataire';
+    comment: 'Espèces' | 'Virement';
+    date: string;
+    annule: boolean;
+    recu: string | null;
+}
+
+export type EtatFacture = 'retard' | 'a_payer' | 'caf' | 'payee' | 'annulee';
+
+export interface LigneFacture {
+    id: number;
+    numero: string;
+    nom: string;
+    chambre: string | null;
+    titre: string;
+    periode: string | null;
+    echeance: string;
+    total_cents: number;
+    reste_cents: number;
+    caf_cents: number;
+    etat: EtatFacture;
+}
+
+export type SituationCaf = 'none' | 'paid_to_tenant' | 'pending' | 'paid_to_hotel';
+
+export interface FicheLocataire extends LigneLocataire {
+    prenom: string;
+    nom_complet: string;
+    telephone: string | null;
+    zone: string | null;
+    caf: SituationCaf;
+    solde_cents: number;
+    trop_percu_cents: number;
+    a_decider_cents: number;
+    loyer: {
+        cents: number | null;
+        personnes: number | null;
+        jour: number | null;
+        arrivee: string;
+        caution_cents: number | null;
+        caf_habituel_cents: number | null;
+        part_habituelle_cents: number | null;
+        prevu: { cents: number; des: string } | null;
+    };
+    ce_mois: { periode: string; loyer_cents: number; locataire_cents: number; caf_cents: number; reste_cents: number } | null;
+    paiements: Paiement[];
+    remboursements: { id: number; cents: number; date: string }[];
+    factures: LigneFacture[];
+    identite: boolean;
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Maquette : V1Chambre. Les états des lieux s'ajoutent au lot 2 ; les liens vers la fiche du locataire à l'étape 3.
+// Maquette : V1Chambre. Les états des lieux s'ajoutent au lot 2.
 import { Link } from '@inertiajs/vue3';
 import Icone from '@/components/ui/Icone.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
@@ -17,14 +17,15 @@ defineProps<{ chambre: Chambre; historique: Location[] }>();
         <p class="text-texte-secondaire">{{ chambre.zone }} · {{ chambre.equipement }}</p>
 
         <div class="mt-5 flex flex-col gap-5">
-            <p v-if="chambre.occupant" class="flex items-center gap-3 rounded-2xl bg-ajour-fond px-4 py-3.5 text-ajour">
+            <Link v-if="chambre.occupant" :href="`/hotel/locataires/${chambre.occupant.sejour}`" class="flex items-center gap-3 rounded-2xl bg-ajour-fond px-4 py-3.5 text-ajour">
                 <Icone nom="locataire" />
                 <span class="flex flex-col">
                     <span class="text-petit font-bold">Occupée par</span>
                     <span class="text-2xl font-bold">{{ chambre.occupant.nom }}<template v-if="chambre.occupant.loyer_cents !== null"> · {{ euros(chambre.occupant.loyer_cents) }}</template></span>
                     <span class="text-petit">depuis le {{ chambre.occupant.depuis }}</span>
                 </span>
-            </p>
+                <Icone nom="suite" :taille="26" class="ml-auto" />
+            </Link>
             <p v-else class="rounded-2xl bg-attention px-4 py-3.5 text-2xl font-bold">Libre</p>
 
             <section aria-labelledby="prix" class="flex flex-col gap-2.5 rounded-2xl border-3 border-anthracite bg-white p-4">
@@ -44,12 +45,14 @@ defineProps<{ chambre: Chambre; historique: Location[] }>();
                 <h2 id="historique" class="mb-2.5 text-xl font-bold">Qui l'a louée</h2>
                 <p v-if="historique.length === 0" class="text-texte-secondaire">Personne avant{{ chambre.occupant ? ` ${chambre.occupant.nom}` : ' pour l’instant' }}</p>
                 <ul v-else class="flex flex-col gap-2.5">
-                    <li v-for="(location, index) in historique" :key="index" class="flex min-h-17 items-center gap-3 rounded-xl border-2 border-bordure bg-white px-3 py-2">
+                    <li v-for="(location, index) in historique" :key="index">
+                        <Link :href="`/hotel/locataires/${location.sejour}`" class="flex min-h-17 items-center gap-3 rounded-xl border-2 border-bordure bg-white px-3 py-2 transition-colors duration-150 hover:bg-fond">
                         <span class="flex min-w-0 flex-1 flex-col">
                             <span class="font-bold">{{ location.nom }}</span>
                             <span class="text-petit text-texte-secondaire">{{ location.periode }}</span>
                         </span>
                         <span v-if="location.loyer_cents !== null" class="font-bold">{{ euros(location.loyer_cents) }}</span>
+                        </Link>
                     </li>
                 </ul>
             </section>

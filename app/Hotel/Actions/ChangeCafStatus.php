@@ -4,6 +4,7 @@ namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
 use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Stay;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,9 @@ class ChangeCafStatus
 
         DB::transaction(function () use ($stay, $status, $from): void {
             $stay = Stay::query()->lockForUpdate()->findOrFail($stay->id);
+            if ($stay->status !== StayStatus::Active) {
+                throw new HotelRuleException('Ce locataire est parti.');
+            }
             $avant = $stay->cafStatusOn($from);
 
             $stay->cafStatuses()->whereDate('effective_from', '>=', $from)->delete();

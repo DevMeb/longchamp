@@ -107,6 +107,8 @@ return new class extends Migration
             $table->foreignId('guardian_contact_id')->nullable()->constrained('hotel_contacts')->restrictOnDelete();
             $table->foreignId('quote_id')->nullable()->unique()->constrained('hotel_quotes')->restrictOnDelete();
             $table->unsignedInteger('opening_balance_cents')->default(0);
+            // Posée par l'écran « Faire entrer » : le même formulaire renvoyé ne crée pas un second séjour
+            $table->uuid('submission_key')->nullable()->unique();
             $table->unsignedTinyInteger('is_active')->nullable()->virtualAs("case when status = 'active' then 1 end");
             $table->timestamps();
 

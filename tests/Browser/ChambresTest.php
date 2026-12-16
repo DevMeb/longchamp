@@ -19,16 +19,16 @@ beforeEach(function () {
 it('garde les étages fermés au départ, les ouvre, les referme et se souvient du dernier', function (string $adresse, string $appareil) {
     ouvrir($adresse, $appareil)
         ->assertSee('2e étage')
-        ->assertMissing('a[href="/hotel/chambres/13"]')
+        ->assertMissing('li:has-text("Brigitte V.")')
         ->click('button:has-text("2e étage")')
-        ->assertVisible('a[href="/hotel/chambres/13"]')
+        ->assertVisible('li:has-text("Brigitte V.")')
         ->click('button:has-text("Privé")')
-        ->assertMissing('a[href="/hotel/chambres/13"]')
-        ->assertVisible('a[href="/hotel/chambres/7"]')
+        ->assertMissing('li:has-text("Brigitte V.")')
+        ->assertVisible('li:has-text("Jean-Marc D.")')
         ->refresh()
-        ->assertVisible('a[href="/hotel/chambres/7"]')
+        ->assertVisible('li:has-text("Jean-Marc D.")')
         ->click('button:has-text("Privé")')
-        ->assertMissing('a[href="/hotel/chambres/7"]')
+        ->assertMissing('li:has-text("Jean-Marc D.")')
         ->assertNoJavaScriptErrors();
 })->with(['accueil' => '/hotel', 'chambres' => '/hotel/chambres'])->with('appareils');
 

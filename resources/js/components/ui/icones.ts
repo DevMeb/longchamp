@@ -10,6 +10,12 @@ export const traces = {
     suite: 'M9 5l7 7-7 7',
     coche: 'M5 12l5 5 9-10',
     info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.5v.5',
+    argent: 'M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4',
+    caf: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18',
+    entrer: 'M14 4h5v16h-5M3 12h11M10 8l4 4-4 4',
+    modifier: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+    calendrier: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    envoyer: 'M4 6h16v12H4zM4 7l8 6 8-6',
     cadenas: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3',
 } as const;
 

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-// Maquette : V1Accueil. À l'étape 3 s'ajoutent Encaisser, Faire entrer, « On attend de l'argent » et,
-// sur chaque chambre, « À jour » ou « Doit X € » à la place de « Occupée ».
+// Maquette : V1Accueil. « Faire un devis » arrive au lot 2, le bouton Alertes à l'étape 4.
 import { Link } from '@inertiajs/vue3';
 import EtagesRepliables from '@/components/hotel/EtagesRepliables.vue';
+import { etatLocataire } from '@/components/hotel/etats';
+import Icone from '@/components/ui/Icone.vue';
+import LienBouton from '@/components/ui/LienBouton.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
-import type { Zone } from '@/types/hotel';
+import type { Chambre, LigneLocataire, Zone } from '@/types/hotel';
+import { euros } from '@/utils/argent';
 
-defineProps<{ aujourdhui: string; zones: Zone[] }>();
+defineProps<{ aujourdhui: string; zones: Zone[]; en_retard: LigneLocataire[]; a_venir: number }>();
 
 function resume(zone: Zone): string {
     const total = zone.chambres.length;
@@ -14,6 +17,15 @@ function resume(zone: Zone): string {
 
     return `${total} ${total > 1 ? 'chambres' : 'chambre'}${libres > 0 ? ` · ${libres} ${libres > 1 ? 'libres' : 'libre'}` : ''}`;
 }
+
+function retards(zone: Zone): string | null {
+    const nombre = zone.chambres.filter((chambre) => (chambre.occupant?.retard_cents ?? 0) > 0).length;
+
+    return nombre === 0 ? null : `${nombre} ${nombre > 1 ? 'retards' : 'retard'}`;
+}
+
+const lien = (chambre: Chambre) =>
+    chambre.occupant ? `/hotel/locataires/${chambre.occupant.sejour}` : `/hotel/entrer?chambre=${encodeURIComponent(chambre.numero)}`;
 </script>
 
 <template>
@@ -21,11 +33,35 @@ function resume(zone: Zone): string {
         <h1 class="font-titre text-titre font-bold">Bonjour</h1>
         <p class="text-xl text-texte-secondaire">{{ aujourdhui }}</p>
 
+        <section aria-label="Actions" class="mt-5 grid gap-3 sm:grid-cols-2">
+            <LienBouton href="/hotel/encaisser" variante="principal" icone="argent" class="min-h-18">Encaisser</LienBouton>
+            <LienBouton href="/hotel/entrer" icone="entrer" class="min-h-18">Faire entrer</LienBouton>
+        </section>
+
+        <Link v-if="a_venir > 0" href="/hotel/factures" class="mt-5 flex min-h-16 items-center gap-3 rounded-2xl border-2 border-anthracite bg-white px-4 py-2.5 text-xl transition-colors duration-150 hover:bg-fond">
+            <Icone nom="calendrier" />
+            <span class="flex-1"><strong>{{ a_venir }} {{ a_venir > 1 ? 'loyers' : 'loyer' }}</strong> à encaisser cette semaine</span>
+            <Icone nom="suite" :taille="26" />
+        </Link>
+
+        <section v-if="en_retard.length > 0" aria-labelledby="retards" class="mt-6">
+            <h2 id="retards" class="mb-2.5 text-2xl font-bold">On attend de l'argent</h2>
+            <ul class="flex flex-col gap-2">
+                <li v-for="locataire in en_retard" :key="locataire.id">
+                    <Link :href="`/hotel/locataires/${locataire.id}`" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-retard bg-white px-3.5 py-2 text-xl transition-colors duration-150 hover:bg-fond">
+                        <span><strong>{{ locataire.nom }}</strong> · {{ locataire.parti ? 'parti' : `ch. ${locataire.chambre}` }}</span>
+                        <strong class="whitespace-nowrap text-retard">{{ euros(locataire.retard_cents) }}</strong>
+                    </Link>
+                </li>
+            </ul>
+        </section>
+
         <h2 class="mb-2.5 mt-6 text-2xl font-bold">Les chambres</h2>
-        <EtagesRepliables ecran="accueil" :zones="zones" :resume="resume">
+        <EtagesRepliables ecran="accueil" :zones="zones" :resume="resume" :alerte="retards" :lien="lien">
             <template #chambre="{ chambre }">
                 <span class="min-w-0 flex-1 text-xl font-bold wrap-anywhere">{{ chambre.occupant?.nom ?? 'Chambre libre' }}</span>
-                <span class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="chambre.occupant ? 'bg-ajour-fond text-ajour' : 'bg-attention text-texte'">{{ chambre.occupant ? 'Occupée' : 'Libre' }}</span>
+                <span v-if="chambre.occupant" class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="etatLocataire(chambre.occupant).classes">{{ etatLocataire(chambre.occupant).texte }}</span>
+                <span v-else class="flex-none rounded-lg bg-anthracite px-2.5 py-1.5 text-petit font-bold text-white">Faire entrer ›</span>
             </template>
         </EtagesRepliables>
 

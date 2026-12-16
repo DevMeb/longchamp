@@ -6,7 +6,16 @@ import Icone from '@/components/ui/Icone.vue';
 import { useEtageOuvert } from '@/composables/useEtageOuvert';
 import type { Chambre, Zone } from '@/types/hotel';
 
-const props = defineProps<{ ecran: string; zones: Zone[]; resume: (zone: Zone) => string }>();
+const props = defineProps<{
+    ecran: string;
+    zones: Zone[];
+    resume: (zone: Zone) => string;
+    /** Pastille rouge à côté du nom de l'étage, visible même replié */
+    alerte?: (zone: Zone) => string | null;
+    lien?: (chambre: Chambre) => string;
+}>();
+
+const adresse = (chambre: Chambre) => props.lien?.(chambre) ?? `/hotel/chambres/${encodeURIComponent(chambre.numero)}`;
 defineSlots<{ chambre(props: { chambre: Chambre }): unknown }>();
 
 const { ouvert, basculer } = useEtageOuvert(props.ecran);
@@ -30,12 +39,13 @@ const id = useId();
                         <span class="text-xl font-bold">{{ zone.nom }}</span>
                         <span class="text-petit text-texte-secondaire">{{ resume(zone) }}</span>
                     </span>
+                    <span v-if="alerte?.(zone)" class="flex-none rounded-full bg-retard px-2.5 py-1 text-petit font-bold text-white">{{ alerte(zone) }}</span>
                     <Icone :nom="ouvert === zone.code ? 'haut' : 'bas'" />
                 </button>
             </h3>
             <ul v-show="ouvert === zone.code" :id="`${id}-${zone.code}`" class="divide-y divide-bordure border-t-2 border-bordure px-2.5 pb-2">
                 <li v-for="chambre in zone.chambres" :key="chambre.numero">
-                    <Link :href="`/hotel/chambres/${encodeURIComponent(chambre.numero)}`" class="flex min-h-17 items-center gap-3 rounded-xl px-1.5 py-2 -outline-offset-3 transition-colors duration-150 hover:bg-fond">
+                    <Link :href="adresse(chambre)" class="flex min-h-17 items-center gap-3 rounded-xl px-1.5 py-2 -outline-offset-3 transition-colors duration-150 hover:bg-fond">
                         <span class="flex min-h-12 min-w-12 flex-none items-center justify-center rounded-xl bg-texte px-1.5 text-xl font-bold text-white"><span class="sr-only">Chambre </span>{{ chambre.numero }}</span>
                         <slot name="chambre" :chambre="chambre" />
                     </Link>

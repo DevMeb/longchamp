@@ -5,10 +5,12 @@ namespace App\Hotel\Models;
 use App\Documents\Models\Document;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
+use App\Hotel\Policies\HotelPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property array<string, mixed>|null $print_data
  */
 #[Table('hotel_invoices')]
+#[UsePolicy(HotelPolicy::class)]
 #[Fillable(['number', 'stay_id', 'bill_to', 'organization_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'kind', 'cancelled_at', 'cancel_reason', 'print_data'])]
 class Invoice extends Model
 {
