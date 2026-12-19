@@ -1,14 +1,18 @@
 <?php
 
 use App\Activity\Models\ActivityEntry;
+use App\Alerts\Models\Alert;
 use App\Documents\Models\Document;
 use App\Hotel\Actions\AddInspectionPhoto;
 use App\Hotel\Actions\CancelCheckIn;
 use App\Hotel\Actions\ChangeRoom;
 use App\Hotel\Actions\CheckOut;
 use App\Hotel\Actions\CorrectTenant;
+use App\Hotel\Actions\RedoInspection;
+use App\Hotel\Actions\ResumeStay;
 use App\Hotel\Actions\StartInspection;
 use App\Hotel\Actions\UpdateInspection;
+use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\InspectionDirection;
 use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\ItemState;
@@ -30,9 +34,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\artisan;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
@@ -392,4 +398,79 @@ it('archive un seul PDF, même avec 20 photos, et ne le change plus', function (
     expect(get("/hotel/etats-des-lieux/{$inspection->id}/pdf")->getContent())->toBe($contenu)
         ->and(Document::where('type', 'etat_des_lieux')->sole()->number)->toBe("EDL-{$inspection->id}")
         ->and(imprime($inspection))->not->toContain('Autre Nom');
+});
+
+/** Détail de l'alerte d'état des lieux pas encore lue, ou null. */
+function rappel(): ?string
+{
+    artisan('hotel:alertes')->assertSuccessful();
+
+    return Alert::query()->whereNull('read_at')->where('type', 'hotel.etat_des_lieux')->first()?->data['detail'];
+}
+
+it('rappelle l’état des lieux jusqu’à ce qu’il soit terminé', function () {
+    $stay = entrer(room: Room::factory()->create(['number' => '8']), etatDesLieux: false);
+    expect(rappel())->toBe('Chambre 8.');
+    expect(Alert::sole()->data['lien'])->toBe("/hotel/locataires/{$stay->id}");
+
+    $inspection = pret($stay);
+    expect(rappel())->toBe('Chambre 8.');
+    terminer($inspection, 'paper');
+    expect(rappel())->toBe('Chambre 8. Le papier signé est à prendre en photo.');
+    post("/hotel/etats-des-lieux/{$inspection->id}/papier", ['photo' => UploadedFile::fake()->image('page.jpg', 400, 600)]);
+    expect(rappel())->toBeNull();
+
+    app(RedoInspection::class)->handle($inspection);
+    expect(rappel())->toBe('Chambre 8.');
+});
+
+it('ne rappelle rien pour un « Déjà là », une arrivée future, un départ ou un changement de chambre', function (string $cas) {
+    if ($cas === 'déjà là') {
+        app(ResumeStay::class)->handle(Room::factory()->create(), Person::factory()->create(), 1, 45_000, jour('2025-03-01'), 20, CafStatus::None, openingBalanceCents: 0);
+    } else {
+        $stay = entrer(arrivee: $cas === 'arrivée future' ? '2027-01-20' : null, etatDesLieux: false);
+        match ($cas) {
+            'parti' => app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash),
+            'changé de chambre' => app(ChangeRoom::class)->handle($stay, Room::factory()->create(), 45_000),
+            default => null,
+        };
+    }
+
+    expect(rappel())->toBeNull();
+})->with(['déjà là', 'arrivée future', 'parti', 'changé de chambre']);
+
+it('montre sur la fiche où en est l’état des lieux', function () {
+    $stay = entrer(etatDesLieux: false);
+    $etape = fn (?string $etape, bool $rappeler, int $nombre) => get("/hotel/locataires/{$stay->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('locataire.etat_des_lieux.etape', $etape)->where('locataire.etat_des_lieux.rappeler', $rappeler)->has('locataire.etat_des_lieux.liste', $nombre));
+    $etape('a_faire', true, 0);
+    get("/hotel/entrer/{$stay->id}/termine")->assertInertia(fn (Assert $page) => $page->where('etat_des_lieux.etape', 'a_faire'));
+
+    $inspection = pret($stay);
+    $etape('en_cours', true, 0);
+    terminer($inspection, 'paper');
+    $etape('papier', true, 1);
+    post("/hotel/etats-des-lieux/{$inspection->id}/papier", ['photo' => UploadedFile::fake()->image('page.jpg', 400, 600)]);
+    $etape('fait', false, 1);
+    app(RedoInspection::class)->handle($inspection);
+    $etape('en_cours', true, 1);
+    get("/hotel/locataires/{$stay->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('locataire.etat_des_lieux.liste.0.remplace', true)->has('locataire.etat_des_lieux.liste.0.pages', 1)->where('locataire.etat_des_lieux.liste.0.date', '12 janv. 2027'));
+
+    app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
+    $etape(null, false, 1);
+});
+
+it('donne à l’écran tout ce qu’il faut pour reprendre', function () {
+    $inspection = pret();
+    $photo = photographier(element($inspection, 'Propreté générale'));
+
+    get("/hotel/etats-des-lieux/{$inspection->id}")->assertInertia(fn (Assert $page) => $page
+        ->component('Hotel/EtatDesLieux')
+        ->where('etat_des_lieux.etape', 'en_cours')
+        ->where('etat_des_lieux.cles', 2)
+        ->where('etat_des_lieux.empreinte', $inspection->fingerprint())
+        ->where('etat_des_lieux.elements.0.titre', 'Propreté générale')
+        ->where('etat_des_lieux.elements.0.photos', [$photo->id])
+        ->where('etat_des_lieux.elements.14.autre', true));
 });

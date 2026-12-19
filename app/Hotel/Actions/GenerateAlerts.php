@@ -10,19 +10,21 @@ use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\FrenchDates;
 use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\InspectionDirectory;
 use App\Hotel\Services\Standing;
 use App\Hotel\Services\TenantDirectory;
 use App\Models\User;
 use App\Money\Money;
 
 /**
- * Alertes de l'hôtel, pour chaque compte qui y a accès : loyers pas payés, CAF, départs, cautions à régler.
+ * Alertes de l'hôtel, pour chaque compte qui y a accès : loyers pas payés, CAF, états des lieux, départs, cautions à régler.
  * Lancé chaque nuit et à l'ouverture de l'accueil ou des alertes : un loyer encaissé éteint son alerte aussitôt.
  */
 class GenerateAlerts
 {
     public function __construct(
         private readonly TenantDirectory $tenants,
+        private readonly InspectionDirectory $inspections,
         private readonly SyncAlerts $syncAlerts,
     ) {}
 
@@ -43,7 +45,7 @@ class GenerateAlerts
     {
         $alertes = [];
         foreach ($this->tenants->present() as $stay) {
-            $alertes += $this->money($stay) + $this->departure($stay);
+            $alertes += $this->money($stay) + $this->departure($stay) + $this->inspection($stay);
         }
 
         $aRegler = Stay::where('status', StayStatus::Ended)->whereHas('deposit', fn ($caution) => $caution->whereNull('settlement'))->with('person', 'deposit')->get();
@@ -135,6 +137,23 @@ class GenerateAlerts
             'detail' => "Chambre {$stay->currentOccupation?->room->number}. Elle se libère quand vous faites la sortie.",
             'lien' => "/hotel/locataires/{$stay->id}/sortir",
             'action' => 'Faire sortir',
+        ]];
+    }
+
+    /** @return array<string, array{type: string, titre: string, detail: string, lien: string, action: string}> */
+    private function inspection(Stay $stay): array
+    {
+        $etat = $this->inspections->forStay($stay);
+        if (! $etat['rappeler']) {
+            return [];
+        }
+
+        return ["etat_lieux:{$stay->currentOccupation?->id}" => [
+            'type' => 'hotel.etat_des_lieux',
+            'titre' => "État des lieux à faire : {$stay->person->shortName()}",
+            'detail' => "Chambre {$stay->currentOccupation?->room->number}.".($etat['etape'] === 'papier' ? ' Le papier signé est à prendre en photo.' : ''),
+            'lien' => "/hotel/locataires/{$stay->id}",
+            'action' => 'Voir la fiche',
         ]];
     }
 }
