@@ -22,12 +22,11 @@
     <p>Clés remises : <strong>{{ $cles }}</strong></p>
 
     @if ($images !== [])
-        <p><strong>Photos</strong></p>
         <table class="photos">
             @foreach (array_chunk($images, 2) as $rangee)
                 <tr>
                     @foreach ($rangee as $image)
-                        <td><img src="{{ $image['image'] }}" alt=""><br>{{ $image['titre'] }}</td>
+                        <td><img src="{{ $image['image'] }}" alt=""><br>Photo : {{ $image['titre'] }}</td>
                     @endforeach
                     @if (count($rangee) === 1) <td></td> @endif
                 </tr>

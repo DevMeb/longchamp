@@ -18,6 +18,7 @@ export const traces = {
     envoyer: 'M4 6h16v12H4zM4 7l8 6 8-6',
     sortir: 'M10 4H5v16h5M8 12h12M16 8l4 4-4 4',
     cloche: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+    photo: 'M4 8h4l2-3h4l2 3h4v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
     cadenas: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3',
 } as const;
 

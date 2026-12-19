@@ -91,5 +91,42 @@ export interface FicheLocataire extends LigneLocataire {
     paiements: Paiement[];
     remboursements: { id: number; cents: number; date: string }[];
     factures: LigneFacture[];
+    etat_des_lieux: EtatDesLieuxLocataire;
     identite: boolean;
+}
+
+export type EtatElement = 'good' | 'worn' | 'damaged' | 'replace' | 'broken';
+
+export interface ElementChambre {
+    id: number;
+    titre: string;
+    autre: boolean;
+    etat: EtatElement;
+    remarque: string;
+    photos: number[];
+}
+
+/** Écran d'un état des lieux (InspectionDirectory::page) */
+export interface PageEtatDesLieux {
+    id: number;
+    sejour: number;
+    prenom: string;
+    nom: string;
+    chambre: string;
+    cles: number | null;
+    etape: 'en_cours' | 'papier' | 'fait';
+    remplace: boolean;
+    mode: 'screen' | 'paper' | 'refused' | null;
+    motif: string | null;
+    pages: number[];
+    empreinte: string;
+    elements: ElementChambre[];
+}
+
+/** Fiche et fin d'entrée (InspectionDirectory::forStay) */
+export interface EtatDesLieuxLocataire {
+    etape: 'a_faire' | 'en_cours' | 'papier' | 'fait' | null;
+    id: number | null;
+    rappeler: boolean;
+    liste: { id: number; date: string; mode: 'screen' | 'paper' | 'refused' | null; remplace: boolean; pages: number[] }[];
 }
