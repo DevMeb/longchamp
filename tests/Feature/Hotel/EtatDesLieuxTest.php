@@ -3,10 +3,13 @@
 use App\Activity\Models\ActivityEntry;
 use App\Documents\Models\Document;
 use App\Hotel\Actions\AddInspectionPhoto;
+use App\Hotel\Actions\CancelCheckIn;
 use App\Hotel\Actions\ChangeRoom;
 use App\Hotel\Actions\CheckOut;
 use App\Hotel\Actions\StartInspection;
+use App\Hotel\Actions\UpdateInspection;
 use App\Hotel\Enums\InspectionDirection;
+use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\ItemState;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\HotelRuleException;
@@ -21,6 +24,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\deleteJson;
@@ -182,3 +187,147 @@ it('refuse tout changement une fois le locataire sorti ou changé de chambre', f
     putJson("/hotel/etats-des-lieux/{$inspection->id}", ['cles' => 2])->assertUnprocessable()->assertJson($message);
     expect($sol->refresh()->state)->toBe(ItemState::Good);
 })->with(['sorti', 'changé de chambre']);
+
+/**
+ * « Terminer », comme l'écran l'envoie. Une signature tracée est jointe en mode écran.
+ *
+ * @param  array<string, mixed>  $change
+ * @return TestResponse<Response>
+ */
+function terminer(Inspection $inspection, string $mode = 'screen', array $change = []): TestResponse
+{
+    return post("/hotel/etats-des-lieux/{$inspection->id}/terminer", [
+        'mode' => $mode,
+        'empreinte' => $inspection->refresh()->fingerprint(),
+        ...$mode === 'screen' ? ['signature' => UploadedFile::fake()->createWithContent('signature.png', signatureTracee())] : [],
+        ...$change,
+    ]);
+}
+
+function signatureTracee(bool $vide = false): string
+{
+    $image = imagecreatetruecolor(600, 200);
+    imagefill($image, 0, 0, (int) imagecolorallocate($image, 255, 255, 255));
+    if (! $vide) {
+        imagefilledrectangle($image, 50, 100, 349, 103, 0);
+    }
+    ob_start();
+    imagepng($image);
+
+    return (string) ob_get_clean();
+}
+
+/** Prêt à signer : les clés sont notées. */
+function pret(?Stay $stay = null): Inspection
+{
+    $inspection = commencer($stay);
+    app(UpdateInspection::class)->keys($inspection, 2);
+
+    return $inspection->refresh();
+}
+
+it('termine avec une signature, puis ne change plus', function () {
+    $inspection = pret();
+
+    terminer($inspection)->assertRedirect("/hotel/etats-des-lieux/{$inspection->id}")->assertSessionHas('success');
+
+    $inspection->refresh();
+    expect($inspection->mode)->toBe(InspectionMode::Screen)
+        ->and($inspection->isClosed())->toBeTrue()
+        ->and($inspection->isDone())->toBeTrue()
+        ->and($inspection->signature_sha256)->toBe(hash('sha256', (string) Storage::disk('local')->get((string) $inspection->signature_path)))
+        ->and(ActivityEntry::where('action', 'hotel.etat_lieux.termine')->count())->toBe(1);
+    putJson("/hotel/etats-des-lieux/{$inspection->id}", ['cles' => 3])->assertUnprocessable()->assertJson(['message' => 'Cet état des lieux est terminé.']);
+});
+
+it('demande une signature, ou un motif en cas de refus', function () {
+    $inspection = pret();
+
+    terminer($inspection, change: ['signature' => null])->assertSessionHasErrors('signature');
+    terminer($inspection, 'refused')->assertSessionHasErrors('motif');
+    terminer($inspection, change: ['signature' => UploadedFile::fake()->createWithContent('signature.png', signatureTracee(vide: true))])
+        ->assertSessionHas('error', 'La signature est vide. Faites signer dans le cadre.');
+    expect($inspection->refresh()->isClosed())->toBeFalse();
+
+    terminer($inspection, 'refused', ['motif' => 'Pressé'])->assertSessionHas('success');
+    expect($inspection->refresh()->refusal_reason)->toBe('Pressé')
+        ->and($inspection->isDone())->toBeTrue()
+        ->and((string) json_encode(ActivityEntry::all()))->not->toContain('Press');
+});
+
+it('demande le nombre de clés', function () {
+    $inspection = commencer();
+
+    terminer($inspection)->assertSessionHas('error', 'Écrivez le nombre de clés remises.');
+    expect($inspection->refresh()->isClosed())->toBeFalse();
+});
+
+it('refuse de signer un contenu qui a changé depuis le résumé, sans garder la signature', function () {
+    $inspection = pret();
+    $lue = $inspection->fingerprint();
+    app(UpdateInspection::class)->item(element($inspection, 'Sol'), ItemState::Worn, null);
+
+    terminer($inspection, change: ['empreinte' => $lue])->assertSessionHas('error', 'L’état des lieux a changé. Relisez-le, puis faites signer à nouveau.');
+    expect($inspection->refresh()->isClosed())->toBeFalse()->and(Storage::disk('local')->allFiles('signatures'))->toBe([]);
+});
+
+it('un double appui sur « Terminer » ne fait rien de plus', function () {
+    $inspection = pret();
+    terminer($inspection);
+    $signature = $inspection->refresh()->signature_path;
+
+    terminer($inspection)->assertRedirect("/hotel/etats-des-lieux/{$inspection->id}")->assertSessionMissing('error');
+    expect($inspection->refresh()->signature_path)->toBe($signature)->and(Storage::disk('local')->allFiles('signatures'))->toHaveCount(1);
+});
+
+it('sur papier, se termine à la première photo, 5 pages au plus', function () {
+    $inspection = pret();
+    $adresse = "/hotel/etats-des-lieux/{$inspection->id}/papier";
+    $photo = fn (): array => ['photo' => UploadedFile::fake()->image('page.jpg', 400, 600)];
+    post($adresse, $photo())->assertSessionHas('error');
+
+    terminer($inspection, 'paper');
+    expect($inspection->refresh()->isClosed())->toBeTrue()->and($inspection->isDone())->toBeFalse();
+
+    foreach (range(1, 5) as $page) {
+        post($adresse, $photo())->assertSessionHas('success');
+    }
+    post($adresse, $photo())->assertSessionHas('error', 'Pas plus de 5 pages.');
+    $page = $inspection->pages()->firstOrFail();
+    expect($inspection->refresh()->isDone())->toBeTrue()->and($inspection->pages()->count())->toBe(5);
+    get("/hotel/etats-des-lieux/{$inspection->id}/photos/{$page->id}")->assertOk();
+});
+
+it('refait un état des lieux en gardant l’ancien lisible', function () {
+    $inspection = pret();
+    $sol = element($inspection, 'Sol');
+    app(UpdateInspection::class)->item($sol, ItemState::Worn, 'Rayé');
+    $photo = photographier($sol);
+    post("/hotel/etats-des-lieux/{$inspection->id}/refaire")->assertSessionHas('error');
+    terminer($inspection);
+
+    post("/hotel/etats-des-lieux/{$inspection->id}/refaire");
+    $nouveau = Inspection::valid()->sole();
+    $copie = element($nouveau, 'Sol');
+    expect($inspection->refresh()->cancelled_at)->not->toBeNull()
+        ->and($nouveau->isClosed())->toBeFalse()
+        ->and($nouveau->signature_path)->toBeNull()
+        ->and($nouveau->keys_count)->toBe(2)
+        ->and($nouveau->items)->toHaveCount(15)
+        ->and([$copie->state, $copie->note, $copie->photos->count()])->toBe([ItemState::Worn, 'Rayé', 1]);
+
+    // Retirer la photo reprise ne casse pas l'ancien
+    deleteJson("/hotel/etats-des-lieux/{$nouveau->id}/photos/{$copie->photos->first()?->id}")->assertNoContent();
+    get("/hotel/etats-des-lieux/{$inspection->id}/photos/{$photo->id}")->assertOk();
+});
+
+it('annule l’état des lieux avec l’entrée, commencé ou terminé', function (bool $termine) {
+    $stay = entrer(etatDesLieux: false);
+    $inspection = pret($stay);
+    if ($termine) {
+        terminer($inspection);
+    }
+
+    app(CancelCheckIn::class)->handle($stay);
+    expect($inspection->refresh()->cancelled_at)->not->toBeNull();
+})->with([false, true]);

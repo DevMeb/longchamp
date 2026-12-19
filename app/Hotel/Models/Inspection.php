@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * État des lieux d'une chambre pour une occupation. Figé (closed_at) quand le patron le termine : il ne change
@@ -34,6 +35,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['stay_room_id', 'direction', 'keys_count', 'mode', 'refusal_reason', 'signature_path', 'signature_sha256', 'print_data', 'closed_at', 'completed_at', 'cancelled_at'])]
 class Inspection extends Model
 {
+    /** Type des photos de la feuille signée */
+    public const string PAGE = 'etat_des_lieux_papier';
+
     /** @return BelongsTo<StayRoom, $this> */
     public function occupation(): BelongsTo
     {
@@ -44,6 +48,12 @@ class Inspection extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InspectionItem::class)->orderBy('position');
+    }
+
+    /** @return MorphMany<Document, $this> Pages signées sur papier, en photo */
+    public function pages(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable')->where('type', self::PAGE)->orderBy('id');
     }
 
     /** @return Builder<Document> Photos de tous ses éléments */

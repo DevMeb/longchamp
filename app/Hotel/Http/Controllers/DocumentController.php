@@ -48,7 +48,7 @@ class DocumentController
     {
         Gate::authorize('view', $inspection);
 
-        return $this->send($inspection->photos()->findOrFail($document->id), 'photo.jpg', 'image/jpeg');
+        return $this->send($inspection->photos()->find($document->id) ?? $inspection->pages()->findOrFail($document->id), 'photo.jpg', 'image/jpeg');
     }
 
     private function send(Document $document, string $nom, string $type = 'application/pdf'): Response

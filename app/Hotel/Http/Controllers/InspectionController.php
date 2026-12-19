@@ -2,8 +2,12 @@
 
 namespace App\Hotel\Http\Controllers;
 
+use App\Hotel\Actions\AddSignedPage;
+use App\Hotel\Actions\FinishInspection;
+use App\Hotel\Actions\RedoInspection;
 use App\Hotel\Actions\StartInspection;
 use App\Hotel\Actions\UpdateInspection;
+use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\ItemState;
 use App\Hotel\Http\Requests\InspectionRequest;
 use App\Hotel\Models\Inspection;
@@ -44,5 +48,29 @@ class InspectionController
         $updateInspection->item($item, ItemState::from((string) $request->validated('etat')), $request->validated('remarque'));
 
         return response()->noContent();
+    }
+
+    public function finish(InspectionRequest $request, Inspection $inspection, FinishInspection $finishInspection): RedirectResponse
+    {
+        $mode = InspectionMode::from((string) $request->validated('mode'));
+        $signature = $request->file('signature');
+        $finishInspection->handle($inspection, $mode, (string) $request->validated('empreinte'), $signature === null ? null : (string) $signature->get(), $request->validated('motif'));
+
+        return redirect()->route('hotel.etat_lieux.show', $inspection)
+            ->with('success', $mode === InspectionMode::Paper ? 'À imprimer, à faire signer, puis à prendre en photo.' : 'État des lieux terminé.');
+    }
+
+    public function page(InspectionRequest $request, Inspection $inspection, AddSignedPage $addSignedPage): RedirectResponse
+    {
+        $addSignedPage->handle($inspection, (string) $request->file('photo')?->get());
+
+        return redirect()->route('hotel.etat_lieux.show', $inspection)->with('success', 'Photo enregistrée.');
+    }
+
+    public function redo(Inspection $inspection, RedoInspection $redoInspection): RedirectResponse
+    {
+        Gate::authorize('update', $inspection);
+
+        return redirect()->route('hotel.etat_lieux.show', $redoInspection->handle($inspection));
     }
 }

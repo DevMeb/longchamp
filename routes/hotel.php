@@ -56,6 +56,9 @@ Route::prefix('etats-des-lieux/{inspection}')->name('etat_lieux.')->group(functi
     Route::post('/elements/{item}/photos', [InspectionPhotoController::class, 'store'])->scopeBindings()->name('photos.store');
     Route::get('/photos/{document}', [DocumentController::class, 'inspectionPhoto'])->name('photos.show');
     Route::delete('/photos/{document}', [InspectionPhotoController::class, 'destroy'])->name('photos.destroy');
+    Route::post('/terminer', [InspectionController::class, 'finish'])->name('terminer');
+    Route::post('/papier', [InspectionController::class, 'page'])->name('papier');
+    Route::post('/refaire', [InspectionController::class, 'redo'])->name('refaire');
 });
 
 Route::prefix('locataires')->name('locataires.')->group(function () {
