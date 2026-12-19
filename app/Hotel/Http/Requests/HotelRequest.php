@@ -7,6 +7,7 @@ use App\Money\Money;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 
 /** Base des formulaires de l'hôtel : droit d'accès, montants et dates lus au même endroit. */
 abstract class HotelRequest extends FormRequest
@@ -31,6 +32,23 @@ abstract class HotelRequest extends FormRequest
                 $echec('Ce montant semble trop élevé.');
             }
         };
+    }
+
+    /**
+     * Photo prise au téléphone. Une image se décompresse en mémoire (4 octets par point) : 16 millions de points
+     * au plus, quelle que soit la taille du fichier. Le téléphone la réduit déjà avant l'envoi (utils/photo.ts).
+     *
+     * @return list<string|Closure>
+     */
+    protected function photo(): array
+    {
+        return ['file', 'mimetypes:image/jpeg,image/png', 'max:10240', function (string $champ, mixed $photo, Closure $echec): void {
+            $taille = $photo instanceof UploadedFile ? @getimagesize($photo->getPathname()) : false;
+
+            if ($taille === false || $taille[0] * $taille[1] > 16_000_000) {
+                $echec('Cette photo est trop grande ou illisible. Reprenez-la.');
+            }
+        }];
     }
 
     public function cents(string $champ): int

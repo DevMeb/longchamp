@@ -18,6 +18,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -46,7 +47,9 @@ class HotelServiceProvider extends ServiceProvider
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
             if ($handler instanceof Handler) {
                 $handler->dontReport(HotelRuleException::class);
-                $handler->renderable(fn (HotelRuleException $regle) => back()->with('error', $regle->getMessage()));
+                $handler->renderable(fn (HotelRuleException $regle, Request $request) => $request->expectsJson()
+                    ? response()->json(['message' => $regle->getMessage()], 422)
+                    : back()->with('error', $regle->getMessage()));
             }
         });
 

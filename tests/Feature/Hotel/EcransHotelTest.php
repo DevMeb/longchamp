@@ -8,6 +8,8 @@ use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Contact;
+use App\Hotel\Models\Inspection;
+use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Organization;
 use App\Hotel\Models\Payment;
@@ -417,7 +419,10 @@ it('refuse un fichier qui n’est pas une photo', function () {
 it('refuse toute action à un compte sans la permission', function () {
     $stay = entrer();
     $rendu = Refund::create(['stay_id' => $stay->id, 'amount_cents' => 100, 'method' => 'cash', 'refunded_on' => '2027-01-12', 'reason' => 'overpayment']);
-    $ids = ['stay' => $stay->id, 'invoice' => Invoice::sole()->id, 'payment' => Payment::sole()->id, 'refund' => $rendu->id, 'room' => $stay->currentOccupation?->room->number, 'quoi' => 'loyer', 'alert' => fake()->uuid()];
+    $etatDesLieux = Inspection::sole();
+    $element = $etatDesLieux->items()->create(['element' => 'floor', 'label' => 'Sol', 'position' => 1]);
+    $photo = Document::create(['documentable_type' => $element->getMorphClass(), 'documentable_id' => $element->id, 'type' => InspectionItem::PHOTO, 'path' => 'x', 'sha256' => str_repeat('0', 64), 'generated_at' => now()]);
+    $ids = ['inspection' => $etatDesLieux->id, 'item' => $element->id, 'document' => $photo->id, 'stay' => $stay->id, 'invoice' => Invoice::sole()->id, 'payment' => Payment::sole()->id, 'refund' => $rendu->id, 'room' => $stay->currentOccupation?->room->number, 'quoi' => 'loyer', 'alert' => fake()->uuid()];
     actingAs(User::factory()->create());
 
     $routes = collect(Routes::getRoutes()->getRoutes())->filter(fn (Route $route) => str_starts_with($route->uri(), 'hotel'));

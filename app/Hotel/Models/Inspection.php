@@ -5,6 +5,8 @@ namespace App\Hotel\Models;
 use App\Documents\Models\Document;
 use App\Hotel\Enums\InspectionDirection;
 use App\Hotel\Enums\InspectionMode;
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\HotelRuleException;
 use App\Hotel\Policies\HotelPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -44,6 +46,14 @@ class Inspection extends Model
         return $this->hasMany(InspectionItem::class)->orderBy('position');
     }
 
+    /** @return Builder<Document> Photos de tous ses éléments */
+    public function photos(): Builder
+    {
+        return Document::query()->where('type', InspectionItem::PHOTO)
+            ->where('documentable_type', (new InspectionItem)->getMorphClass())
+            ->whereIn('documentable_id', $this->items()->reorder()->select('id'));
+    }
+
     /** @param  Builder<$this>  $query */
     #[Scope]
     protected function valid(Builder $query): void
@@ -59,6 +69,34 @@ class Inspection extends Model
     public function isDone(): bool
     {
         return $this->completed_at !== null;
+    }
+
+    /** À appeler dans une transaction : séjour verrouillé, puis état des lieux relu. */
+    public function lock(): self
+    {
+        Stay::query()->lockForUpdate()->findOrFail($this->occupation->stay_id);
+
+        return self::with('occupation.stay')->findOrFail($this->id);
+    }
+
+    /** Pareil, et refuse s'il ne se modifie plus. */
+    public function lockForEdit(): self
+    {
+        $inspection = $this->lock();
+        if ($inspection->isClosed() || $inspection->cancelled_at !== null) {
+            throw new HotelRuleException('Cet état des lieux est terminé.');
+        }
+        $inspection->assertStillThere();
+
+        return $inspection;
+    }
+
+    /** Le locataire est toujours dans la chambre concernée. */
+    public function assertStillThere(): void
+    {
+        if ($this->occupation->to_date !== null || $this->occupation->stay->status !== StayStatus::Active) {
+            throw new HotelRuleException('Ce locataire n’est plus dans cette chambre : l’état des lieux ne se modifie plus.');
+        }
     }
 
     /** Empreinte de ce que le locataire relit avant de signer : clés, états, remarques et photos. */

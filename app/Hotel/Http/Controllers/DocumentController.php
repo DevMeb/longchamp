@@ -4,6 +4,7 @@ namespace App\Hotel\Http\Controllers;
 
 use App\Activity\Actions\LogActivity;
 use App\Documents\Models\Document;
+use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
@@ -40,6 +41,14 @@ class DocumentController
         $logActivity->handle('hotel.identite.ouverte', $stay->person);
 
         return $this->send($photo, 'piece-identite.jpg', 'image/jpeg');
+    }
+
+    /** Photo d'un élément, ou page du papier signé. */
+    public function inspectionPhoto(Inspection $inspection, Document $document): Response
+    {
+        Gate::authorize('view', $inspection);
+
+        return $this->send($inspection->photos()->findOrFail($document->id), 'photo.jpg', 'image/jpeg');
     }
 
     private function send(Document $document, string $nom, string $type = 'application/pdf'): Response
