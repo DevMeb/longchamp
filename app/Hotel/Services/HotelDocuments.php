@@ -4,9 +4,12 @@ namespace App\Hotel\Services;
 
 use App\Documents\Actions\ArchivePdf;
 use App\Documents\Models\Document;
+use App\Hotel\Enums\InspectionElement;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Models\Deposit;
+use App\Hotel\Models\Inspection;
+use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\InvoiceLine;
 use App\Hotel\Models\Payment;
@@ -49,6 +52,68 @@ class HotelDocuments
             return $payment->documents()->where('version', $version)->first()
                 ?? $this->archivePdf->handle($payment, 'recu', $numero, $version, 'pdf.recu', $donnees);
         });
+    }
+
+    public function inspection(Inspection $inspection): Document
+    {
+        return Cache::lock("pdf.etat-des-lieux-{$inspection->id}", 60)->block(20, function () use ($inspection): Document {
+            $inspection->refresh();
+
+            return $inspection->documents()->first()
+                ?? $this->archivePdf->handle($inspection, Inspection::PDF, "EDL-{$inspection->id}", 1, 'pdf.etat-des-lieux', $this->inspectionView($inspection));
+        });
+    }
+
+    /** @return array<string, mixed> Contenu de l'état des lieux au moment où il est terminé */
+    public function inspectionData(Inspection $inspection): array
+    {
+        $inspection = Inspection::with(['items.photos', 'occupation.room.zone', 'occupation.stay.person'])->findOrFail($inspection->id);
+        $fin = $inspection->closed_at ?? throw new LogicException("État des lieux {$inspection->id} pas terminé.");
+        $room = $inspection->occupation->room;
+
+        return [
+            'date' => $this->longDate($fin->setTimezone(config('site.timezone'))),
+            'chambre' => "Chambre {$room->number} · {$room->zone->name}",
+            'locataire' => $inspection->occupation->stay->person->fullName(),
+            'cles' => $inspection->keys_count,
+            'mode' => $inspection->mode?->value,
+            'motif' => $inspection->refusal_reason,
+            // « Autre » n'a de sens qu'avec sa remarque
+            'elements' => $inspection->items->reject(fn (InspectionItem $item): bool => $item->element === InspectionElement::Other && blank($item->note) && $item->photos->isEmpty())
+                ->map(fn (InspectionItem $item): array => ['titre' => $item->label, 'etat' => $item->state->label(), 'remarque' => $item->note])->values()->all(),
+            'photos' => $inspection->items->flatMap(fn (InspectionItem $item): array => $item->photos->map(fn (Document $photo): array => ['titre' => $item->label, 'id' => $photo->id])->all())->values()->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> Contenu figé, avec ses images : elles ne sont pas recopiées en base */
+    public function inspectionView(Inspection $inspection): array
+    {
+        $donnees = $inspection->print_data ?? throw new LogicException("État des lieux {$inspection->id} sans contenu à imprimer.");
+        $photos = Document::findMany(array_column($donnees['photos'], 'id'))->keyBy('id');
+
+        return [
+            ...$donnees,
+            'images' => array_map(fn (array $photo): array => [
+                'titre' => $photo['titre'],
+                'image' => $this->thumbnail(($photos->get($photo['id']) ?? throw new LogicException("Photo {$photo['id']} absente."))->contents()),
+            ], $donnees['photos']),
+            'signature_locataire' => $inspection->signature_path === null ? null : 'data:image/png;base64,'.base64_encode($inspection->signature()),
+        ];
+    }
+
+    /** Photo réduite à 800 px : 20 photos entières feraient un PDF trop lourd à envoyer. */
+    private function thumbnail(string $jpeg): string
+    {
+        $image = imagecreatefromstring($jpeg);
+        if ($image === false) {
+            throw new LogicException('Photo archivée illisible.');
+        }
+        $echelle = min(1, 800 / max(imagesx($image), imagesy($image)));
+        $reduite = imagescale($image, max(1, (int) round(imagesx($image) * $echelle)), max(1, (int) round(imagesy($image) * $echelle)));
+        ob_start();
+        imagejpeg($reduite ?: $image, null, 80);
+
+        return 'data:image/jpeg;base64,'.base64_encode((string) ob_get_clean());
     }
 
     /** @return array<string, mixed> Contenu de la facture au moment où elle est émise ou corrigée */

@@ -69,6 +69,10 @@ class CancelCheckIn
             $occupation = $stay->occupations()->sole();
             $jour = $occupation->from_date->min(HotelCalendar::today());
             $occupation->update(['from_date' => $jour, 'to_date' => $jour]);
+            foreach ($occupation->inspections()->valid()->get() as $inspection) {
+                $inspection->update(['cancelled_at' => now()]);
+                $this->logActivity->handle('hotel.etat_lieux.annule', $inspection);
+            }
             $stay->update(['status' => StayStatus::Cancelled, 'planned_end_date' => null, 'end_date' => $jour]);
 
             // Sans autre séjour, la photo de la pièce d'identité n'a plus de raison d'être gardée

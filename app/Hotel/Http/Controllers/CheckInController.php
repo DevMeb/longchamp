@@ -8,6 +8,7 @@ use App\Hotel\Http\Requests\CheckInRequest;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\CheckInPreview;
 use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\InspectionDirectory;
 use App\Hotel\Services\RoomDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class CheckInController
         return redirect()->route('hotel.entrer.termine', $stay);
     }
 
-    public function done(Stay $stay): Response
+    public function done(Stay $stay, InspectionDirectory $inspections): Response
     {
         Gate::authorize('view', $stay);
         abort_if($stay->status === StayStatus::Cancelled, 404);
@@ -49,6 +50,7 @@ class CheckInController
 
         return Inertia::render('Hotel/EntrerTermine', [
             'sejour' => $stay->id,
+            'etat_des_lieux' => $inspections->forStay($stay),
             'prenom' => $stay->person->first_name,
             'chambre' => $stay->currentOccupation?->room->number,
             'encaisse_cents' => $paiement === null ? null : $paiement->amount_cents + (int) $stay->deposit?->amount_cents,

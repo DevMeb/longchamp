@@ -1,9 +1,11 @@
 <?php
 
 use App\Hotel\Actions\CheckOut;
+use App\Hotel\Actions\StartInspection;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Services\HotelCalendar;
@@ -34,6 +36,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     if (str_contains($adresse, 'termine') && str_contains($adresse, 'sortir')) {
         app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
     }
+    $adresse = str_replace('{etat_des_lieux}', (string) Inspection::sole()->id, $adresse);
     $adresse = str_replace(['{stay}', '{facture}', '{paiement}'], [(string) $stay->id, (string) $stay->invoices()->firstOrFail()->id, (string) $stay->payments()->firstOrFail()->id], $adresse);
     if ($connecte) {
         actingAs(User::factory()->patron()->create());
@@ -65,6 +68,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'corriger une erreur' => ['/hotel/locataires/{stay}/corriger', true],
     'tuteur' => ['/hotel/locataires/{stay}/tuteur', true],
     'situation CAF' => ['/hotel/locataires/{stay}/caf', true],
+    'état des lieux terminé' => ['/hotel/etats-des-lieux/{etat_des_lieux}', true],
     'sortir' => ['/hotel/locataires/{stay}/sortir', true],
     'sortie faite' => ['/hotel/locataires/{stay}/sortir/termine', true],
     'alertes' => ['/hotel/alertes', true],
@@ -95,5 +99,14 @@ it('tient dans la largeur à chaque étape, même avec un texte agrandi', functi
     $page->press('Suivant')->assertSee('étape 2')->click('label:has-text("En garder une partie")');
     $verifier($page);
     $page->fill('gardee', '50')->fill('motif', 'Porte')->press('Suivant')->assertSee('étape 3');
+    $verifier($page);
+
+    $inspection = app(StartInspection::class)->handle(entrer(person: Person::factory()->create(['first_name' => 'Marie-Antoinette']), etatDesLieux: false));
+    $page = visit("/hotel/etats-des-lieux/{$inspection->id}")->resize($largeur, 844)->waitForEvent('networkidle');
+    $page->click('summary:has-text("Électricité")')->click('details[open] label:has-text("À changer")')->fill('details[open] textarea', 'Interrupteurdelasalledebainarrachédumur')->click('label:has-text("2clés")');
+    $verifier($page);
+    $page->press('Relire et faire signer')->assertSee('À relire ensemble');
+    $verifier($page);
+    $page->press('Faire signer')->assertSee('signe ici');
     $verifier($page);
 })->with([320, 375, 393])->with([100, 125]);

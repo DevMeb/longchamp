@@ -21,6 +21,8 @@ use Illuminate\Support\Str;
 /** Données des listes de locataires et de la fiche. Dans les listes : prénom et initiale seulement. */
 class TenantDirectory
 {
+    public function __construct(private readonly InspectionDirectory $inspections) {}
+
     /** @return Collection<int, Stay> Séjours présents, par numéro de chambre */
     public function present(): Collection
     {
@@ -148,6 +150,7 @@ class TenantDirectory
             'remboursements' => Refund::where('stay_id', $stay->id)->whereNot('reason', Refund::CAUTION)->whereNull('cancelled_at')->orderByDesc('id')->get()
                 ->map(fn (Refund $r): array => ['id' => $r->id, 'cents' => $r->amount_cents, 'date' => FrenchDates::full($r->refunded_on)])->all(),
             'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
+            'etat_des_lieux' => $this->inspections->forStay($stay),
             'identite' => Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])->exists(),
         ];
     }

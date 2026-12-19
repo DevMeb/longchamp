@@ -8,6 +8,8 @@ use App\Hotel\Http\Controllers\CorrectTenantController;
 use App\Hotel\Http\Controllers\DocumentController;
 use App\Hotel\Http\Controllers\GuardianController;
 use App\Hotel\Http\Controllers\HomeController;
+use App\Hotel\Http\Controllers\InspectionController;
+use App\Hotel\Http\Controllers\InspectionPhotoController;
 use App\Hotel\Http\Controllers\InvoiceController;
 use App\Hotel\Http\Controllers\OverpaymentController;
 use App\Hotel\Http\Controllers\PaymentController;
@@ -45,6 +47,20 @@ Route::put('/factures/{invoice}', [InvoiceController::class, 'update'])->name('f
 Route::post('/factures/{invoice}/annuler', [InvoiceController::class, 'cancel'])->name('factures.annuler');
 Route::post('/factures/{invoice}/refaire', [InvoiceController::class, 'redo'])->name('factures.refaire');
 Route::get('/factures/{invoice}/pdf', [DocumentController::class, 'invoice'])->name('factures.pdf');
+
+Route::post('/locataires/{stay}/etat-des-lieux', [InspectionController::class, 'store'])->name('etat_lieux.store');
+Route::prefix('etats-des-lieux/{inspection}')->name('etat_lieux.')->group(function () {
+    Route::get('/', [InspectionController::class, 'show'])->name('show');
+    Route::put('/', [InspectionController::class, 'update'])->name('update');
+    Route::put('/elements/{item}', [InspectionController::class, 'updateItem'])->scopeBindings()->name('element');
+    Route::post('/elements/{item}/photos', [InspectionPhotoController::class, 'store'])->scopeBindings()->name('photos.store');
+    Route::get('/photos/{document}', [DocumentController::class, 'inspectionPhoto'])->name('photos.show');
+    Route::delete('/photos/{document}', [InspectionPhotoController::class, 'destroy'])->name('photos.destroy');
+    Route::get('/pdf', [DocumentController::class, 'inspection'])->name('pdf');
+    Route::post('/terminer', [InspectionController::class, 'finish'])->name('terminer');
+    Route::post('/papier', [InspectionController::class, 'page'])->name('papier');
+    Route::post('/refaire', [InspectionController::class, 'redo'])->name('refaire');
+});
 
 Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::get('/', [TenantController::class, 'index'])->name('index');

@@ -10,9 +10,12 @@
 use App\Hotel\Actions\CheckIn;
 use App\Hotel\Actions\RecordPayment;
 use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\InspectionDirection;
+use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
@@ -55,10 +58,10 @@ function jour(string $date): CarbonImmutable
     return CarbonImmutable::parse($date, 'UTC');
 }
 
-/** Fait entrer un locataire fictif le jour même (ou à $arrivee), premier loyer et caution payés. */
-function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee = null, CafStatus $caf = CafStatus::None, ?Person $person = null): Stay
+/** Fait entrer un locataire fictif le jour même (ou à $arrivee), premier loyer et caution payés, état des lieux terminé. */
+function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee = null, CafStatus $caf = CafStatus::None, ?Person $person = null, bool $etatDesLieux = true): Stay
 {
-    return app(CheckIn::class)->handle(
+    $stay = app(CheckIn::class)->handle(
         $room ?? Room::factory()->create(),
         $person ?? Person::factory()->create(),
         occupants: 1,
@@ -69,6 +72,14 @@ function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee =
         paidCents: $loyerCents,
         method: PaymentMethod::Cash,
     );
+    if ($etatDesLieux) {
+        Inspection::create([
+            'stay_room_id' => $stay->currentOccupation?->id, 'direction' => InspectionDirection::Entry, 'keys_count' => 1,
+            'mode' => InspectionMode::Refused, 'closed_at' => now(), 'completed_at' => now(),
+        ]);
+    }
+
+    return $stay;
 }
 
 function payer(Stay $stay, int $cents, PayerKind $qui = PayerKind::Tenant, PaymentMethod $comment = PaymentMethod::Transfer): Payment

@@ -4,9 +4,7 @@ namespace App\Hotel\Http\Requests;
 
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PaymentMethod;
-use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /** « Faire entrer » : arrivée, ou reprise d'un locataire déjà là (deja_la). */
@@ -23,7 +21,7 @@ class CheckInRequest extends HotelRequest
             'prenom' => ['bail', 'required_without:personne_id', 'nullable', 'string', 'max:80'],
             'nom' => ['bail', 'required_without:personne_id', 'nullable', 'string', 'max:80'],
             'telephone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+ .()-]+$/'],
-            'identite' => ['bail', 'nullable', 'file', 'mimetypes:image/jpeg,image/png', 'max:10240', $this->photoRaisonnable()],
+            'identite' => ['bail', 'nullable', ...$this->photo()],
             'personnes' => ['required', 'integer', 'between:1,2'],
             'loyer' => ['bail', 'required', $this->montant()],
             'date' => ['required', 'date_format:Y-m-d'],
@@ -39,21 +37,6 @@ class CheckInRequest extends HotelRequest
             'caution' => ['bail', 'required', $this->montant(zeroPermis: $this->boolean('deja_la'))],
             'comment' => ['bail', 'required_if:deja_la,false,0', 'nullable', Rule::enum(PaymentMethod::class)],
         ];
-    }
-
-    /**
-     * Une image se décompresse en mémoire (4 octets par point) : 16 millions de points au plus, quelle que soit
-     * la taille du fichier. Le téléphone réduit déjà la photo avant l'envoi (utils/photo.ts).
-     */
-    private function photoRaisonnable(): Closure
-    {
-        return function (string $champ, mixed $photo, Closure $echec): void {
-            $taille = $photo instanceof UploadedFile ? @getimagesize($photo->getPathname()) : false;
-
-            if ($taille === false || $taille[0] * $taille[1] > 16_000_000) {
-                $echec('Cette photo est trop grande ou illisible. Reprenez-la.');
-            }
-        };
     }
 
     /** @return array<string, string> */

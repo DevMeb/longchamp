@@ -5,6 +5,8 @@ namespace App\Hotel;
 use App\Hotel\Console\CreateDueInvoicesCommand;
 use App\Hotel\Console\GenerateAlertsCommand;
 use App\Hotel\Console\ImportRoomsCommand;
+use App\Hotel\Models\Inspection;
+use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
@@ -16,6 +18,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -36,13 +39,17 @@ class HotelServiceProvider extends ServiceProvider
             'hotel.facture' => Invoice::class,
             'hotel.paiement' => Payment::class,
             'hotel.remboursement' => Refund::class,
+            'hotel.etat_lieux' => Inspection::class,
+            'hotel.etat_lieux_element' => InspectionItem::class,
         ]);
 
         // Règle de l'hôtel non respectée : retour sur l'écran avec son message (Inertia garde la saisie), rien dans les erreurs
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
             if ($handler instanceof Handler) {
                 $handler->dontReport(HotelRuleException::class);
-                $handler->renderable(fn (HotelRuleException $regle) => back()->with('error', $regle->getMessage()));
+                $handler->renderable(fn (HotelRuleException $regle, Request $request) => $request->expectsJson()
+                    ? response()->json(['message' => $regle->getMessage()], 422)
+                    : back()->with('error', $regle->getMessage()));
             }
         });
 
