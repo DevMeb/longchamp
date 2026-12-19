@@ -3,6 +3,7 @@
 use App\Documents\Models\Document;
 use App\Hotel\Actions\CancelPayment;
 use App\Hotel\Actions\CorrectInvoice;
+use App\Hotel\Actions\SetGuardian;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
@@ -12,6 +13,7 @@ use App\Hotel\Models\Person;
 use App\Hotel\Services\HotelDocuments;
 use App\Settings\Models\Establishment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -160,4 +162,23 @@ it('montre le paiement d’entrée sur la facture d’arrivée', function () {
 
     expect(Invoice::sole()->print_data['reste'] ?? null)->toBe("0,00\u{00A0}€")
         ->and(Invoice::sole()->print_data['dernieres_especes']['montant'] ?? null)->toBe("450,00\u{00A0}€");
+});
+
+it('imprime facture et reçu sur une seule page, avec la police de la charte et le nom du tuteur', function () {
+    Establishment::current()->update(['rcs' => '123 456 789 R.C.S. Paris', 'bic' => 'FICTFRPP', 'phone' => '01 00 00 00 00', 'email' => 'contact@hotel-fictif.test']);
+    foreach (['signature_path' => 'signature.jpg', 'stamp_path' => 'cachet.jpg'] as $champ => $fichier) {
+        Storage::disk('local')->put($fichier, (string) UploadedFile::fake()->image($fichier, 1000, 420)->get());
+        Establishment::current()->update([$champ => $fichier]);
+    }
+    $stay = entrer(caf: CafStatus::PaidToHotel);
+    app(SetGuardian::class)->handle($stay, 'UDAF Fictive', null, []);
+    payer($stay, 10_000, PayerKind::Caf);
+    nuitDu('2027-02-07');
+    $facture = $stay->invoices()->reorder('id', 'desc')->firstOrFail();
+
+    foreach ([app(HotelDocuments::class)->invoice($facture), app(HotelDocuments::class)->receipt($stay->payments()->firstOrFail())] as $document) {
+        expect($document->contents())->toContain('/Count 1')->toContain('Atkinson');
+    }
+    expect($facture->print_data['copie_a'] ?? null)->toBe('UDAF Fictive')
+        ->and(Establishment::current()->rcsNumber())->toBe('123 456 789 Paris');
 });

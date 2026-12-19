@@ -92,7 +92,7 @@ class ResumeStay
             }
             if ($openingBalanceCents > 0) {
                 $this->issueInvoice->handle($stay, InvoiceKind::OpeningBalance, $today, $today, [[
-                    'label' => 'Reste dû au '.$today->locale('fr')->isoFormat('D MMMM YYYY').' (avant l’application)',
+                    'label' => 'Reste dû au '.$today->locale('fr')->isoFormat('Do MMMM YYYY').' (avant l’application)',
                     'amount_cents' => $openingBalanceCents,
                 ]]);
             }

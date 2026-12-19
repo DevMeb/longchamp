@@ -10,13 +10,13 @@ final class FrenchDates
     /** « 5 janv. » */
     public static function day(CarbonImmutable $date): string
     {
-        return $date->locale('fr')->isoFormat('D MMM');
+        return $date->locale('fr')->isoFormat('Do MMM');
     }
 
     /** « 5 janv. 2027 » */
     public static function full(CarbonImmutable $date): string
     {
-        return $date->locale('fr')->isoFormat('D MMM YYYY');
+        return $date->locale('fr')->isoFormat('Do MMM YYYY');
     }
 
     /** « 12 janv. → 11 févr. » */

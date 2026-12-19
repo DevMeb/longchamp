@@ -22,7 +22,7 @@ class HomeController
         $generateAlerts->handle();
 
         return Inertia::render('Hotel/Accueil', [
-            'aujourdhui' => Str::ucfirst(HotelCalendar::today()->locale('fr')->isoFormat('dddd D MMMM')),
+            'aujourdhui' => Str::ucfirst(HotelCalendar::today()->locale('fr')->isoFormat('dddd Do MMMM')),
             'zones' => $directory->byZone(),
             'en_retard' => $tenants->owing(),
             'alertes' => Alert::for($user)->unread()->where('type', 'like', 'hotel.%')->count(),

@@ -298,7 +298,7 @@ it('montre fin décembre les loyers du 1er janvier déjà créés', function () 
     nuitDu('2026-12-28');
 
     get('/hotel')->assertInertia(fn (Assert $page) => $page->where('a_venir', 1));
-    get('/hotel/factures')->assertInertia(fn (Assert $page) => $page->where('mois', 'Décembre 2026')->has('pas_payees', 1)->where('pas_payees.0.echeance', '1 janv.'));
+    get('/hotel/factures')->assertInertia(fn (Assert $page) => $page->where('mois', 'Décembre 2026')->has('pas_payees', 1)->where('pas_payees.0.echeance', '1er janv.'));
 });
 
 it('ne crée pas un second séjour quand le même formulaire est renvoyé', function () {

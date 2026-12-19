@@ -75,8 +75,8 @@ class CreateDueInvoices
     {
         $occupations = $stay->occupations()->with('room')->orderBy('from_date')->orderBy('id')->get();
         $occupation = $occupations->last(fn (StayRoom $ligne): bool => $ligne->from_date->lte($debut)) ?? $occupations->first();
-        $format = $debut->year === $fin->year ? 'D MMMM' : 'D MMMM YYYY';
+        $format = $debut->year === $fin->year ? 'Do MMMM' : 'Do MMMM YYYY';
 
-        return 'Loyer chambre '.$occupation?->room->number.' · du '.$debut->locale('fr')->isoFormat($format).' au '.$fin->locale('fr')->isoFormat('D MMMM YYYY');
+        return 'Loyer chambre '.$occupation?->room->number.' · du '.$debut->locale('fr')->isoFormat($format).' au '.$fin->locale('fr')->isoFormat('Do MMMM YYYY');
     }
 }

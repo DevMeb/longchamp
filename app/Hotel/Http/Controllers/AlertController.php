@@ -32,7 +32,7 @@ class AlertController
                         'id' => $alert->id,
                         ...$alert->data,
                         'lue' => $alert->read_at !== null,
-                        'quand' => $quand->locale('fr')->isoFormat('dddd D MMMM'),
+                        'quand' => $quand->locale('fr')->isoFormat('dddd Do MMMM'),
                         'groupe' => match (true) {
                             $quand->gte($aujourdhui) => 'Aujourd’hui',
                             $quand->gte($aujourdhui->subDays(7)) => 'Cette semaine',

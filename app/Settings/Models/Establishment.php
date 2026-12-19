@@ -48,6 +48,12 @@ class Establishment extends Model
         ));
     }
 
+    /** Numéro sans le sigle, que le document écrit déjà : « 123 456 789 R.C.S. Meaux » ne le répète pas. */
+    public function rcsNumber(): string
+    {
+        return trim((string) preg_replace(['/\bR\.?\s?C\.?\s?S\b\.?/iu', '/\s+/u'], ['', ' '], (string) $this->rcs));
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

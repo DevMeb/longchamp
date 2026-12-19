@@ -64,6 +64,7 @@ class HotelDocuments
             'echeance' => $this->longDate($invoice->due_date),
             'locataire' => $invoice->stay->person->fullName(),
             'chambre' => $this->roomOn($invoice),
+            'copie_a' => $invoice->stay->guardian?->name,
             'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
             'derniere_apl' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->payer_kind === PayerKind::Caf),
             'dernieres_especes' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->method === PaymentMethod::Cash && $p->payer_kind === PayerKind::Tenant),
@@ -122,7 +123,7 @@ class HotelDocuments
 
     private function longDate(CarbonImmutable $date): string
     {
-        return $date->locale('fr')->isoFormat('D MMMM YYYY');
+        return $date->locale('fr')->isoFormat('Do MMMM YYYY');
     }
 
     /** Le reçu d'arrivée mentionne aussi la caution remise en espèces le même jour. */
