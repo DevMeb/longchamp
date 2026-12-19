@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// Maquettes : V1Locataire, V1LocataireDocs. Contrat, attestation et état des lieux arrivent au lot 2.
+// Maquettes : V1Locataire, V1LocataireDocs. Contrat et attestation arrivent au lot 2.
 import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import ChoixCaution, { type ReponseCaution } from '@/components/hotel/ChoixCaution.vue';
+import CarteEtatDesLieux from '@/components/hotel/CarteEtatDesLieux.vue';
 import LienFacture from '@/components/hotel/LienFacture.vue';
+import SesDocuments from '@/components/hotel/SesDocuments.vue';
 import Button from '@/components/ui/Button.vue';
 import LienBouton from '@/components/ui/LienBouton.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
@@ -17,7 +19,6 @@ const props = defineProps<{ locataire: FicheLocataire }>();
 
 const caf = { none: null, paid_to_tenant: null, pending: 'dossier CAF en cours', paid_to_hotel: "CAF versée à l'hôtel" };
 const ouvertes = computed(() => props.locataire.factures.filter((f) => f.reste_cents > 0).length);
-const recus = computed(() => props.locataire.paiements.filter((p) => p.recu !== null));
 const enCours = ref(false);
 const aSupprimer = ref<number | null>(null);
 
@@ -67,6 +68,8 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                 <LienBouton :href="`/hotel/encaisser?locataire=${locataire.id}`" variante="principal" icone="argent">Encaisser</LienBouton>
                 <LienBouton v-if="locataire.caf === 'paid_to_hotel' || locataire.caf === 'pending'" :href="`/hotel/caf?locataire=${locataire.id}`" variante="caf" icone="caf">La CAF a payé</LienBouton>
             </div>
+
+            <CarteEtatDesLieux v-if="locataire.etat_des_lieux.rappeler" :sejour="locataire.id" :etape="locataire.etat_des_lieux.etape" />
 
             <div v-if="locataire.depart_prevu" class="flex flex-col gap-2.5 rounded-2xl bg-attention-fond p-4">
                 <p class="text-xl">Départ prévu le <strong>{{ locataire.depart_prevu }}</strong></p>
@@ -149,14 +152,7 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                     <LienFacture v-for="facture in locataire.factures" :key="facture.id" :facture="facture" par-periode />
                 </Volet>
 
-                <Volet titre="Ses documents" :detail="recus.length > 0 ? `${recus.length} ${recus.length > 1 ? 'reçus espèces' : 'reçu espèces'}` : null" icone="facture" groupe="fiche">
-                    <a v-for="paiement in recus" :key="paiement.id" :href="`/hotel/paiements/${paiement.id}/recu`" target="_blank" rel="noopener" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-bordure px-3 py-2">
-                        <span class="flex flex-col"><strong>Reçu {{ paiement.recu }}</strong><span class="text-petit text-texte-secondaire">{{ euros(paiement.cents) }} · {{ paiement.date }}</span></span>
-                        <strong v-if="paiement.annule" class="text-petit text-retard">Annulé</strong>
-                    </a>
-                    <a v-if="locataire.identite" :href="`/hotel/locataires/${locataire.id}/identite`" target="_blank" rel="noopener" class="flex min-h-15 items-center rounded-xl border-2 border-bordure px-3 py-2 font-bold">Pièce d'identité</a>
-                    <p v-if="recus.length === 0 && !locataire.identite">Aucun document pour l'instant.</p>
-                </Volet>
+                <SesDocuments :locataire="locataire" />
 
                 <Volet v-if="locataire.tuteur" titre="Son tuteur" :detail="locataire.tuteur.nom" icone="locataire" groupe="fiche">
                     <p v-if="locataire.tuteur.telephone">{{ locataire.tuteur.telephone }}</p>

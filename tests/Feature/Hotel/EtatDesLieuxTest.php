@@ -24,8 +24,8 @@ use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
-use App\Hotel\Services\HotelDocuments;
 use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\HotelDocuments;
 use App\Models\User;
 use App\Settings\Models\Establishment;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -161,7 +161,7 @@ it('limite à 2 photos par élément et 20 par état des lieux', function () {
     $inspection = commencer();
     $image = ['photo' => UploadedFile::fake()->image('a.jpg', 40, 30)];
     $items = $inspection->items;
-    $adresse = fn (int $rang): string => "/hotel/etats-des-lieux/{$inspection->id}/elements/{$items[$rang]?->id}/photos";
+    $adresse = fn (int $rang): string => "/hotel/etats-des-lieux/{$inspection->id}/elements/{$items[$rang]->id}/photos";
 
     postJson($adresse(0), $image)->assertCreated();
     postJson($adresse(0), $image)->assertCreated();
@@ -378,7 +378,8 @@ it('imprime le refus et son motif, ou la place pour signer sur papier', function
     terminer($papier, 'paper');
 
     expect(imprime($refuse))->toContain('Le locataire n’a pas signé', 'Parti sans attendre')
-        ->and(imprime($papier))->toContain('Signé le', '<td>Autre</td>', 'Miroir')->not->toContain('n’a pas signé');
+        ->and(imprime($papier))->toContain('Signé le', '<td>Autre</td>', 'Miroir')
+        ->and(imprime($papier))->not->toContain('n’a pas signé');
 });
 
 it('archive un seul PDF, même avec 20 photos, et ne le change plus', function () {

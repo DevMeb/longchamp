@@ -183,7 +183,7 @@ function recommencer(): void {
 
         <!-- 1. Saisie -->
         <div v-else-if="vue === 'saisie'" class="mt-4 flex flex-col gap-3">
-            <p>Tout est sur « Bon » : touchez ce qui ne va pas.</p>
+            <p>Tout est sur «&nbsp;Bon&nbsp;»&nbsp;: touchez ce qui ne va pas.</p>
             <ElementEtat
                 v-for="element in saisie.elements"
                 :key="element.id"
@@ -238,7 +238,7 @@ function recommencer(): void {
 
         <!-- 3. Signature, ou son absence -->
         <div v-else-if="vue === 'signature'" class="mt-4 flex flex-col gap-4">
-            <p>Donnez le téléphone à {{ etat_des_lieux.prenom }}. Signer veut dire : « je suis d'accord avec cet état des lieux ».</p>
+            <p>Donnez le téléphone à {{ etat_des_lieux.prenom }}. Signer veut dire&nbsp;: «&nbsp;je suis d'accord avec cet état des lieux&nbsp;».</p>
             <ZoneSignature ref="zone" :nom="etat_des_lieux.prenom" @change="signatureVide = $event" />
             <p v-if="manque ?? form.errors.signature" role="alert" class="font-bold text-retard">{{ manque ?? form.errors.signature }}</p>
             <p v-if="sansReseau" role="alert" class="font-bold text-retard">Pas de réseau. La signature est toujours là : réessayez.</p>
