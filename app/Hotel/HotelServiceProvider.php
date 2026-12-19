@@ -5,6 +5,8 @@ namespace App\Hotel;
 use App\Hotel\Console\CreateDueInvoicesCommand;
 use App\Hotel\Console\GenerateAlertsCommand;
 use App\Hotel\Console\ImportRoomsCommand;
+use App\Hotel\Models\Inspection;
+use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
@@ -36,6 +38,8 @@ class HotelServiceProvider extends ServiceProvider
             'hotel.facture' => Invoice::class,
             'hotel.paiement' => Payment::class,
             'hotel.remboursement' => Refund::class,
+            'hotel.etat_lieux' => Inspection::class,
+            'hotel.etat_lieux_element' => InspectionItem::class,
         ]);
 
         // Règle de l'hôtel non respectée : retour sur l'écran avec son message (Inertia garde la saisie), rien dans les erreurs
