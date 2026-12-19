@@ -27,6 +27,9 @@
         .totaux { width: 62%; margin-left: 38%; }
         .totaux .fort { font-weight: bold; }
         .totaux .reste { font-size: 13.5pt; }
+        .photos td { width: 50%; padding: 0 8px 10px 0; }
+        .photos tr { page-break-inside: avoid; }
+        .photos img { max-width: 310px; max-height: 230px; }
         .signature { margin-top: 6px; page-break-inside: avoid; }
         .signature .images { margin-top: 6px; }
         .signature img { max-height: 85px; max-width: 220px; }
@@ -50,7 +53,7 @@
 
     <table class="signature">
         <tr>
-            <td style="width: 50%"></td>
+            <td style="width: 50%; padding-right: 16px">@yield('signature_gauche')</td>
             <td>
                 <strong>Signature et cachet</strong>
                 <div class="images">

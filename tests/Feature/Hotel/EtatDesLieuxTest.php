@@ -6,6 +6,7 @@ use App\Hotel\Actions\AddInspectionPhoto;
 use App\Hotel\Actions\CancelCheckIn;
 use App\Hotel\Actions\ChangeRoom;
 use App\Hotel\Actions\CheckOut;
+use App\Hotel\Actions\CorrectTenant;
 use App\Hotel\Actions\StartInspection;
 use App\Hotel\Actions\UpdateInspection;
 use App\Hotel\Enums\InspectionDirection;
@@ -13,12 +14,16 @@ use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\ItemState;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\HotelRuleException;
+use App\Hotel\Jobs\ArchiveInspectionPdf;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
+use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\HotelDocuments;
 use App\Hotel\Services\HotelCalendar;
 use App\Models\User;
+use App\Settings\Models\Establishment;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -331,3 +336,60 @@ it('annule l’état des lieux avec l’entrée, commencé ou terminé', functio
     app(CancelCheckIn::class)->handle($stay);
     expect($inspection->refresh()->cancelled_at)->not->toBeNull();
 })->with([false, true]);
+
+/** Texte du PDF, contrôlé sur la vue avant sa conversion. */
+function imprime(Inspection $inspection): string
+{
+    $donnees = app(HotelDocuments::class)->inspectionView($inspection->refresh());
+
+    return view('pdf.etat-des-lieux', [...$donnees, 'etablissement' => Establishment::current(), 'signature' => null, 'cachet' => null])->render();
+}
+
+it('imprime l’état des lieux signé, avec remarques, photos et clés', function () {
+    $stay = entrer(room: Room::factory()->create(['number' => '8']), person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']), etatDesLieux: false);
+    $inspection = pret($stay);
+    $sol = element($inspection, 'Sol');
+    app(UpdateInspection::class)->item($sol, ItemState::Damaged, 'Trou <b>près</b> du lit');
+    photographier($sol);
+    terminer($inspection);
+    Queue::assertPushed(ArchiveInspectionPdf::class, 1);
+
+    $texte = imprime($inspection);
+    expect($texte)->toContain('État des lieux d’entrée', 'Chambre 8', 'Léa Martin', '12 janvier 2027', 'Abîmé', 'Trou &lt;b&gt;près&lt;/b&gt; du lit', 'Clés remises : <strong>2</strong>')
+        ->and($texte)->not->toContain('<b>près</b>')
+        ->and(substr_count($texte, 'data:image/jpeg'))->toBe(1)
+        // Signature du locataire (l'en-tête est l'autre image PNG)
+        ->and(substr_count($texte, 'data:image/png'))->toBe(2)
+        // « Autre » sans remarque : rien à dire
+        ->and($texte)->not->toContain('<td>Autre</td>');
+});
+
+it('imprime le refus et son motif, ou la place pour signer sur papier', function () {
+    $refuse = pret();
+    terminer($refuse, 'refused', ['motif' => 'Parti sans attendre']);
+    $papier = pret();
+    app(UpdateInspection::class)->item(element($papier, 'Autre'), ItemState::Worn, 'Miroir');
+    terminer($papier, 'paper');
+
+    expect(imprime($refuse))->toContain('Le locataire n’a pas signé', 'Parti sans attendre')
+        ->and(imprime($papier))->toContain('Signé le', '<td>Autre</td>', 'Miroir')->not->toContain('n’a pas signé');
+});
+
+it('archive un seul PDF, même avec 20 photos, et ne le change plus', function () {
+    $stay = entrer(etatDesLieux: false);
+    $inspection = pret($stay);
+    foreach ($inspection->items->take(10) as $item) {
+        photographier($item);
+        photographier($item);
+    }
+    get("/hotel/etats-des-lieux/{$inspection->id}/pdf")->assertNotFound();
+    terminer($inspection);
+
+    $contenu = get("/hotel/etats-des-lieux/{$inspection->id}/pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+    expect($contenu)->toStartWith('%PDF-');
+
+    app(CorrectTenant::class)->handle($stay, 'Autre', 'Nom', null, null, null);
+    expect(get("/hotel/etats-des-lieux/{$inspection->id}/pdf")->getContent())->toBe($contenu)
+        ->and(Document::where('type', 'etat_des_lieux')->sole()->number)->toBe("EDL-{$inspection->id}")
+        ->and(imprime($inspection))->not->toContain('Autre Nom');
+});

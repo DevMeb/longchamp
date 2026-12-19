@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 /**
  * État des lieux d'une chambre pour une occupation. Figé (closed_at) quand le patron le termine : il ne change
@@ -35,6 +37,9 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 #[Fillable(['stay_room_id', 'direction', 'keys_count', 'mode', 'refusal_reason', 'signature_path', 'signature_sha256', 'print_data', 'closed_at', 'completed_at', 'cancelled_at'])]
 class Inspection extends Model
 {
+    /** Type du PDF archivé */
+    public const string PDF = 'etat_des_lieux';
+
     /** Type des photos de la feuille signée */
     public const string PAGE = 'etat_des_lieux_papier';
 
@@ -48,6 +53,12 @@ class Inspection extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InspectionItem::class)->orderBy('position');
+    }
+
+    /** @return MorphMany<Document, $this> PDF archivé */
+    public function documents(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable')->where('type', self::PDF);
     }
 
     /** @return MorphMany<Document, $this> Pages signées sur papier, en photo */
@@ -107,6 +118,17 @@ class Inspection extends Model
         if ($this->occupation->to_date !== null || $this->occupation->stay->status !== StayStatus::Active) {
             throw new HotelRuleException('Ce locataire n’est plus dans cette chambre : l’état des lieux ne se modifie plus.');
         }
+    }
+
+    /** Signature archivée, vérifiée : absente ou modifiée, c'est une erreur. */
+    public function signature(): string
+    {
+        $contenu = Storage::disk('local')->get((string) $this->signature_path);
+        if ($contenu === null || ! hash_equals((string) $this->signature_sha256, hash('sha256', $contenu))) {
+            throw new RuntimeException("Signature de l’état des lieux {$this->id} absente ou modifiée.");
+        }
+
+        return $contenu;
     }
 
     /** Empreinte de ce que le locataire relit avant de signer : clés, états, remarques et photos. */

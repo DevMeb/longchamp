@@ -43,6 +43,14 @@ class DocumentController
         return $this->send($photo, 'piece-identite.jpg', 'image/jpeg');
     }
 
+    public function inspection(Inspection $inspection): Response
+    {
+        Gate::authorize('view', $inspection);
+        abort_if($inspection->print_data === null, 404);
+
+        return $this->send($this->documents->inspection($inspection), "etat-des-lieux-{$inspection->id}.pdf");
+    }
+
     /** Photo d'un élément, ou page du papier signé. */
     public function inspectionPhoto(Inspection $inspection, Document $document): Response
     {

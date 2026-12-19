@@ -7,7 +7,9 @@ use App\Documents\Actions\StoreSignature;
 use App\Documents\UnreadableImage;
 use App\Hotel\Enums\InspectionMode;
 use App\Hotel\HotelRuleException;
+use App\Hotel\Jobs\ArchiveInspectionPdf;
 use App\Hotel\Models\Inspection;
+use App\Hotel\Services\HotelDocuments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -21,6 +23,7 @@ class FinishInspection
     public function __construct(
         private readonly StoreSignature $storeSignature,
         private readonly LogActivity $logActivity,
+        private readonly HotelDocuments $documents,
     ) {}
 
     /** $fingerprint : empreinte de ce qui a été relu avant de signer. */
@@ -28,11 +31,11 @@ class FinishInspection
     {
         $signature = null;
         try {
-            DB::transaction(function () use ($inspection, $mode, $fingerprint, $signaturePng, $reason, &$signature): void {
+            $termine = DB::transaction(function () use ($inspection, $mode, $fingerprint, $signaturePng, $reason, &$signature): bool {
                 $actuel = $inspection->lock();
                 // Double appui : déjà terminé, rien de plus à faire
                 if ($actuel->isClosed() && $actuel->cancelled_at === null) {
-                    return;
+                    return false;
                 }
                 $actuel = $actuel->lockForEdit();
                 if ($actuel->keys_count === null) {
@@ -54,14 +57,21 @@ class FinishInspection
                     'closed_at' => now(),
                     'completed_at' => $mode === InspectionMode::Paper ? null : now(),
                 ]);
+                $actuel->update(['print_data' => $this->documents->inspectionData($actuel)]);
                 // Le motif, texte libre, reste sur l'état des lieux
                 $this->logActivity->handle('hotel.etat_lieux.termine', $actuel, after: ['mode' => $mode->value]);
+
+                return true;
             });
         } catch (Throwable $erreur) {
             if ($signature !== null) {
                 Storage::disk('local')->delete($signature['path']);
             }
             throw $erreur;
+        }
+        // Hors du try : la signature est enregistrée, un PDF en échec ne doit pas l'effacer
+        if ($termine) {
+            ArchiveInspectionPdf::dispatch($inspection);
         }
     }
 
