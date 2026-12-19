@@ -6,8 +6,8 @@ use App\Documents\Actions\StorePhoto;
 use App\Documents\Models\Document;
 use App\Documents\UnreadableImage;
 use App\Hotel\HotelRuleException;
+use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
-use Illuminate\Support\Facades\DB;
 
 /** Ajoute la photo d'un élément. Le nombre est limité : elles sont toutes imprimées dans le PDF. */
 class AddInspectionPhoto
@@ -18,10 +18,14 @@ class AddInspectionPhoto
 
     public function __construct(private readonly StorePhoto $storePhoto) {}
 
-    public function handle(InspectionItem $item, string $contenu): Document
+    /** $cle : fabriquée par l'écran pour chaque photo. Le même envoi répété (réponse perdue) rend la photo déjà gardée. */
+    public function handle(InspectionItem $item, string $contenu, string $cle): Document
     {
-        return DB::transaction(function () use ($item, $contenu): Document {
-            $inspection = $item->inspection->lockForEdit();
+        return $item->inspection->edited(function (Inspection $inspection) use ($item, $contenu, $cle): Document {
+            $dejaLa = $item->photos()->where('number', $cle)->first();
+            if ($dejaLa !== null) {
+                return $dejaLa;
+            }
             if ($item->photos()->count() >= self::PAR_ELEMENT) {
                 throw new HotelRuleException('Pas plus de '.self::PAR_ELEMENT.' photos par élément.');
             }
@@ -30,7 +34,7 @@ class AddInspectionPhoto
             }
 
             try {
-                return $this->storePhoto->handle($item, InspectionItem::PHOTO, 'etats-des-lieux', $contenu);
+                return $this->storePhoto->handle($item, InspectionItem::PHOTO, 'etats-des-lieux', $contenu, $cle);
             } catch (UnreadableImage) {
                 throw new HotelRuleException('Cette photo est illisible. Reprenez-la.');
             }

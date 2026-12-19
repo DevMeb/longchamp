@@ -16,7 +16,7 @@ class InspectionPhotoController
 {
     public function store(InspectionRequest $request, Inspection $inspection, InspectionItem $item, AddInspectionPhoto $addInspectionPhoto): JsonResponse
     {
-        return response()->json(['id' => $addInspectionPhoto->handle($item, (string) $request->file('photo')?->get())->id], 201);
+        return response()->json(['id' => $addInspectionPhoto->handle($item, (string) $request->file('photo')?->get(), (string) $request->validated('cle'))->id], 201);
     }
 
     public function destroy(Inspection $inspection, Document $document, RemoveInspectionPhoto $removeInspectionPhoto): Response

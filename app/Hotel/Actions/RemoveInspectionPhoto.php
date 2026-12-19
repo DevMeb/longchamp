@@ -12,8 +12,7 @@ class RemoveInspectionPhoto
 {
     public function handle(Inspection $inspection, Document $photo): void
     {
-        DB::transaction(function () use ($inspection, $photo): void {
-            $inspection->lockForEdit();
+        $inspection->edited(function () use ($photo): void {
             $photo->delete();
             if (Document::where('path', $photo->path)->doesntExist()) {
                 DB::afterCommit(fn () => Storage::disk('local')->delete($photo->path));

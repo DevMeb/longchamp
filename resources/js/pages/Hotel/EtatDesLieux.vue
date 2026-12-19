@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Maquette : DocEtatDesLieux. Trois temps : la saisie (enregistrée à chaque appui), le résumé relu avec le
 // locataire, la signature. Terminé, l'écran ne fait plus que montrer le PDF.
-import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import ElementEtat from '@/components/hotel/ElementEtat.vue';
 import { etatsElement } from '@/components/hotel/etatsElement';
@@ -27,10 +27,9 @@ const zone = useTemplateRef<InstanceType<typeof ZoneSignature>>('zone');
 // Copie modifiable : l'écran réagit tout de suite, le serveur suit
 const copier = () => ({ cles: props.etat_des_lieux.cles, elements: props.etat_des_lieux.elements.map((e) => ({ ...e, photos: [...e.photos] })) });
 const saisie = reactive<{ cles: number | null; elements: ElementChambre[] }>(copier());
-watch(() => props.etat_des_lieux, () => Object.assign(saisie, copier()));
 const aSignaler = computed(() => saisie.elements.filter((e) => e.etat !== 'good' || e.remarque !== '' || e.photos.length > 0));
 
-const { etat: envoi, message, heure, envoyer, attendre, reessayer } = useEnregistrement();
+const { etat: envoi, refus, refusVu, heure, envoyer, attendre, enRetard, reessayer } = useEnregistrement();
 
 // Remarque : envoyée après une courte pause, pas à chaque lettre
 const PAUSE = 600;
@@ -49,26 +48,47 @@ function changerRemarque(element: ElementChambre, texte: string): void {
     clearTimeout(minuteries.get(element.id));
     minuteries.set(element.id, setTimeout(() => enregistrer(element), PAUSE));
 }
+/** Envoie tout de suite les remarques encore en pause. */
+function envoyerRemarques(): void {
+    saisie.elements.filter((e) => minuteries.has(e.id)).forEach(enregistrer);
+}
+onBeforeUnmount(envoyerRemarques);
 function changerCles(nombre: number | null): void {
     saisie.cles = nombre;
     void envoyer('cles', { methode: 'PUT', adresse: adresse.value, corps: { cles: nombre } });
 }
 
-const photoPour = ref<number | null>(null);
-let numeroPhoto = 0;
-async function ajouterPhoto(element: ElementChambre, fichier: File): Promise<void> {
-    photoPour.value = element.id;
+// Photos en cours de réduction ou d'envoi : « Relire » les attend
+// Ce que dit le serveur remplace la copie, sauf si un changement plus récent n'est pas encore parti
+watch(() => props.etat_des_lieux, () => { if (!enRetard() && minuteries.size === 0) Object.assign(saisie, copier()); });
+// Bouton « retour » : Inertia réaffiche la page telle qu'à son ouverture. On relit avant de laisser modifier.
+const pret = ref(props.etat_des_lieux.etape !== 'en_cours');
+onMounted(() => {
+    if (!pret.value) router.reload({ only: ['etat_des_lieux'], onFinish: () => { pret.value = true; } });
+});
+
+const photosEnCours = reactive(new Map<number, Promise<void>>());
+const retraits = reactive(new Set<number>());
+function ajouterPhoto(element: ElementChambre, fichier: File): void {
+    const envoi = envoyerPhoto(element, fichier).finally(() => { photosEnCours.delete(element.id); });
+    photosEnCours.set(element.id, envoi);
+}
+async function envoyerPhoto(element: ElementChambre, fichier: File): Promise<void> {
+    // Une clé par photo : si la réponse se perd, le nouvel essai ne crée pas un double
+    const cle = crypto.randomUUID().replaceAll('-', '').slice(0, 30);
     const corps = new FormData();
+    corps.append('cle', cle);
     corps.append('photo', await reduirePhoto(fichier, 'photo.jpg'));
-    const { ok, donnees } = await envoyer(`photo-${++numeroPhoto}`, { methode: 'POST', adresse: `${adresse.value}/elements/${element.id}/photos`, corps });
+    const { ok, donnees } = await envoyer(`photo-${cle}`, { methode: 'POST', adresse: `${adresse.value}/elements/${element.id}/photos`, corps });
     if (ok && typeof donnees === 'object' && donnees !== null && 'id' in donnees && typeof donnees.id === 'number') {
         element.photos.push(donnees.id);
     }
-    photoPour.value = null;
 }
 async function retirerPhoto(element: ElementChambre, photo: number): Promise<void> {
+    retraits.add(photo);
     const { ok } = await envoyer(`retirer-${photo}`, { methode: 'DELETE', adresse: `${adresse.value}/photos/${photo}` });
     if (ok) element.photos = element.photos.filter((id) => id !== photo);
+    retraits.delete(photo);
 }
 
 const manque = ref<string | null>(null);
@@ -88,21 +108,29 @@ async function resumer(): Promise<void> {
         return;
     }
     preparation.value = true;
-    saisie.elements.filter((e) => minuteries.has(e.id)).forEach(enregistrer);
+    envoyerRemarques();
+    await Promise.all(photosEnCours.values());
     await attendre();
-    if (envoi.value === 'refuse') {
-        preparation.value = false;
-
-        return;
-    }
-    router.reload({ only: ['etat_des_lieux'], onSuccess: () => void aller('resume'), onFinish: () => { preparation.value = false; } });
+    // Un refus a été lu : le résumé montre ce que le serveur a vraiment gardé
+    router.reload({ only: ['etat_des_lieux'], onSuccess: () => {
+        // Données identiques : Inertia garde le même objet, et l'observateur plus haut ne voit rien. Sans cette
+        // copie, un changement refusé resterait affiché et serait signé à tort.
+        Object.assign(saisie, copier());
+        refusVu();
+        void aller('resume');
+    }, onFinish: () => { preparation.value = false; } });
 }
 
 const form = useForm<{ mode: 'screen' | 'paper' | 'refused'; empreinte: string; signature: File | null; motif: string }>({ mode: 'screen', empreinte: '', signature: null, motif: '' });
 const signatureVide = ref(true);
 const sansReseau = ref(false);
+const signatureEnCours = ref(false);
 async function terminer(mode: 'screen' | 'paper' | 'refused'): Promise<void> {
+    // Double appui : le bouton n'est bloqué qu'une fois l'envoi parti, après la fabrication de l'image
+    if (signatureEnCours.value || form.processing) return;
+    signatureEnCours.value = true;
     const image = mode === 'screen' ? await zone.value?.image() : null;
+    signatureEnCours.value = false;
     if (mode === 'screen' && !image) {
         manque.value = 'La signature est vide. Faites signer dans le cadre.';
 
@@ -183,27 +211,33 @@ function recommencer(): void {
 
         <!-- 1. Saisie -->
         <div v-else-if="vue === 'saisie'" class="mt-4 flex flex-col gap-3">
-            <p>Tout est sur «&nbsp;Bon&nbsp;»&nbsp;: touchez ce qui ne va pas.</p>
-            <ElementEtat
-                v-for="element in saisie.elements"
-                :key="element.id"
-                :element="element"
-                :adresse-photos="`${adresse}/photos`"
-                :envoi-photo="photoPour === element.id"
-                @etat="changerEtat(element, $event)"
-                @remarque="changerRemarque(element, $event)"
-                @photo="ajouterPhoto(element, $event)"
-                @retirer="retirerPhoto(element, $event)"
-            />
-            <Choix :model-value="saisie.cles" legende="Clés remises" :colonnes="4" :options="[0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ valeur: n, titre: n > 1 ? 'clés' : 'clé', pastille: String(n) }))" class="mt-3" @update:model-value="changerCles" />
+            <div class="flex flex-col gap-3" :inert="!pret || preparation">
+                <p>Tout est sur «&nbsp;Bon&nbsp;»&nbsp;: touchez ce qui ne va pas.</p>
+                <ElementEtat
+                    v-for="element in saisie.elements"
+                    :key="element.id"
+                    :element="element"
+                    :adresse-photos="`${adresse}/photos`"
+                    :envoi-photo="photosEnCours.has(element.id)"
+                    :retraits="retraits"
+                    @etat="changerEtat(element, $event)"
+                    @remarque="changerRemarque(element, $event)"
+                    @photo="ajouterPhoto(element, $event)"
+                    @retirer="retirerPhoto(element, $event)"
+                />
+                <Choix :model-value="saisie.cles" legende="Clés remises" :colonnes="4" :options="[0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ valeur: n, titre: n > 1 ? 'clés' : 'clé', pastille: String(n) }))" class="mt-3" @update:model-value="changerCles" />
+            </div>
 
             <div class="sticky bottom-0 -mx-4 mt-2 flex flex-col gap-2.5 border-t-2 border-bordure bg-fond px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
                 <div role="status">
-                    <p v-if="envoi === 'hors_ligne'" class="font-bold text-retard">Pas encore enregistré : pas de réseau. Gardez cette page ouverte.</p>
+                    <p v-if="envoi === 'hors_ligne'" class="font-bold text-retard">Pas encore enregistré : connexion impossible. Gardez cette page ouverte.</p>
                     <p v-else-if="envoi === 'en_cours'" class="text-petit text-texte-secondaire">Enregistrement…</p>
                     <p v-else-if="envoi === 'a_jour' && heure" class="text-petit text-texte-secondaire">Enregistré à {{ heure }}</p>
                 </div>
-                <p v-if="envoi === 'refuse'" role="alert" class="font-bold text-retard">{{ message }}</p>
+                <div v-if="refus" role="alert" class="flex items-center justify-between gap-3 font-bold text-retard">
+                    <p>{{ refus }}</p>
+                    <button type="button" class="min-h-12 rounded-xl px-2 underline underline-offset-4" @click="refusVu">Fermer</button>
+                </div>
                 <div v-if="envoi === 'deconnecte'" role="alert" class="flex flex-col gap-2 rounded-2xl bg-attention-fond p-3">
                     <p><strong>Vous êtes déconnecté.</strong> Le dernier changement n'est pas enregistré.</p>
                     <div class="grid grid-cols-2 gap-2.5">
@@ -212,7 +246,7 @@ function recommencer(): void {
                     </div>
                 </div>
                 <p v-if="manque" role="alert" class="font-bold text-retard">{{ manque }}</p>
-                <Button size="lg" :loading="preparation" @click="resumer">Relire et faire signer</Button>
+                <Button size="lg" :loading="preparation || !pret" @click="resumer">Relire et faire signer</Button>
             </div>
         </div>
 

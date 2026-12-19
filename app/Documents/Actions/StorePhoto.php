@@ -18,8 +18,12 @@ class StorePhoto
 {
     private const int COTE_MAXIMUM = 2000;
 
-    /** @throws UnreadableImage */
-    public function handle(Model $sujet, string $type, string $dossier, string $contenu): Document
+    /**
+     * $cle : identifiant d'envoi facultatif, unique pour ce type (index de la table documents).
+     *
+     * @throws UnreadableImage
+     */
+    public function handle(Model $sujet, string $type, string $dossier, string $contenu, ?string $cle = null): Document
     {
         $image = @imagecreatefromstring($contenu);
         if ($image === false) {
@@ -48,6 +52,7 @@ class StorePhoto
                 'documentable_type' => $sujet->getMorphClass(),
                 'documentable_id' => $sujet->getKey(),
                 'type' => $type,
+                'number' => $cle,
                 'path' => $chemin,
                 'sha256' => hash('sha256', $jpeg),
                 'generated_at' => now(),

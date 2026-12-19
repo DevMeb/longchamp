@@ -25,6 +25,7 @@ class InspectionRequest extends HotelRequest
                 'signature' => ['bail', 'required_if:mode,screen', 'nullable', 'file', 'mimetypes:image/png', 'max:1024'],
                 'motif' => ['required_if:mode,refused', 'nullable', 'string', 'max:300'],
             ],
+            $this->routeIs('hotel.etat_lieux.photos.store') => ['cle' => ['required', 'string', 'regex:/^[a-z0-9]{30}$/'], 'photo' => ['bail', 'required', ...$this->photo()]],
             default => ['photo' => ['bail', 'required', ...$this->photo()]],
         };
     }

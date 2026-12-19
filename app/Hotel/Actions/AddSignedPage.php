@@ -9,7 +9,6 @@ use App\Documents\UnreadableImage;
 use App\Hotel\Enums\InspectionMode;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Inspection;
-use Illuminate\Support\Facades\DB;
 
 /** Photo d'une page signée sur papier. La première termine l'état des lieux, même si le locataire est déjà parti. */
 class AddSignedPage
@@ -23,8 +22,7 @@ class AddSignedPage
 
     public function handle(Inspection $inspection, string $contenu): Document
     {
-        return DB::transaction(function () use ($inspection, $contenu): Document {
-            $inspection = $inspection->lock();
+        return $inspection->locked(function (Inspection $inspection) use ($contenu): Document {
             if ($inspection->mode !== InspectionMode::Paper || $inspection->cancelled_at !== null) {
                 throw new HotelRuleException('Cet état des lieux n’est pas à signer sur papier.');
             }

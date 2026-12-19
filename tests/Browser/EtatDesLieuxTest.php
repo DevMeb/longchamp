@@ -109,3 +109,39 @@ it('demande le nombre de clés avant de relire', function (string $appareil) {
         ->assertSee('Choisissez le nombre de clés remises.')
         ->assertNoJavaScriptErrors();
 })->with('appareils');
+
+it('retrouve la saisie avec le bouton retour du téléphone, sans effacer la remarque', function (string $appareil) {
+    $stay = arriveeDeLea();
+    $inspection = app(StartInspection::class)->handle($stay);
+
+    $page = ouvrir("/hotel/etats-des-lieux/{$inspection->id}", $appareil)
+        ->click('summary:has-text("Matelas")')
+        ->click('details[open] label:has-text("Usé")')
+        ->fill('details[open] textarea', 'Tache')
+        ->assertSee('Enregistré à')
+        ->click('a:has-text("Sa fiche")')
+        ->assertSee('Son loyer')
+        ->back()
+        ->assertSeeIn('summary:has-text("Matelas")', 'Usé')
+        ->click('summary:has-text("Matelas")')
+        ->click('details[open] label:has-text("Abîmé")')
+        ->assertSee('Enregistré à')
+        ->assertNoJavaScriptErrors();
+
+    $matelas = $inspection->items()->where('label', 'Matelas')->sole();
+    expect([$matelas->state, $matelas->note])->toBe([ItemState::Damaged, 'Tache']);
+})->with('appareils');
+
+it('un changement refusé se lit, sans empêcher de relire', function (string $appareil) {
+    $inspection = etatDesLieuxPret();
+    $page = ouvrir("/hotel/etats-des-lieux/{$inspection->id}", $appareil)->assertSee('touchez ce qui');
+    // Même refus que le serveur donne pour une photo de trop. « null » : Playwright appellerait la fonction rendue
+    $page->script('const vrai = window.fetch; window.fetch = (a, o) => { window.fetch = vrai; return Promise.resolve(new Response(JSON.stringify({ message: "Pas plus de 20 photos." }), { status: 422 })); }; null');
+
+    $page->click('summary:has-text("Sol")')
+        ->click('details[open] label:has-text("Usé")')
+        ->assertSee('Pas plus de 20 photos.')
+        ->press('Relire et faire signer')
+        ->assertSee('Tout est en bon état.')
+        ->assertNoJavaScriptErrors();
+})->with('appareils');

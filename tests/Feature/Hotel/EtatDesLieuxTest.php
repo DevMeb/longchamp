@@ -33,6 +33,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\HttpFoundation\Response;
@@ -104,9 +105,15 @@ function element(Inspection $inspection, string $titre): InspectionItem
     return $inspection->items()->where('label', $titre)->firstOrFail();
 }
 
+/** Clé d'envoi d'une photo, comme l'écran en fabrique. */
+function cle(): string
+{
+    return Str::lower(Str::random(30));
+}
+
 function photographier(InspectionItem $item): Document
 {
-    return app(AddInspectionPhoto::class)->handle($item, (string) UploadedFile::fake()->image('mur.jpg', 400, 300)->get());
+    return app(AddInspectionPhoto::class)->handle($item, (string) UploadedFile::fake()->image('mur.jpg', 400, 300)->get(), cle());
 }
 
 it('ouvre l’état des lieux depuis la fiche du locataire', function () {
@@ -142,7 +149,7 @@ it('garde une photo, puis la retire avec son fichier', function () {
     $inspection = commencer();
     $sol = element($inspection, 'Sol');
 
-    $id = postJson("/hotel/etats-des-lieux/{$inspection->id}/elements/{$sol->id}/photos", ['photo' => UploadedFile::fake()->image('sol.jpg', 800, 600)])
+    $id = postJson("/hotel/etats-des-lieux/{$inspection->id}/elements/{$sol->id}/photos", ['cle' => cle(), 'photo' => UploadedFile::fake()->image('sol.jpg', 800, 600)])
         ->assertCreated()->json('id');
     get("/hotel/etats-des-lieux/{$inspection->id}/photos/{$id}")->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-store, private');
 
@@ -153,24 +160,24 @@ it('garde une photo, puis la retire avec son fichier', function () {
 it('refuse un fichier qui n’est pas une photo', function () {
     $inspection = commencer();
 
-    postJson("/hotel/etats-des-lieux/{$inspection->id}/elements/{$inspection->items->first()?->id}/photos", ['photo' => UploadedFile::fake()->createWithContent('a.jpg', '<?php echo 1;')])
+    postJson("/hotel/etats-des-lieux/{$inspection->id}/elements/{$inspection->items->first()?->id}/photos", ['cle' => cle(), 'photo' => UploadedFile::fake()->createWithContent('a.jpg', '<?php echo 1;')])
         ->assertUnprocessable()->assertJsonValidationErrors('photo');
 });
 
 it('limite à 2 photos par élément et 20 par état des lieux', function () {
     $inspection = commencer();
-    $image = ['photo' => UploadedFile::fake()->image('a.jpg', 40, 30)];
+    $image = fn (): array => ['cle' => cle(), 'photo' => UploadedFile::fake()->image('a.jpg', 40, 30)];
     $items = $inspection->items;
     $adresse = fn (int $rang): string => "/hotel/etats-des-lieux/{$inspection->id}/elements/{$items[$rang]->id}/photos";
 
-    postJson($adresse(0), $image)->assertCreated();
-    postJson($adresse(0), $image)->assertCreated();
-    postJson($adresse(0), $image)->assertUnprocessable()->assertJson(['message' => 'Pas plus de 2 photos par élément.']);
+    postJson($adresse(0), $image())->assertCreated();
+    postJson($adresse(0), $image())->assertCreated();
+    postJson($adresse(0), $image())->assertUnprocessable()->assertJson(['message' => 'Pas plus de 2 photos par élément.']);
     foreach (range(1, 9) as $rang) {
         photographier($items[$rang]);
         photographier($items[$rang]);
     }
-    postJson($adresse(10), $image)->assertUnprocessable()->assertJson(['message' => 'Pas plus de 20 photos.']);
+    postJson($adresse(10), $image())->assertUnprocessable()->assertJson(['message' => 'Pas plus de 20 photos.']);
 });
 
 it('refuse l’élément ou la photo d’un autre état des lieux', function () {
@@ -474,4 +481,26 @@ it('donne à l’écran tout ce qu’il faut pour reprendre', function () {
         ->where('etat_des_lieux.elements.0.titre', 'Propreté générale')
         ->where('etat_des_lieux.elements.0.photos', [$photo->id])
         ->where('etat_des_lieux.elements.14.autre', true));
+});
+
+it('ne garde qu’une photo quand le même envoi arrive deux fois', function () {
+    $inspection = commencer();
+    $adresse = "/hotel/etats-des-lieux/{$inspection->id}/elements/".element($inspection, 'Sol')->id.'/photos';
+    $envoi = fn (): array => ['cle' => str_repeat('a', 30), 'photo' => UploadedFile::fake()->image('sol.jpg', 80, 60)];
+
+    $premier = postJson($adresse, $envoi())->assertCreated()->json('id');
+    expect(postJson($adresse, $envoi())->assertCreated()->json('id'))->toBe($premier)
+        ->and(Document::where('type', InspectionItem::PHOTO)->count())->toBe(1)
+        ->and(Storage::disk('local')->allFiles('etats-des-lieux'))->toHaveCount(1);
+    postJson($adresse, ['photo' => UploadedFile::fake()->image('sol.jpg', 80, 60)])->assertJsonValidationErrors('cle');
+});
+
+it('refuse une photo sur l’élément d’un autre, et cache ses pages signées', function () {
+    $mien = commencer();
+    $autre = pret();
+    postJson("/hotel/etats-des-lieux/{$mien->id}/elements/".element($autre, 'Sol')->id.'/photos', ['cle' => cle(), 'photo' => UploadedFile::fake()->image('a.jpg', 40, 30)])->assertNotFound();
+    terminer($autre, 'paper');
+    post("/hotel/etats-des-lieux/{$autre->id}/papier", ['photo' => UploadedFile::fake()->image('page.jpg', 400, 600)]);
+
+    get("/hotel/etats-des-lieux/{$mien->id}/photos/{$autre->pages()->sole()->id}")->assertNotFound();
 });

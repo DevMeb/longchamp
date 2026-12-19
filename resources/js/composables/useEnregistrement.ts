@@ -11,20 +11,23 @@ export interface Resultat {
     donnees: unknown;
 }
 
-export type EtatEnregistrement = 'a_jour' | 'en_cours' | 'hors_ligne' | 'deconnecte' | 'refuse';
+export type EtatEnregistrement = 'a_jour' | 'en_cours' | 'hors_ligne' | 'deconnecte';
 
 const DELAI_NOUVEL_ESSAI = 5000;
+/** Serveur en panne sur un envoi : au-delà, on passe au suivant. Sans réseau, on réessaie sans limite. */
+const ESSAIS_SERVEUR = 3;
 
 /**
  * Enregistre chaque changement dès qu'il est fait, une requête à la fois. Une nouvelle valeur remplace celle qui
- * attend avec la même clé. Sans réseau, rien n'est perdu : l'envoi repart au retour du réseau.
+ * attend avec la même clé. Sans réseau, rien n'est perdu : l'envoi repart au retour du réseau. Un refus reste
+ * affiché (refus) jusqu'à refusVu(), même si la suite s'enregistre.
  */
 export function useEnregistrement() {
     const etat = ref<EtatEnregistrement>('a_jour');
-    const message = ref<string | null>(null);
+    const refus = ref<string | null>(null);
     const heure = ref<string | null>(null);
 
-    const file = new Map<string, { requete: Requete; finir: ((resultat: Resultat) => void)[] }>();
+    const file = new Map<string, { requete: Requete; finir: ((resultat: Resultat) => void)[]; essais: number }>();
     let occupe = false;
     let minuterie: ReturnType<typeof setTimeout> | undefined;
     let enAttente: (() => void)[] = [];
@@ -32,7 +35,7 @@ export function useEnregistrement() {
     function envoyer(cle: string, requete: Requete): Promise<Resultat> {
         return new Promise((finir) => {
             const precedente = file.get(cle);
-            file.set(cle, { requete, finir: [...(precedente?.finir ?? []), finir] });
+            file.set(cle, { requete, finir: [...(precedente?.finir ?? []), finir], essais: 0 });
             if (etat.value !== 'deconnecte' && etat.value !== 'hors_ligne') {
                 void avancer();
             }
@@ -41,7 +44,16 @@ export function useEnregistrement() {
 
     /** Se termine quand tout est parti. */
     function attendre(): Promise<void> {
-        return file.size === 0 && !occupe ? Promise.resolve() : new Promise((finir) => { enAttente.push(finir); });
+        return !enRetard() ? Promise.resolve() : new Promise((finir) => { enAttente.push(finir); });
+    }
+
+    /** Reste-t-il des changements à envoyer ? */
+    function enRetard(): boolean {
+        return file.size > 0 || occupe;
+    }
+
+    function refusVu(): void {
+        refus.value = null;
     }
 
     function reessayer(): void {
@@ -59,12 +71,13 @@ export function useEnregistrement() {
             const reponse = await appeler(envoi.requete);
             const statut = reponse?.status ?? 0;
 
-            if (statut === 401 || statut === 419 || statut === 0 || statut >= 500) {
+            const essais = envoi.essais + (statut >= 500 ? 1 : 0);
+            if (statut === 401 || statut === 419 || statut === 0 || (statut >= 500 && essais < ESSAIS_SERVEUR)) {
                 // Remise en tête, sauf si une valeur plus récente est arrivée entre-temps
                 const recente = file.get(cle);
                 const suite = [...file].filter(([autre]) => autre !== cle);
                 file.clear();
-                file.set(cle, { requete: recente?.requete ?? envoi.requete, finir: [...envoi.finir, ...(recente?.finir ?? [])] });
+                file.set(cle, { requete: recente?.requete ?? envoi.requete, finir: [...envoi.finir, ...(recente?.finir ?? [])], essais: recente ? 0 : essais });
                 suite.forEach(([autre, valeur]) => file.set(autre, valeur));
                 etat.value = statut === 401 || statut === 419 ? 'deconnecte' : 'hors_ligne';
                 if (etat.value === 'hors_ligne') {
@@ -76,15 +89,15 @@ export function useEnregistrement() {
             }
 
             const donnees: unknown = statut === 204 ? null : await reponse?.json().catch(() => null);
-            if (reponse?.ok) {
-                etat.value = 'a_jour';
-                message.value = null;
+            // Déjà retiré (réponse perdue, autre appareil) : c'est ce qu'on voulait
+            const ok = (reponse?.ok ?? false) || (statut === 404 && envoi.requete.methode === 'DELETE');
+            etat.value = 'a_jour';
+            if (ok) {
                 heure.value = maintenant();
             } else {
-                etat.value = 'refuse';
-                message.value = texteErreur(donnees);
+                refus.value = statut === 422 ? texteRefus(donnees) : REFUS_INCONNU;
             }
-            envoi.finir.forEach((finir) => finir({ ok: reponse?.ok ?? false, donnees }));
+            envoi.finir.forEach((finir) => finir({ ok, donnees }));
         }
         occupe = false;
         enAttente.forEach((finir) => finir());
@@ -93,7 +106,7 @@ export function useEnregistrement() {
 
     // Le service worker et les onglets n'y sont pour rien : seul le navigateur dit que le réseau est revenu
     const auRetour = () => { if (etat.value === 'hors_ligne') reessayer(); };
-    const avantDeQuitter = (evenement: BeforeUnloadEvent) => { if (file.size > 0 || occupe) evenement.preventDefault(); };
+    const avantDeQuitter = (evenement: BeforeUnloadEvent) => { if (enRetard()) evenement.preventDefault(); };
     window.addEventListener('online', auRetour);
     window.addEventListener('beforeunload', avantDeQuitter);
     if (getCurrentScope()) {
@@ -104,7 +117,7 @@ export function useEnregistrement() {
         }));
     }
 
-    return { etat, message, heure, envoyer, attendre, reessayer };
+    return { etat, refus, refusVu, heure, envoyer, attendre, enRetard, reessayer };
 }
 
 /** Réponse du serveur, ou null sans réseau. Jeton périmé : renouvelé une fois en rechargeant la page en arrière-plan. */
@@ -132,12 +145,15 @@ function demander({ methode, adresse, corps }: Requete): Promise<Response> {
     });
 }
 
-function texteErreur(donnees: unknown): string {
+const REFUS_INCONNU = 'Ce changement n\'a pas été enregistré. Réessayez.';
+
+/** Message écrit pour le patron (règle de l'hôtel, validation). Les autres erreurs ont un texte technique. */
+function texteRefus(donnees: unknown): string {
     if (typeof donnees === 'object' && donnees !== null && 'message' in donnees && typeof donnees.message === 'string' && donnees.message !== '') {
         return donnees.message;
     }
 
-    return 'Ce changement n\'a pas été enregistré. Réessayez.';
+    return REFUS_INCONNU;
 }
 
 function maintenant(): string {

@@ -9,6 +9,7 @@ use App\Hotel\Enums\StayStatus;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Policies\HotelPolicy;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -92,24 +94,50 @@ class Inspection extends Model
         return $this->completed_at !== null;
     }
 
-    /** À appeler dans une transaction : séjour verrouillé, puis état des lieux relu. */
-    public function lock(): self
+    /**
+     * Ouvre une transaction, verrouille le séjour, puis donne l'état des lieux relu. Le séjour se cherche AVANT la
+     * transaction : sous MySQL, sa première lecture fige ce qu'elle voit ; faite avant l'attente du verrou, elle
+     * montrerait un état des lieux périmé (tests/Manual/etat-des-lieux-simultane.php).
+     *
+     * @template T
+     *
+     * @param  Closure(self): T  $action
+     * @return T
+     */
+    public function locked(Closure $action): mixed
     {
-        Stay::query()->lockForUpdate()->findOrFail($this->occupation->stay_id);
+        $sejour = $this->occupation()->value('stay_id');
 
-        return self::with('occupation.stay')->findOrFail($this->id);
+        return DB::transaction(function () use ($sejour, $action): mixed {
+            Stay::query()->lockForUpdate()->findOrFail($sejour);
+
+            return $action(self::with('occupation.stay')->findOrFail($this->id));
+        });
     }
 
-    /** Pareil, et refuse s'il ne se modifie plus. */
-    public function lockForEdit(): self
+    /**
+     * Pareil, et refuse s'il ne se modifie plus.
+     *
+     * @template T
+     *
+     * @param  Closure(self): T  $action
+     * @return T
+     */
+    public function edited(Closure $action): mixed
     {
-        $inspection = $this->lock();
-        if ($inspection->isClosed() || $inspection->cancelled_at !== null) {
+        return $this->locked(function (self $inspection) use ($action): mixed {
+            $inspection->assertEditable();
+
+            return $action($inspection);
+        });
+    }
+
+    public function assertEditable(): void
+    {
+        if ($this->isClosed() || $this->cancelled_at !== null) {
             throw new HotelRuleException('Cet état des lieux est terminé.');
         }
-        $inspection->assertStillThere();
-
-        return $inspection;
+        $this->assertStillThere();
     }
 
     /** Le locataire est toujours dans la chambre concernée. */

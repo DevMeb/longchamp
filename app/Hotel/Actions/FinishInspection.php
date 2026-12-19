@@ -10,7 +10,6 @@ use App\Hotel\HotelRuleException;
 use App\Hotel\Jobs\ArchiveInspectionPdf;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Services\HotelDocuments;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -31,13 +30,12 @@ class FinishInspection
     {
         $signature = null;
         try {
-            $termine = DB::transaction(function () use ($inspection, $mode, $fingerprint, $signaturePng, $reason, &$signature): bool {
-                $actuel = $inspection->lock();
+            $termine = $inspection->locked(function (Inspection $actuel) use ($mode, $fingerprint, $signaturePng, $reason, &$signature): bool {
                 // Double appui : déjà terminé, rien de plus à faire
                 if ($actuel->isClosed() && $actuel->cancelled_at === null) {
                     return false;
                 }
-                $actuel = $actuel->lockForEdit();
+                $actuel->assertEditable();
                 if ($actuel->keys_count === null) {
                     throw new HotelRuleException('Écrivez le nombre de clés remises.');
                 }
