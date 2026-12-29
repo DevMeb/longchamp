@@ -24,9 +24,10 @@
         .cases td, .cases th { border: 1px solid #8A8A8A; padding: 4px 10px 6px; }
         .cases th { background: #F0F0F0; }
         .montant { width: 130px; text-align: right; }
-        .totaux { width: 62%; margin-left: 38%; }
+        .totaux { width: 72%; margin-left: 28%; }
         .totaux .fort { font-weight: bold; }
         .totaux .reste { font-size: 13.5pt; }
+        .rib .iban { white-space: nowrap; }
         .photos td { width: 50%; padding: 0 8px 10px 0; }
         .photos tr { page-break-inside: avoid; }
         .photos img { max-width: 310px; max-height: 230px; }
@@ -43,7 +44,7 @@
                 {{ $etablissement->legal_name }}<br>
                 {{ $etablissement->address }}<br>
                 @if ($etablissement->phone || $etablissement->email) {{ implode(' · ', array_filter([$etablissement->phone, $etablissement->email])) }}<br> @endif
-                SIRET {{ $etablissement->siret }}@if ($etablissement->rcsNumber()) · RCS {{ $etablissement->rcsNumber() }} @endif
+                {{ $etablissement->registration() }}
             </td>
             <td class="droite" style="width: 34%">@yield('reference')</td>
         </tr>

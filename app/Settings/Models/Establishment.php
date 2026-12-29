@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $last_backup_at
  */
 #[Table('settings')]
-#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'vat_notice', 'last_backup_at', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
+#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'bank_name', 'vat_notice', 'last_backup_at', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
 class Establishment extends Model
 {
     /** Informations sans lesquelles une facture ne doit pas partir. */
@@ -48,10 +48,27 @@ class Establishment extends Model
         ));
     }
 
-    /** Numéro sans le sigle, que le document écrit déjà : « 123 456 789 R.C.S. Meaux » ne le répète pas. */
-    public function rcsNumber(): string
+    /**
+     * « RCS MEAUX 123 456 789 » : ville du RCS et SIREN (neuf premiers chiffres du SIRET), quelle que soit la
+     * façon dont le RCS a été saisi (« 123 456 789 R.C.S. Meaux », « RCS Meaux B 123456789 », « Meaux »).
+     */
+    public function registration(): string
     {
-        return trim((string) preg_replace(['/\bR\.?\s?C\.?\s?S\b\.?/iu', '/\s+/u'], ['', ' '], (string) $this->rcs));
+        $siren = implode(' ', str_split($this->siren(), 3));
+        $ville = trim((string) preg_replace(['/\bR\.?\s?C\.?\s?S\b\.?/iu', '/\bB\b/u', '/\d+/u', '/\s+/u'], ['', '', '', ' '], (string) $this->rcs));
+
+        return $ville === '' ? "SIREN {$siren}" : 'RCS '.mb_strtoupper($ville)." {$siren}";
+    }
+
+    public function siren(): string
+    {
+        return substr((string) preg_replace('/\D/', '', (string) $this->siret), 0, 9);
+    }
+
+    /** IBAN par groupes de quatre, comme sur un RIB. */
+    public function formattedIban(): string
+    {
+        return trim(chunk_split(strtoupper((string) preg_replace('/\s+/u', '', (string) $this->iban)), 4, ' '));
     }
 
     /** @return array<string, string> */

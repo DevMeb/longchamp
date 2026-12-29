@@ -192,6 +192,7 @@ class TenantDirectory
             'nom' => $invoice->stay->person->shortName(),
             'chambre' => $occupation?->room->number,
             'titre' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : ucfirst($invoice->period_start->locale('fr')->isoFormat('MMMM YYYY')),
+            'sorte' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : 'Loyer du '.FrenchDates::day($invoice->period_start).' au '.FrenchDates::day($invoice->period_end),
             'periode' => $invoice->kind === InvoiceKind::OpeningBalance ? null : FrenchDates::period($invoice->period_start, $invoice->period_end),
             'echeance' => FrenchDates::day($invoice->due_date),
             'total_cents' => $invoice->total(),

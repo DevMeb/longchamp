@@ -120,6 +120,7 @@ class HotelDocuments
     public function invoiceData(Invoice $invoice, int $version): array
     {
         $invoice = Invoice::with([...Invoice::POUR_CALCULS, 'stay.person'])->findOrFail($invoice->id);
+        $invoice->stay->load(Standing::RELATIONS);
         $parCaf = $invoice->paid(PayerKind::Caf);
 
         return [
@@ -128,6 +129,7 @@ class HotelDocuments
             'date' => $this->longDate($invoice->issue_date),
             'echeance' => $this->longDate($invoice->due_date),
             'locataire' => $invoice->stay->person->fullName(),
+            'reference' => $invoice->transferReference(),
             'chambre' => $this->roomOn($invoice),
             'copie_a' => $invoice->stay->guardian?->name,
             'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
@@ -137,6 +139,32 @@ class HotelDocuments
             'par_caf' => Money::formatFull($parCaf),
             'par_locataire' => Money::formatFull($invoice->paid() - $parCaf),
             'reste' => Money::formatFull($invoice->remaining()),
+            ...$this->amountDue($invoice),
+        ];
+    }
+
+    /**
+     * Ce qui reste à payer, dette des mois précédents comprise. Ce rappel n'est pas une ligne de la facture :
+     * la dette a déjà la sienne et serait facturée deux fois. La part attendue de la CAF n'est jamais réclamée
+     * au locataire.
+     *
+     * @return array{situation_le: string, anterieur: string|null, anterieur_numeros: string, attendu_caf: string|null, a_payer: string}
+     */
+    private function amountDue(Invoice $invoice): array
+    {
+        $etat = Standing::of($invoice->stay);
+        $anterieures = $invoice->stay->invoices->filter(fn (Invoice $autre): bool => $autre->remaining() > 0
+            && [$autre->period_start->toDateString(), $autre->id] < [$invoice->period_start->toDateString(), $invoice->id]);
+        $anterieur = (int) $anterieures->sum(fn (Invoice $autre): int => $autre->remaining());
+        $duLocataire = $etat->tenantPartOf($invoice) + (int) $anterieures->sum($etat->tenantPartOf(...));
+        $attenduCaf = $invoice->remaining() + $anterieur - $duLocataire;
+
+        return [
+            'situation_le' => $this->longDate(HotelCalendar::today()),
+            'anterieur' => $anterieur > 0 ? Money::formatFull($anterieur) : null,
+            'anterieur_numeros' => $anterieures->implode('number', ', '),
+            'attendu_caf' => $attenduCaf > 0 ? Money::formatFull($attenduCaf) : null,
+            'a_payer' => Money::formatFull($duLocataire),
         ];
     }
 

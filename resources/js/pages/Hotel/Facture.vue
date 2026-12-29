@@ -19,6 +19,7 @@ interface DetailFacture extends LigneFacture {
     present: boolean;
     prenom: string;
     libelle: string;
+    fichier: string;
     locataire_cents: number;
     corrigeable: boolean;
     annulee_le: string | null;
@@ -72,7 +73,7 @@ const fermer = { onSuccess: () => { action.value = null; } };
             </section>
 
             <LienBouton v-if="facture.reste_cents > 0" :href="`/hotel/encaisser?locataire=${facture.sejour}`" variante="principal" icone="argent">Encaisser</LienBouton>
-            <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`facture-${facture.numero}.pdf`" :titre="`Facture ${facture.numero}`" />
+            <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`${facture.fichier}.pdf`" :titre="facture.fichier" />
             <p v-if="facture.etat === 'annulee'" class="text-petit text-texte-secondaire">Ce PDF date d'avant l'annulation : il ne vaut plus.</p>
 
             <section v-if="facture.corrigeable" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">

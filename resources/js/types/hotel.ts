@@ -55,6 +55,7 @@ export interface LigneFacture {
     nom: string;
     chambre: string | null;
     titre: string;
+    sorte: string;
     periode: string | null;
     echeance: string;
     total_cents: number;

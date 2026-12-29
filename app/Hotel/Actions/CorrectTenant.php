@@ -97,8 +97,8 @@ class CorrectTenant
     {
         $nom = $stay->person->fullName();
         if ($nomChange) {
-            foreach ($stay->invoices()->valid()->get() as $invoice) {
-                $invoice->update(['print_data' => $this->nextVersion($invoice->print_data, ['locataire' => $nom])]);
+            foreach ($stay->invoices()->valid()->with('stay.person')->get() as $invoice) {
+                $invoice->update(['print_data' => $this->nextVersion($invoice->print_data, ['locataire' => $nom, 'reference' => $invoice->transferReference()])]);
                 ArchiveInvoicePdf::dispatch($invoice)->afterCommit();
             }
         }

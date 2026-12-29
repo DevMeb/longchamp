@@ -34,7 +34,7 @@ class InvoiceDirectory
             ->unless($debut->equalTo($ceMois), fn (Builder $query) => $query->whereDate('due_date', '>=', $debut)->whereDate('due_date', '<=', $debut->endOfMonth()))
             ->orderBy('due_date')->orderBy('id')->get()
             ->filter(fn (Invoice $f): bool => $f->due_date->isSameMonth($debut) || $f->remaining() > 0)
-            ->map(fn (Invoice $f): array => [...$this->tenants->invoiceRow($f), 'ancienne' => $f->due_date->lt($debut)]);
+            ->map(fn (Invoice $f): array => [...$this->tenants->invoiceRow($f), 'ancienne' => $f->due_date->lt($debut), 'a_venir' => $f->due_date->gt($debut->endOfMonth())]);
 
         return [
             'mois' => ucfirst($debut->locale('fr')->isoFormat('MMMM YYYY')),
@@ -57,6 +57,7 @@ class InvoiceDirectory
         return [
             ...$this->tenants->invoiceRow($invoice),
             'sejour' => $invoice->stay_id,
+            'fichier' => $invoice->fileTitle(),
             'present' => $invoice->stay->status === StayStatus::Active,
             'prenom' => $invoice->stay->person->first_name,
             'libelle' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Montant' : 'Loyer',

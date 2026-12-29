@@ -79,7 +79,7 @@ it('imprime la facture et le reçu d’arrivée avec les bonnes informations, sa
 
     $facture = view('pdf.facture', [...$commun, ...Invoice::sole()->print_data ?? []])->render();
     expect($facture)->toContain('N° 2027-0001')->toContain('Léa Martin')->toContain("450,50\u{00A0}€")
-        ->toContain('du 12 janvier au 11 février 2027')->toContain('SIRET 12345678900011')->toContain('Mention TVA fictive');
+        ->toContain('du 12 janvier au 11 février 2027')->toContain('SIREN 123 456 789')->toContain('Mention TVA fictive');
 
     $recu = view('pdf.recu', [...$commun, ...Payment::sole()->print_data ?? []])->render();
     expect($recu)->toContain('R-2027-0001')->toContain('quatre cent cinquante euros et cinquante centimes')
@@ -124,6 +124,7 @@ it('saisit les informations de l’hôtel et refuse une image d’un autre forma
         ->expectsQuestion('Mention TVA (voir avec le comptable)', 'Mention fictive')
         ->expectsQuestion('RCS (ville et numéro)', '')
         ->expectsQuestion('BIC', '')
+        ->expectsQuestion('Banque', '')
         ->expectsQuestion('Téléphones', '')
         ->expectsQuestion('E-mail', '')
         ->assertSuccessful();
@@ -165,7 +166,7 @@ it('montre le paiement d’entrée sur la facture d’arrivée', function () {
 });
 
 it('imprime facture et reçu sur une seule page, avec la police de la charte et le nom du tuteur', function () {
-    Establishment::current()->update(['rcs' => '123 456 789 R.C.S. Paris', 'bic' => 'FICTFRPP', 'phone' => '01 00 00 00 00', 'email' => 'contact@hotel-fictif.test']);
+    Establishment::current()->update(['rcs' => '123 456 789 R.C.S. Paris', 'bic' => 'FICTFRPP', 'bank_name' => 'Banque Fictive', 'phone' => '01 00 00 00 00', 'email' => 'contact@hotel-fictif.test']);
     foreach (['signature_path' => 'signature.jpg', 'stamp_path' => 'cachet.jpg'] as $champ => $fichier) {
         Storage::disk('local')->put($fichier, (string) UploadedFile::fake()->image($fichier, 1000, 420)->get());
         Establishment::current()->update([$champ => $fichier]);
@@ -174,11 +175,14 @@ it('imprime facture et reçu sur une seule page, avec la police de la charte et 
     app(SetGuardian::class)->handle($stay, 'UDAF Fictive', null, []);
     payer($stay, 10_000, PayerKind::Caf);
     nuitDu('2027-02-07');
+    // Cas le plus chargé : une dette et une part de la CAF s'ajoutent sur la facture suivante
+    nuitDu('2027-03-07');
     $facture = $stay->invoices()->reorder('id', 'desc')->firstOrFail();
+    expect($facture->print_data['anterieur'] ?? null)->not->toBeNull()->and($facture->print_data['attendu_caf'] ?? null)->not->toBeNull();
 
     foreach ([app(HotelDocuments::class)->invoice($facture), app(HotelDocuments::class)->receipt($stay->payments()->firstOrFail())] as $document) {
         expect($document->contents())->toContain('/Count 1')->toContain('Atkinson');
     }
     expect($facture->print_data['copie_a'] ?? null)->toBe('UDAF Fictive')
-        ->and(Establishment::current()->rcsNumber())->toBe('123 456 789 Paris');
+        ->and(Establishment::current()->registration())->toBe('RCS PARIS 123 456 789');
 });

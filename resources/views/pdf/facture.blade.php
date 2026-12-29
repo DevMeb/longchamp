@@ -36,12 +36,26 @@
         <tr><td>Total</td><td class="montant fort">{{ $total }}</td></tr>
         <tr><td>Déjà versé par la CAF</td><td class="montant">− {{ $par_caf }}</td></tr>
         <tr><td>Déjà versé par le locataire</td><td class="montant">− {{ $par_locataire }}</td></tr>
-        <tr><th>Reste à payer</th><th class="montant reste">{{ $reste }}</th></tr>
+        @if ($anterieur ?? null) <tr><td>Reste dû des mois précédents<br>(facture {{ $anterieur_numeros }}, au {{ $situation_le }})</td><td class="montant">+ {{ $anterieur }}</td></tr> @endif
+        @if ($attendu_caf ?? null) <tr><td>Attendu de la CAF</td><td class="montant">− {{ $attendu_caf }}</td></tr> @endif
+        <tr><th>Reste à payer{{ ($attendu_caf ?? null) ? ' par le locataire' : '' }}</th><th class="montant reste">{{ $a_payer ?? $reste }}</th></tr>
     </table>
 
     <p>
-        À payer avant le <strong>{{ $echeance }}</strong>, en espèces à l'accueil ou par virement :<br>
-        IBAN <strong>{{ $etablissement->iban }}</strong>@if ($etablissement->bic) · BIC <strong>{{ $etablissement->bic }}</strong> @endif
+        À payer avant le <strong>{{ $echeance }}</strong>, en espèces à l'accueil ou par virement.
     </p>
     <p>{{ $etablissement->vat_notice }}</p>
+@endsection
+
+@section('signature_gauche')
+    <table class="cases rib">
+        <tr><th>Pour payer par virement</th></tr>
+        <tr><td>
+            Titulaire : {{ $etablissement->legal_name }}<br>
+            @if ($etablissement->bank_name) Banque : {{ $etablissement->bank_name }}<br> @endif
+            IBAN :<br><strong class="iban">{{ $etablissement->formattedIban() }}</strong><br>
+            @if ($etablissement->bic) BIC : <strong>{{ $etablissement->bic }}</strong><br> @endif
+            Référence à écrire :<br><strong>{{ $reference ?? $numero }}</strong>
+        </td></tr>
+    </table>
 @endsection
