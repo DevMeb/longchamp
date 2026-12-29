@@ -165,7 +165,7 @@ it('montre le paiement d’entrée sur la facture d’arrivée', function () {
         ->and(Invoice::sole()->print_data['dernieres_especes']['montant'] ?? null)->toBe("450,00\u{00A0}€");
 });
 
-it('imprime facture et reçu sur une seule page, avec la police de la charte et le nom du tuteur', function () {
+it('imprime facture et reçu sur une seule page, avec la police de la charte et sans le nom du tuteur', function () {
     Establishment::current()->update(['rcs' => '123 456 789 R.C.S. Paris', 'bic' => 'FICTFRPP', 'bank_name' => 'Banque Fictive', 'phone' => '01 00 00 00 00', 'email' => 'contact@hotel-fictif.test']);
     foreach (['signature_path' => 'signature.jpg', 'stamp_path' => 'cachet.jpg'] as $champ => $fichier) {
         Storage::disk('local')->put($fichier, (string) UploadedFile::fake()->image($fichier, 1000, 420)->get());
@@ -183,6 +183,7 @@ it('imprime facture et reçu sur une seule page, avec la police de la charte et 
     foreach ([app(HotelDocuments::class)->invoice($facture), app(HotelDocuments::class)->receipt($stay->payments()->firstOrFail())] as $document) {
         expect($document->contents())->toContain('/Count 1')->toContain('Atkinson');
     }
-    expect($facture->print_data['copie_a'] ?? null)->toBe('UDAF Fictive')
+    $texte = view('pdf.facture', ['etablissement' => Establishment::current(), 'signature' => null, 'cachet' => null, ...$facture->print_data ?? []])->render();
+    expect(str_contains($texte, 'UDAF Fictive'))->toBeFalse()
         ->and(Establishment::current()->registration())->toBe('RCS PARIS 123 456 789');
 });

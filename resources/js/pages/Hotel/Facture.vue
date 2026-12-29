@@ -2,6 +2,7 @@
 // Maquette : V1Facture, plus « Annuler » et « Refaire la facture » (décision du 15/12/2026)
 import { computed, ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
+import EnvoyerAuTuteur from '@/components/hotel/EnvoyerAuTuteur.vue';
 import { etatsFacture } from '@/components/hotel/etats';
 import Button from '@/components/ui/Button.vue';
 import ChampMontant from '@/components/ui/ChampMontant.vue';
@@ -11,7 +12,7 @@ import LienBouton from '@/components/ui/LienBouton.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
 import LigneValeur from '@/components/ui/LigneValeur.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
-import type { LigneFacture } from '@/types/hotel';
+import type { LigneFacture, TuteurFacture } from '@/types/hotel';
 import { euros, saisie } from '@/utils/argent';
 
 interface DetailFacture extends LigneFacture {
@@ -20,6 +21,7 @@ interface DetailFacture extends LigneFacture {
     prenom: string;
     libelle: string;
     fichier: string;
+    tuteur: TuteurFacture | null;
     locataire_cents: number;
     corrigeable: boolean;
     annulee_le: string | null;
@@ -73,6 +75,7 @@ const fermer = { onSuccess: () => { action.value = null; } };
             </section>
 
             <LienBouton v-if="facture.reste_cents > 0" :href="`/hotel/encaisser?locataire=${facture.sejour}`" variante="principal" icone="argent">Encaisser</LienBouton>
+            <EnvoyerAuTuteur v-if="facture.tuteur" :tuteur="facture.tuteur" :pdf="`${adresse}/pdf`" :fichier="facture.fichier" />
             <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`${facture.fichier}.pdf`" :titre="facture.fichier" />
             <p v-if="facture.etat === 'annulee'" class="text-petit text-texte-secondaire">Ce PDF date d'avant l'annulation : il ne vaut plus.</p>
 

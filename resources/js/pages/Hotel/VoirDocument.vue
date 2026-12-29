@@ -3,13 +3,15 @@
 // bouton dans l'application installée sur un iPhone.
 import { onMounted, ref, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
+import EnvoyerAuTuteur from '@/components/hotel/EnvoyerAuTuteur.vue';
 import Button from '@/components/ui/Button.vue';
 import Icone from '@/components/ui/Icone.vue';
 import { chargerPdf, usePartage } from '@/composables/usePartage';
 import HotelLayout from '@/layouts/HotelLayout.vue';
+import type { TuteurFacture } from '@/types/hotel';
 import { dessinerPdf } from '@/utils/pdf';
 
-const props = defineProps<{ titre: string; adresse: string; fichier: string | null; retour: string }>();
+const props = defineProps<{ titre: string; adresse: string; fichier: string | null; retour: string; tuteur: TuteurFacture | null }>();
 
 const { partage, enCours, erreur: envoiRate, envoyer } = usePartage();
 const pdf = ref<Blob | null>(null);
@@ -72,7 +74,8 @@ onMounted(() => {
 
             <Button v-if="etat === 'pret'" :variant="fichier === null ? 'primary' : 'secondary'" :aria-pressed="grand" @click="grand = !grand">{{ grand ? 'Réduire' : 'Voir en grand' }}</Button>
             <template v-if="fichier !== null && pdf !== null">
-                <Button v-if="partage" :loading="enCours" @click="envoyer(pdf, `${fichier}.pdf`, fichier)">
+                <EnvoyerAuTuteur v-if="tuteur" :tuteur="tuteur" :pdf="pdf" :fichier="fichier" />
+                <Button v-if="partage" :variant="tuteur ? 'secondary' : 'primary'" :loading="enCours" @click="envoyer(pdf, `${fichier}.pdf`, fichier)">
                     <template #icone><Icone nom="envoyer" /></template>
                     Envoyer ou imprimer
                 </Button>

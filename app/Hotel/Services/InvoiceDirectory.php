@@ -58,6 +58,7 @@ class InvoiceDirectory
             ...$this->tenants->invoiceRow($invoice),
             'sejour' => $invoice->stay_id,
             'fichier' => $invoice->fileTitle(),
+            'tuteur' => $invoice->guardianToSend(),
             'present' => $invoice->stay->status === StayStatus::Active,
             'prenom' => $invoice->stay->person->first_name,
             'libelle' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Montant' : 'Loyer',

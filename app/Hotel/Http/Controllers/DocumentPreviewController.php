@@ -21,7 +21,7 @@ class DocumentPreviewController
     {
         Gate::authorize('view', $invoice);
 
-        return $this->page("Facture {$invoice->number}", route('hotel.factures.pdf', $invoice, false), $invoice->fileTitle(), route('hotel.factures.show', $invoice, false));
+        return $this->page("Facture {$invoice->number}", route('hotel.factures.pdf', $invoice, false), $invoice->fileTitle(), route('hotel.factures.show', $invoice, false), $invoice->guardianToSend());
     }
 
     public function receipt(Payment $payment): Response
@@ -54,9 +54,13 @@ class DocumentPreviewController
         return $this->page('Papier signé', route('hotel.etat_lieux.photos.show', [$inspection, $document], false), null, route('hotel.etat_lieux.show', $inspection, false));
     }
 
-    /** $fichier : nom du PDF envoyé, sans extension. Vide : c'est une photo, qui ne s'envoie pas. */
-    private function page(string $titre, string $adresse, ?string $fichier, string $retour): Response
+    /**
+     * $fichier : nom du PDF envoyé, sans extension. Vide : c'est une photo, qui ne s'envoie pas.
+     *
+     * @param  array{nom: string, adresses: list<string>, sejour: int}|null  $tuteur
+     */
+    private function page(string $titre, string $adresse, ?string $fichier, string $retour, ?array $tuteur = null): Response
     {
-        return Inertia::render('Hotel/VoirDocument', ['titre' => $titre, 'adresse' => $adresse, 'fichier' => $fichier, 'retour' => $retour]);
+        return Inertia::render('Hotel/VoirDocument', ['titre' => $titre, 'adresse' => $adresse, 'fichier' => $fichier, 'retour' => $retour, 'tuteur' => $tuteur]);
     }
 }

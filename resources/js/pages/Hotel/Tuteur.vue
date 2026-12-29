@@ -52,7 +52,7 @@ function reprendre(connu: Tuteur): void {
                 <Button v-if="form.adresses.length < 6" variant="secondary" @click="form.adresses.push({ nom: '', email: '' })">Ajouter une adresse</Button>
             </fieldset>
 
-            <p class="flex gap-2.5 rounded-2xl bg-info-fond px-4 py-3.5 text-info"><Icone nom="info" :taille="24" /><span>L'appli n'envoie encore aucun e-mail : elle garde ces adresses pour bientôt.</span></p>
+            <p class="flex gap-2.5 rounded-2xl bg-info-fond px-4 py-3.5 text-info"><Icone nom="info" :taille="24" /><span>Sur chaque facture, le bouton « Envoyer au tuteur » copie ces adresses. La facture reste au nom de {{ locataire }}.</span></p>
             <Button type="submit" size="lg" :loading="form.processing"><template #icone><Icone nom="coche" /></template>Enregistrer</Button>
         </form>
     </HotelLayout>

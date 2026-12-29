@@ -1,6 +1,7 @@
 <?php
 
 use App\Hotel\Actions\CheckOut;
+use App\Hotel\Actions\SetGuardian;
 use App\Hotel\Actions\StartInspection;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PayerKind;
@@ -30,6 +31,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     // Nom long, retard et versement CAF : les lignes les plus chargées
     travelTo(now()->subDays(40));
     $stay = entrer(123_456, room: Room::firstWhere('number', '10'), caf: CafStatus::PaidToHotel, person: Person::factory()->create(['first_name' => 'Marie-Antoinette', 'last_name' => 'Delagrandmaison-Dupont']));
+    app(SetGuardian::class)->handle($stay, 'Union départementale des associations familiales', null, [['nom' => 'Mandataire', 'email' => 'marie-antoinette.delagrandmaison@association-tutelaire-fictive.test']]);
     travelBack();
     artisan('hotel:factures');
     payer($stay, 12_345, PayerKind::Caf);

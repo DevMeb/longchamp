@@ -10,12 +10,8 @@
 @endsection
 
 @section('contenu')
-    <table class="deux">
-        <tr>
-            <td><strong>Locataire</strong><br>{{ $locataire }}<br>{{ $chambre }}</td>
-            <td>@if ($copie_a ?? null) <strong>Copie à</strong><br>{{ $copie_a }} @endif</td>
-        </tr>
-    </table>
+    {{-- Au nom du locataire seul : le tuteur n'est pas mentionné (décision du 29/12/2026) --}}
+    <p><strong>Locataire</strong><br>{{ $locataire }}<br>{{ $chambre }}</p>
 
     <table class="cases">
         <tr><th>Description</th><th class="montant">Montant</th></tr>
