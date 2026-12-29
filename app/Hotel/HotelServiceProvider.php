@@ -6,6 +6,7 @@ use App\Hotel\Console\CreateDueInvoicesCommand;
 use App\Hotel\Console\GenerateAlertsCommand;
 use App\Hotel\Console\ImportRoomsCommand;
 use App\Hotel\Console\ReissueInvoicesCommand;
+use App\Hotel\Console\RenameRoomsCommand;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Invoice;
@@ -60,7 +61,7 @@ class HotelServiceProvider extends ServiceProvider
             ->group(base_path('routes/hotel.php'));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportRoomsCommand::class, CreateDueInvoicesCommand::class, GenerateAlertsCommand::class, ReissueInvoicesCommand::class]);
+            $this->commands([ImportRoomsCommand::class, CreateDueInvoicesCommand::class, GenerateAlertsCommand::class, ReissueInvoicesCommand::class, RenameRoomsCommand::class]);
             // Après minuit à Paris ; en cas d'échec, l'accueil rattrape à la première ouverture
             $this->app->booted(function (): void {
                 $echec = fn (string $tache) => fn () => $this->app->make(ReportFailure::class)->handle("tâche de nuit en échec ({$tache})");

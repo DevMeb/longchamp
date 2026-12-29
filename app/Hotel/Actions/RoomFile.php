@@ -21,6 +21,9 @@ class RoomFile
 {
     public const array COLONNES = ['numero', 'zone', 'equipement', 'prix_seul', 'prix_deux'];
 
+    /** Numéro de chambre accepté, ici et par RenameRooms. */
+    public const string NUMERO = '/^[\pL\d][\pL\d ]{0,9}$/u';
+
     private const array EQUIPEMENTS = ['wc', 'partage', 'aucun'];
 
     /** @return array{lignes: list<LigneChambre>, erreurs: list<string>} */
@@ -60,7 +63,7 @@ class RoomFile
             $deux = $deuxTexte === '' ? null : Money::parse($deuxTexte);
 
             $problemes = array_keys(array_filter([
-                "numéro « {$numero} » vide ou incorrect (lettres, chiffres, espaces, 10 caractères au plus)" => preg_match('/^[\pL\d][\pL\d ]{0,9}$/u', $numero) !== 1,
+                "numéro « {$numero} » vide ou incorrect (lettres, chiffres, espaces, 10 caractères au plus)" => preg_match(self::NUMERO, $numero) !== 1,
                 "numéro « {$numero} » présent deux fois" => isset($vus[$numero]),
                 "zone « {$zoneTexte} » inconnue (".implode(', ', array_column(ZoneCode::cases(), 'value')).')' => $zone === null,
                 "équipement « {$equipement} » inconnu (".implode(', ', self::EQUIPEMENTS).')' => ! in_array($equipement, self::EQUIPEMENTS, true),

@@ -134,6 +134,12 @@ Attendu : `Chambres enregistrées : 15.`
 
 Puis supprimer le fichier du serveur : `rm ~/chambres.csv`
 
+**Changer un numéro**, même si la chambre est louée (dans l'ordre : `1=RDC` libère le 1 pour `2=1`). Les factures du locataire présent prennent le nouveau numéro, l'ancien PDF est gardé. Sans `--enregistrer` : contrôle seul.
+
+```bash
+docker exec -u www-data lgc_app php artisan chambres:renommer 1=RDC 2=1
+```
+
 ## 5. Sauvegarde de nuit (base et documents, 14 jours)
 
 ```bash

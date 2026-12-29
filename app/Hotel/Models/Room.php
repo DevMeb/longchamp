@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Chambre. Numéro, zone et équipements sont fixes (commande chambres:saisir) ; le patron ne change
+ * Chambre. Zone et équipements sont fixes (commande chambres:saisir), le numéro se change par chambres:renommer ; le patron ne change
  * que le prix proposé, qui ne touche jamais le loyer d'un occupant (il appartient au séjour).
  * Libre ou occupée : toujours déduit des séjours, jamais stocké.
  */
