@@ -32,11 +32,11 @@ function remarque(ligne: FicheLocataire['etat_des_lieux']['liste'][number]): str
         </Link>
         <!-- « Déjà là », changement de chambre : possible, sans rappel en haut de la fiche -->
         <CarteEtatDesLieux v-if="!locataire.etat_des_lieux.rappeler" :sejour="locataire.id" :etape="locataire.etat_des_lieux.etape" />
-        <a v-for="paiement in recus" :key="paiement.id" :href="`/hotel/paiements/${paiement.id}/recu`" target="_blank" rel="noopener" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-bordure px-3 py-2">
+        <Link v-for="paiement in recus" :key="paiement.id" :href="`/hotel/paiements/${paiement.id}/recu/voir`" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-bordure px-3 py-2">
             <span class="flex flex-col"><strong>Reçu {{ paiement.recu }}</strong><span class="text-petit text-texte-secondaire">{{ euros(paiement.cents) }} · {{ paiement.date }}</span></span>
             <strong v-if="paiement.annule" class="text-petit text-retard">Annulé</strong>
-        </a>
-        <a v-if="locataire.identite" :href="`/hotel/locataires/${locataire.id}/identite`" target="_blank" rel="noopener" class="flex min-h-15 items-center rounded-xl border-2 border-bordure px-3 py-2 font-bold">Pièce d'identité</a>
+        </Link>
+        <Link v-if="locataire.identite" :href="`/hotel/locataires/${locataire.id}/identite/voir`" class="flex min-h-15 items-center rounded-xl border-2 border-bordure px-3 py-2 font-bold">Pièce d'identité</Link>
         <p v-if="recus.length === 0 && etatsDesLieux.length === 0 && !locataire.identite">Aucun document pour l'instant.</p>
     </Volet>
 </template>

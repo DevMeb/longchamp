@@ -1,0 +1,37 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+
+use function Pest\Laravel\actingAs;
+
+// Retour du patron du 29/12/2026 : bloqué dans le PDF, sans retour, dans l'application installée.
+
+uses(RefreshDatabase::class);
+
+it('affiche le PDF dans l’application, l’agrandit, puis revient à la facture, deux fois de suite', function (string $appareil) {
+    Storage::fake('local');
+    etablissementFictif();
+    $facture = entrer()->invoices()->sole();
+    actingAs(User::factory()->patron()->create());
+
+    $page = ouvrir("/hotel/factures/{$facture->id}", $appareil);
+    foreach ([1, 2] as $fois) {
+        $page->click('Voir le PDF')->assertPathIs("/hotel/factures/{$facture->id}/pdf/voir")->assertSee('Voir en grand')->assertVisible('canvas[role="img"]');
+        // Une page vraiment dessinée : ni blanche, ni vide
+        expect($page->script('(() => { const c = document.querySelector("canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] < 100) n++; } return n > 5000; })()'))->toBeTrue();
+        $page->click('Voir en grand')->assertSee('Réduire')->click('Retour')->assertPathIs("/hotel/factures/{$facture->id}")->assertSee('Voir le PDF');
+    }
+    $page->assertNoJavaScriptErrors();
+})->with('appareils');
+
+it('propose de réessayer quand le PDF n’arrive pas', function () {
+    Storage::fake('local');
+    etablissementFictif();
+    $facture = entrer()->invoices()->sole();
+    Storage::disk('local')->put($facture->documents()->sole()->path, 'abîmé');
+    actingAs(User::factory()->patron()->create());
+
+    ouvrir("/hotel/factures/{$facture->id}/pdf/voir", 'mobile')->assertSee('ne s\'affiche pas')->assertSee('Réessayer')->assertSee('Retour');
+});

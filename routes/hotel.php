@@ -6,6 +6,7 @@ use App\Hotel\Http\Controllers\CheckInController;
 use App\Hotel\Http\Controllers\CheckOutController;
 use App\Hotel\Http\Controllers\CorrectTenantController;
 use App\Hotel\Http\Controllers\DocumentController;
+use App\Hotel\Http\Controllers\DocumentPreviewController;
 use App\Hotel\Http\Controllers\GuardianController;
 use App\Hotel\Http\Controllers\HomeController;
 use App\Hotel\Http\Controllers\InspectionController;
@@ -39,6 +40,7 @@ Route::get('/caf', [PaymentController::class, 'createCaf'])->name('caf');
 Route::get('/paiements/{payment}', [PaymentController::class, 'show'])->name('paiements.show');
 Route::post('/paiements/{payment}/annuler', [PaymentController::class, 'cancel'])->name('paiements.annuler');
 Route::get('/paiements/{payment}/recu', [DocumentController::class, 'receipt'])->name('paiements.recu');
+Route::get('/paiements/{payment}/recu/voir', [DocumentPreviewController::class, 'receipt'])->name('paiements.recu.voir');
 Route::post('/remboursements/{refund}/annuler', [OverpaymentController::class, 'cancelRefund'])->name('remboursements.annuler');
 
 Route::get('/factures', [InvoiceController::class, 'index'])->name('factures.index');
@@ -47,6 +49,7 @@ Route::put('/factures/{invoice}', [InvoiceController::class, 'update'])->name('f
 Route::post('/factures/{invoice}/annuler', [InvoiceController::class, 'cancel'])->name('factures.annuler');
 Route::post('/factures/{invoice}/refaire', [InvoiceController::class, 'redo'])->name('factures.refaire');
 Route::get('/factures/{invoice}/pdf', [DocumentController::class, 'invoice'])->name('factures.pdf');
+Route::get('/factures/{invoice}/pdf/voir', [DocumentPreviewController::class, 'invoice'])->name('factures.pdf.voir');
 
 Route::post('/locataires/{stay}/etat-des-lieux', [InspectionController::class, 'store'])->name('etat_lieux.store');
 Route::prefix('etats-des-lieux/{inspection}')->name('etat_lieux.')->group(function () {
@@ -55,8 +58,10 @@ Route::prefix('etats-des-lieux/{inspection}')->name('etat_lieux.')->group(functi
     Route::put('/elements/{item}', [InspectionController::class, 'updateItem'])->scopeBindings()->name('element');
     Route::post('/elements/{item}/photos', [InspectionPhotoController::class, 'store'])->scopeBindings()->name('photos.store');
     Route::get('/photos/{document}', [DocumentController::class, 'inspectionPhoto'])->name('photos.show');
+    Route::get('/photos/{document}/voir', [DocumentPreviewController::class, 'inspectionPhoto'])->name('photos.voir');
     Route::delete('/photos/{document}', [InspectionPhotoController::class, 'destroy'])->name('photos.destroy');
     Route::get('/pdf', [DocumentController::class, 'inspection'])->name('pdf');
+    Route::get('/pdf/voir', [DocumentPreviewController::class, 'inspection'])->name('pdf.voir');
     Route::post('/terminer', [InspectionController::class, 'finish'])->name('terminer');
     Route::post('/papier', [InspectionController::class, 'page'])->name('papier');
     Route::post('/refaire', [InspectionController::class, 'redo'])->name('refaire');
@@ -66,6 +71,7 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::get('/', [TenantController::class, 'index'])->name('index');
     Route::get('/{stay}', [TenantController::class, 'show'])->name('show');
     Route::get('/{stay}/identite', [DocumentController::class, 'identity'])->name('identite');
+    Route::get('/{stay}/identite/voir', [DocumentPreviewController::class, 'identity'])->name('identite.voir');
     Route::post('/{stay}/paiements', [PaymentController::class, 'store'])->name('paiements.store');
     Route::post('/{stay}/trop-percu', [OverpaymentController::class, 'store'])->name('trop_percu');
     Route::get('/{stay}/sortir', [CheckOutController::class, 'create'])->name('sortir.create');

@@ -115,7 +115,7 @@ it('note un versement CAF, choisit le trop-perçu, annule et refait une facture'
         ->press('Refaire la facture')
         ->assertSee('Facture refaite')
         // L'écran est resté le même : ses liens doivent suivre la nouvelle facture
-        ->assertVisible('a[href="/hotel/factures/'.($facture->id + 1).'/pdf"]')
+        ->assertVisible('a[href="/hotel/factures/'.($facture->id + 1).'/pdf/voir"]')
         ->assertSee('Payée')
         ->assertNoJavaScriptErrors();
 })->with('appareils');

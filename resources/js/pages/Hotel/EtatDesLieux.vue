@@ -2,7 +2,7 @@
 // Maquette : DocEtatDesLieux. Trois temps : la saisie (enregistrée à chaque appui), le résumé relu avec le
 // locataire, la signature. Terminé, l'écran ne fait plus que montrer le PDF.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import ElementEtat from '@/components/hotel/ElementEtat.vue';
 import { etatsElement } from '@/components/hotel/etatsElement';
 import Button from '@/components/ui/Button.vue';
@@ -189,7 +189,7 @@ function recommencer(): void {
             <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`etat-des-lieux-${etat_des_lieux.id}.pdf`" titre="État des lieux">{{ etat_des_lieux.etape === 'papier' ? 'Ouvrir pour imprimer' : 'Voir le PDF' }}</DocumentActions>
 
             <template v-if="etat_des_lieux.mode === 'paper'">
-                <a v-for="(photo, rang) in etat_des_lieux.pages" :key="photo" :href="`${adresse}/photos/${photo}`" target="_blank" rel="noopener" class="flex min-h-15 items-center rounded-xl border-2 border-bordure bg-white px-4 font-bold">Papier signé, page {{ rang + 1 }}</a>
+                <Link v-for="(photo, rang) in etat_des_lieux.pages" :key="photo" :href="`${adresse}/photos/${photo}/voir`" class="flex min-h-15 items-center rounded-xl border-2 border-bordure bg-white px-4 font-bold">Papier signé, page {{ rang + 1 }}</Link>
                 <label v-if="!etat_des_lieux.remplace && etat_des_lieux.pages.length < 5" class="flex min-h-18 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-anthracite px-4 text-center text-xl font-bold text-white hover:bg-anthracite-fonce has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-caf">
                     <Icone nom="photo" />
                     <span>{{ page.processing ? 'Envoi de la photo…' : etat_des_lieux.pages.length === 0 ? 'Prendre en photo le papier signé' : 'Ajouter une page' }}</span>
