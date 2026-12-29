@@ -15,7 +15,7 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - **jamais de seeder en production** : `deploy.sh` n'en lance pas, `db:seed` y est interdit (`AppServiceProvider`), `DatabaseSeeder` refuse de tourner (`ProductionTest`) ;
   - **aucune donnée réelle** dans le code, les seeders, les tests, les captures ou les rapports ;
   - comptes : `php artisan compte:definir` (mot de passe demandé au clavier, 14 caractères au moins), jamais dans le `.env` ; rôles et permissions : `config/roles.php`, appliqués par `roles:synchroniser` à chaque déploiement ;
-  - chambres : `php artisan chambres:saisir` (CSV fourni par Mehdi, hors du dépôt ; contrôle seul sans `--enregistrer`) ; ensuite seul le prix proposé change ;
+  - chambres : `php artisan chambres:saisir` (CSV fourni par Mehdi, hors du dépôt ; contrôle seul sans `--enregistrer`) ; ensuite seul le prix proposé change, et le numéro par `chambres:renommer 1=RDC 2=1` (même louée ; les factures du locataire présent suivent) ;
   - une chambre est occupée si une ligne `hotel_stay_rooms` est ouverte : toute action qui termine ou annule un séjour ferme cette ligne dans la même transaction (`to_date` = jour du départ, jamais dans le futur) ;
   - jamais de téléphone, d'e-mail ni de notes dans le journal (la purge RGPD ne les y trouverait pas) ;
   - dates de la base comparées à `HotelCalendar::today()`, jamais à `now()` (décalage d'un jour avec Paris) ;

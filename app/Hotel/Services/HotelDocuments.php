@@ -231,7 +231,8 @@ class HotelDocuments
         return $caution === null ? null : Money::formatFull($caution->amount_cents);
     }
 
-    private function roomOn(Invoice $invoice): string
+    /** « Chambre 4 · 1er étage » : la chambre occupée au début de la période. */
+    public function roomOn(Invoice $invoice): string
     {
         $occupations = $invoice->stay->occupations()->with('room.zone')->orderBy('from_date')->orderBy('id')->get();
         $occupation = $occupations->last(fn (StayRoom $ligne): bool => $ligne->from_date->lte($invoice->period_start)) ?? $occupations->first();
