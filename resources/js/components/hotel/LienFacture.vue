@@ -11,7 +11,7 @@ const props = defineProps<{ facture: LigneFacture; parPeriode?: boolean }>();
 const detail = computed(() => {
     const f = props.facture;
     if (f.etat === 'payee' || f.etat === 'annulee') {
-        return `${euros(f.total_cents)} · ${f.periode ?? f.echeance}`;
+        return props.parPeriode ? `${euros(f.total_cents)} · ${f.periode ?? f.echeance}` : euros(f.total_cents);
     }
     if (f.reste_cents < f.total_cents) {
         return `Reste ${euros(f.reste_cents)}${f.caf_cents > 0 ? ` · la CAF a versé ${euros(f.caf_cents)}` : ''}`;
@@ -26,6 +26,7 @@ const detail = computed(() => {
         <span v-if="!parPeriode" class="flex min-h-12 min-w-12 flex-none items-center justify-center rounded-xl bg-texte px-1.5 text-xl font-bold text-white"><span class="sr-only">Chambre </span>{{ facture.chambre ?? '–' }}</span>
         <span class="flex min-w-0 flex-1 flex-col">
             <span class="text-xl font-bold">{{ parPeriode ? facture.titre : facture.nom }}</span>
+            <span v-if="!parPeriode" class="text-petit">{{ facture.sorte }}</span>
             <span class="text-petit text-texte-secondaire">{{ detail }}</span>
         </span>
         <span class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="etatsFacture[facture.etat].classes">{{ etatsFacture[facture.etat].texte }}</span>

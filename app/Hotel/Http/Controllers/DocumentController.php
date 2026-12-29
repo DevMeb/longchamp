@@ -21,7 +21,7 @@ class DocumentController
     {
         Gate::authorize('view', $invoice);
 
-        return $this->send($this->documents->invoice($invoice), "facture-{$invoice->number}.pdf");
+        return $this->send($this->documents->invoice($invoice), "{$invoice->fileTitle()}.pdf");
     }
 
     public function receipt(Payment $payment): Response

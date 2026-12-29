@@ -35,7 +35,7 @@ class DefineEstablishmentCommand extends Command
             $images[$champ] = [$fichier, "etablissement/{$option}".image_type_to_extension($type)];
         }
 
-        $champs = [...Establishment::OBLIGATOIRES, 'rcs' => 'RCS (ville et numéro)', 'bic' => 'BIC', 'phone' => 'Téléphones', 'email' => 'E-mail'];
+        $champs = [...Establishment::OBLIGATOIRES, 'rcs' => 'RCS (ville et numéro)', 'bic' => 'BIC', 'bank_name' => 'Banque', 'phone' => 'Téléphones', 'email' => 'E-mail'];
         foreach ($champs as $champ => $libelle) {
             $valeur = trim((string) $this->ask($libelle, $reglages->getAttribute($champ)));
             $erreur = match ($champ) {
@@ -52,10 +52,15 @@ class DefineEstablishmentCommand extends Command
         }
         foreach ($images as $champ => [$fichier, $chemin]) {
             Storage::disk('local')->put($chemin, (string) file_get_contents($fichier));
+            $this->giveToApplication($chemin);
             $reglages->setAttribute($champ, $chemin);
         }
         $reglages->save();
 
+        $numeroRcs = (string) preg_replace('/\D/', '', (string) $reglages->rcs);
+        if ($numeroRcs !== '' && $reglages->siren() !== '' && $numeroRcs !== $reglages->siren()) {
+            $this->warn('Le numéro du RCS et le SIRET ne correspondent pas : les documents impriment les 9 premiers chiffres du SIRET.');
+        }
         if ($reglages->missing() !== []) {
             $this->warn('Il manque encore : '.implode(', ', $reglages->missing()).'.');
 
@@ -64,6 +69,20 @@ class DefineEstablishmentCommand extends Command
         $this->info('Informations de l’hôtel enregistrées.');
 
         return self::SUCCESS;
+    }
+
+    /** Lancée en root dans le container, la commande créerait des images illisibles pour l'application. */
+    private function giveToApplication(string $chemin): void
+    {
+        if (posix_geteuid() !== 0) {
+            return;
+        }
+        $disque = Storage::disk('local');
+        $racine = $disque->path('');
+        foreach ([dirname($chemin), $chemin] as $element) {
+            chown($disque->path($element), (int) fileowner($racine));
+            chgrp($disque->path($element), (int) filegroup($racine));
+        }
     }
 
     private function compact(string $texte): string

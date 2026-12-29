@@ -85,12 +85,23 @@ Imprimées sur les factures et les reçus. À saisir **avant la première factur
 docker exec -it lgc_app php artisan etablissement:definir
 ```
 
-Demandés : raison sociale, nom commercial, adresse, SIRET (14 chiffres), IBAN (clé vérifiée), mention TVA, puis RCS, BIC, téléphones et e-mail (facultatifs). Attendu : `Informations de l'hôtel enregistrées.` La mention TVA est à confirmer avec le comptable. Pour la signature et le cachet (PNG ou JPEG), les copier d'abord dans le container, puis relancer avec les options (Entrée garde les valeurs déjà saisies) :
+Demandés : raison sociale, nom commercial, adresse, SIRET (14 chiffres), IBAN (clé vérifiée), mention TVA, puis RCS, BIC, banque, téléphones et e-mail (facultatifs). Les documents impriment « RCS VILLE » et les 9 premiers chiffres du SIRET (SIREN). Attendu : `Informations de l'hôtel enregistrées.` La mention TVA est à confirmer avec le comptable. Pour la signature et le cachet (PNG ou JPEG), les copier d'abord dans le container, puis relancer avec les options (Entrée garde les valeurs déjà saisies) :
 
 ```bash
 docker cp ~/signature.png lgc_app:/tmp/signature.png && docker cp ~/cachet.png lgc_app:/tmp/cachet.png
 docker exec -it lgc_app php artisan etablissement:definir --signature=/tmp/signature.png --cachet=/tmp/cachet.png
 docker exec lgc_app chown -R www-data:www-data storage/app/private && rm ~/signature.png ~/cachet.png
+```
+
+Une image enregistrée mais illisible par l'application bloque les PDF, avec une erreur dans les journaux : jamais de facture sans cachet en silence (constaté le 29/12/2026).
+
+### Rééditer les factures à l'ancien format
+
+Une seule fois, après la mise en ligne du cumul et du RIB : même numéro, montants du jour, ancien PDF gardé. La première commande contrôle sans rien enregistrer. Relançable sans doublon.
+
+```bash
+docker exec -u www-data lgc_app php artisan hotel:factures-reediter
+docker exec -u www-data lgc_app php artisan hotel:factures-reediter --enregistrer
 ```
 
 ### Saisie des chambres

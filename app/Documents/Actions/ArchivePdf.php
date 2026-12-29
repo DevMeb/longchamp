@@ -12,7 +12,8 @@ use RuntimeException;
 
 /**
  * Produit un PDF et l'archive. Une version existante n'est jamais remplacée (index unique). Refuse tant que
- * l'en-tête obligatoire manque : un document émis sans SIRET le resterait pour toujours.
+ * l'en-tête obligatoire manque, ou que la signature ou le cachet enregistrés sont illisibles : un document émis
+ * sans eux le resterait pour toujours.
  */
 class ArchivePdf
 {
@@ -27,8 +28,8 @@ class ArchivePdf
         $contenu = Pdf::loadView($vue, [
             ...$donnees,
             'etablissement' => $etablissement,
-            'signature' => $this->image($etablissement->signature_path),
-            'cachet' => $this->image($etablissement->stamp_path),
+            'signature' => $this->image('signature', $etablissement->signature_path),
+            'cachet' => $this->image('cachet', $etablissement->stamp_path),
         ])->output();
 
         // Partie aléatoire : le nom d'un fichier ne se devine pas depuis le numéro
@@ -50,13 +51,13 @@ class ArchivePdf
     }
 
     /** Image intégrée au PDF (aucun accès au disque ni au réseau par DomPDF). */
-    private function image(?string $chemin): ?string
+    private function image(string $nom, ?string $chemin): ?string
     {
-        $contenu = $chemin === null ? null : Storage::disk('local')->get($chemin);
-        if ($contenu === null) {
+        if ($chemin === null) {
             return null;
         }
+        $contenu = Storage::disk('local')->get($chemin) ?? throw new RuntimeException("PDF impossible, image illisible : {$nom} (droits du fichier, ou etablissement:definir).");
 
-        return 'data:'.(str_ends_with((string) $chemin, '.png') ? 'image/png' : 'image/jpeg').';base64,'.base64_encode($contenu);
+        return 'data:'.(str_ends_with($chemin, '.png') ? 'image/png' : 'image/jpeg').';base64,'.base64_encode($contenu);
     }
 }

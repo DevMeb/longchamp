@@ -8,10 +8,14 @@ import Onglets from '@/components/ui/Onglets.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { LigneFacture } from '@/types/hotel';
 
-const props = defineProps<{ mois: string; precedent: string; suivant: string; pas_payees: (LigneFacture & { ancienne: boolean })[]; payees: LigneFacture[]; annulees: LigneFacture[] }>();
+type LigneDuMois = LigneFacture & { ancienne: boolean; a_venir: boolean };
+
+const props = defineProps<{ mois: string; precedent: string; suivant: string; pas_payees: LigneDuMois[]; payees: LigneDuMois[]; annulees: LigneDuMois[] }>();
 
 const onglet = ref<'pas_payees' | 'payees' | 'annulees'>('pas_payees');
-const liste = computed(() => props[onglet.value]);
+const liste = computed(() => props[onglet.value].filter((f) => !f.a_venir));
+// Mois en cours seulement : les loyers des premiers jours du mois suivant, déjà créés
+const aVenir = computed(() => props[onglet.value].filter((f) => f.a_venir));
 const vide = { pas_payees: 'Tout est payé.', payees: 'Aucune facture payée ce mois-ci.', annulees: 'Aucune facture annulée.' };
 </script>
 
@@ -34,10 +38,16 @@ const vide = { pas_payees: 'Tout est payé.', payees: 'Aucune facture payée ce 
         <p class="my-4 flex gap-2.5 rounded-2xl bg-info-fond px-4 py-3 text-petit text-info"><Icone nom="info" :taille="24" /><span>Les factures se créent toutes seules, quelques jours avant la date de paiement. Le loyer se paie d'avance.</span></p>
 
         <h2 v-if="onglet === 'annulees'" class="mb-2.5 text-xl font-bold">Factures annulées</h2>
-        <p v-if="liste.length === 0" class="rounded-2xl border-2 border-bordure bg-white p-5">{{ vide[onglet] }}</p>
-        <ul v-else class="flex flex-col gap-2.5">
+        <p v-if="liste.length + aVenir.length === 0" class="rounded-2xl border-2 border-bordure bg-white p-5">{{ vide[onglet] }}</p>
+        <ul v-if="liste.length > 0" class="flex flex-col gap-2.5">
             <li v-for="facture in liste" :key="facture.id"><LienFacture :facture="facture" /></li>
         </ul>
+        <section v-if="aVenir.length > 0" aria-labelledby="a-venir" class="mt-6">
+            <h2 id="a-venir" class="mb-2.5 text-xl font-bold">À venir</h2>
+            <ul class="flex flex-col gap-2.5">
+                <li v-for="facture in aVenir" :key="facture.id"><LienFacture :facture="facture" /></li>
+            </ul>
+        </section>
 
         <button v-if="annulees.length > 0 && onglet !== 'annulees'" type="button" class="mt-4 min-h-12 rounded-xl font-bold underline underline-offset-4" @click="onglet = 'annulees'">Voir les factures annulées ({{ annulees.length }})</button>
     </HotelLayout>

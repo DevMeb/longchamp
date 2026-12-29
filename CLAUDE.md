@@ -31,6 +31,7 @@ Conventions techniques communes à tous les projets DevMeb. Les règles généra
   - nouvelle tâche planifiée : toujours `->onFailure()` vers `ReportFailure`, sans donnée de l'hôtel dans le message ;
   - numéro de facture : année du **début de la période** ; un numéro se prend dans la transaction de la pièce (`TakeNextNumber`) ; après l'avoir modifié, lancer `tests/Manual/numerotation-simultanee.php` ;
   - un PDF émis n'est jamais réécrit : une correction crée une version ; son contenu est figé dans `print_data` au moment de l'émission ;
+  - facture : la dette des mois précédents est un **rappel** (`HotelDocuments::amountDue`), jamais une ligne (elle serait facturée deux fois) ; la part attendue de la CAF en est déduite ; nom du PDF et titre du partage : `Invoice::fileTitle()` ; doit tenir sur une page (`DocumentsHotelTest`) ;
   - montants en centimes, soldes calculés et jamais stockés ; dates du jour en `config('site.timezone')` (Paris), horodatages en UTC ;
   - le service worker (`public/sw.js`) ne met jamais en cache une page ou une donnée de l'application ;
   - chaque nouvel écran s'ajoute à `tests/Browser/AffichageTelephoneTest.php` (375 et 390 px sans défilement horizontal).

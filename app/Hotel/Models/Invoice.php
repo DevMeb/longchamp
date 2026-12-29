@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 /**
  * Facture. Son montant est la somme de ses lignes ; payé et reste dû se calculent, jamais stockés.
@@ -66,6 +67,24 @@ class Invoice extends Model
     protected function valid(Builder $query): void
     {
         $query->whereNull('cancelled_at');
+    }
+
+    /**
+     * « FACTURE MARTIN JANVIER 2027 » : nom du PDF et titre du partage. Sans accents ni apostrophes, que les
+     * en-têtes HTTP et certaines messageries abîment.
+     */
+    public function fileTitle(): string
+    {
+        $sorte = $this->kind === InvoiceKind::OpeningBalance ? ' reste du' : '';
+        $texte = "facture {$this->stay->person->last_name}{$sorte} {$this->period_start->locale('fr')->isoFormat('MMMM YYYY')}";
+
+        return trim((string) preg_replace('/[^A-Z0-9-]+/', ' ', strtoupper(Str::ascii($texte))));
+    }
+
+    /** « 2027-0004 MARTIN » : à écrire sur le virement, pour reconnaître qui a payé. */
+    public function transferReference(): string
+    {
+        return $this->number.' '.mb_strtoupper($this->stay->person->last_name);
     }
 
     public function total(): int
