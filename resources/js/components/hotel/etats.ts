@@ -18,7 +18,7 @@ export const etatsFacture: Record<EtatFacture, Etiquette> = {
     payee: { texte: 'Payée', classes: tons.ajour },
     a_payer: { texte: 'À payer', classes: tons.neutre },
     retard: { texte: 'En retard', classes: tons.retard },
-    caf: { texte: 'CAF', classes: tons.caf },
+    caf: { texte: 'CAF attendue', classes: tons.caf },
     annulee: { texte: 'Annulée', classes: tons.neutre },
 };
 
@@ -31,7 +31,7 @@ export function etatLocataire(locataire: Pick<LigneLocataire, 'retard_cents' | '
         return { texte: `CAF en retard ${euros(locataire.caf_retard_cents)}`, classes: tons.retard };
     }
     if (locataire.caf_cents > 0) {
-        return { texte: `CAF ${euros(locataire.caf_cents)}`, classes: tons.caf };
+        return { texte: `CAF attendue ${euros(locataire.caf_cents)}`, classes: tons.caf };
     }
 
     return { texte: locataire.parti ? 'Rien à payer' : 'À jour', classes: tons.ajour };

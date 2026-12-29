@@ -62,6 +62,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'versement CAF' => ['/hotel/caf?locataire={stay}', true],
     'paiement noté' => ['/hotel/paiements/{paiement}', true],
     'une facture' => ['/hotel/factures/{facture}', true],
+    'voir un PDF' => ['/hotel/factures/{facture}/pdf/voir', true],
     'un locataire' => ['/hotel/locataires/{stay}', true],
     'changer loyer' => ['/hotel/locataires/{stay}/loyer', true],
     'changer chambre' => ['/hotel/locataires/{stay}/chambre', true],

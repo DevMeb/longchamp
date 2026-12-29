@@ -28,10 +28,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable $billing_starts_on
  * @property CarbonImmutable|null $planned_end_date
  * @property CarbonImmutable|null $end_date
+ * @property CarbonImmutable|null $usual_caf_set_at
  */
 #[Table('hotel_stays')]
 #[UsePolicy(HotelPolicy::class)]
-#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'opening_caf_cents', 'opening_caf_due_cents', 'guardian_organization_id', 'submission_key'])]
+#[Fillable(['person_id', 'kind', 'status', 'start_date', 'billing_day', 'billing_starts_on', 'planned_end_date', 'end_date', 'opening_balance_cents', 'opening_caf_cents', 'opening_caf_due_cents', 'usual_caf_cents', 'usual_caf_set_at', 'guardian_organization_id', 'submission_key'])]
 #[UseFactory(StayFactory::class)]
 class Stay extends Model
 {
@@ -151,6 +152,7 @@ class Stay extends Model
             'billing_starts_on' => 'immutable_date',
             'planned_end_date' => 'immutable_date',
             'end_date' => 'immutable_date',
+            'usual_caf_set_at' => 'immutable_datetime',
         ];
     }
 }

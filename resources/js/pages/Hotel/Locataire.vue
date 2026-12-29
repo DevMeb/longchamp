@@ -120,10 +120,11 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                         <LigneValeur nom="La CAF verse d'habitude">{{ euros(locataire.loyer.caf_habituel_cents) }}</LigneValeur>
                         <LigneValeur v-if="locataire.loyer.part_habituelle_cents !== null" :nom="`${locataire.prenom} paie d'habitude`">{{ euros(locataire.loyer.part_habituelle_cents) }}</LigneValeur>
                     </template>
+                    <LienBouton v-if="!locataire.parti && locataire.caf === 'paid_to_hotel'" :href="`/hotel/locataires/${locataire.id}/caf`" icone="modifier">{{ locataire.loyer.caf_habituel_cents === null ? 'Écrire ce que la CAF verse' : 'Changer le montant de la CAF' }}</LienBouton>
                     <LigneValeur nom="Caution">{{ texteCaution }}</LigneValeur>
                     <p v-if="locataire.caution?.motif" class="text-petit text-texte-secondaire">Part gardée : {{ locataire.caution.motif }}</p>
                     <button v-if="locataire.caution?.choix" type="button" :disabled="enCours" class="min-h-12 self-start rounded-xl font-bold text-retard underline underline-offset-4" @click="envoyer(`/hotel/locataires/${locataire.id}/caution/annuler`)">Caution réglée par erreur : l'annuler</button>
-                    <p class="text-petit text-texte-secondaire">Paie le {{ locataire.loyer.jour }} de chaque mois · {{ locataire.loyer.personnes }} {{ (locataire.loyer.personnes ?? 1) > 1 ? 'personnes' : 'personne' }} · dans l'hôtel depuis le {{ locataire.loyer.arrivee }}.<template v-if="locataire.loyer.caf_habituel_cents !== null"> « D'habitude » = dernier versement de la CAF.</template></p>
+                    <p class="text-petit text-texte-secondaire">Paie le {{ locataire.loyer.jour }} de chaque mois · {{ locataire.loyer.personnes }} {{ (locataire.loyer.personnes ?? 1) > 1 ? 'personnes' : 'personne' }} · dans l'hôtel depuis le {{ locataire.loyer.arrivee }}.<template v-if="locataire.loyer.caf_habituel_cents !== null"> « D'habitude » suit le dernier versement de la CAF, sauf si vous écrivez un autre montant.</template></p>
                 </Volet>
 
                 <Volet titre="Ses paiements" :detail="`${locataire.paiements.length} ${locataire.paiements.length > 1 ? 'paiements' : 'paiement'}`" icone="argent" groupe="fiche">

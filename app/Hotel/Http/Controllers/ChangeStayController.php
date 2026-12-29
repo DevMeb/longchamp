@@ -13,6 +13,7 @@ use App\Hotel\Models\Stay;
 use App\Hotel\Services\FrenchDates;
 use App\Hotel\Services\HotelCalendar;
 use App\Hotel\Services\RoomDirectory;
+use App\Hotel\Services\Standing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -31,7 +32,7 @@ class ChangeStayController
         Gate::authorize('update', $stay);
         abort_unless($stay->status === StayStatus::Active, 404);
         $today = HotelCalendar::today();
-        $stay->load('person', 'currentOccupation.room.zone', 'rents', 'cafStatuses');
+        $stay->load('person', 'currentOccupation.room.zone', ...Standing::RELATIONS);
         $prochaine = $this->changeRent->effectiveDate($stay);
         $loyer = $stay->rentOn($today) ?? $stay->rents->first();
 
@@ -45,6 +46,7 @@ class ChangeStayController
             'loyer_cents' => $loyer?->amount_cents,
             'personnes' => $loyer->occupants ?? 1,
             'caf' => $stay->cafStatusOn($today)->value,
+            'caf_habituel_cents' => $stay->usualCafAmount(),
             'chambre' => $stay->currentOccupation === null ? null : $this->rooms->describe($stay->currentOccupation->room),
             'libres' => $quoi === 'chambre' ? $this->rooms->free() : [],
         ]);
@@ -65,12 +67,14 @@ class ChangeStayController
         return $this->back($stay, "Maintenant dans la chambre {$room->number}. Nouveau loyer à partir du ".FrenchDates::full($debut).'.');
     }
 
+    /** Situation et montant habituel partent du même écran : tout ou rien. */
     public function caf(ChangeStayRequest $request, Stay $stay, ChangeCafStatus $changeCafStatus): RedirectResponse
     {
+        $situation = CafStatus::from((string) $request->validated('caf'));
         $debut = $request->day('date') ?? $this->changeRent->effectiveDate($stay);
-        $changeCafStatus->handle($stay, CafStatus::from((string) $request->validated('caf')), $debut);
+        $change = $changeCafStatus->handle($stay, $situation, $debut, filled($request->validated('montant')) ? $request->cents('montant') : null);
 
-        return $this->back($stay, 'Situation CAF enregistrée, à partir du '.FrenchDates::full($debut).'.');
+        return $this->back($stay, $change ? 'Situation CAF enregistrée, à partir du '.FrenchDates::full($debut).'.' : 'C’est noté.');
     }
 
     private function back(Stay $stay, string $message): RedirectResponse

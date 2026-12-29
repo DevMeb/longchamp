@@ -27,7 +27,7 @@ final readonly class CafSchedule
     private const float ECART = 0.15;
 
     private function __construct(
-        /** Montant « d'habitude », pour un mois : déduit du dernier versement, sinon donné à la reprise. */
+        /** Montant « d'habitude », pour un mois : le plus récent entre le dernier versement et celui écrit par le patron, sinon donné à la reprise. */
         public ?int $usual,
         /** @var list<array{invoice: Invoice, limit: CarbonImmutable, amount: int}> Mois sans versement, du plus ancien au plus récent */
         public array $unpaid,
@@ -39,7 +39,11 @@ final readonly class CafSchedule
         $habituel = $stay->opening_caf_cents;
 
         $versements = $stay->payments->filter(fn (Payment $payment): bool => $payment->cancelled_at === null && $payment->payer_kind === PayerKind::Caf);
+        $ecrit = $stay->usual_caf_cents;
         foreach ($versements as $versement) {
+            if ($ecrit !== null && self::arrivedAfter($versement, $stay->usual_caf_set_at)) {
+                [$habituel, $ecrit] = [$ecrit, null];
+            }
             $possibles = count(array_filter($attendus, fn (array $mois): bool => $mois['from']->lte($versement->received_on)));
             $loyer = (int) ($stay->rentOn($versement->received_on) ?? $stay->rents->first())?->amount_cents;
             $mois = max(1, min(self::monthsIn($versement->amount_cents, $habituel, $loyer, $possibles), $possibles));
@@ -49,9 +53,23 @@ final readonly class CafSchedule
             $habituel = $parMois <= $loyer ? $parMois : $habituel;
         }
 
+        $habituel = $ecrit ?? $habituel;
+
         return new self($habituel, array_map(fn (array $mois): array => [
             'invoice' => $mois['invoice'], 'limit' => $mois['limit'], 'amount' => $mois['amount'] ?? (int) $habituel,
         ], $attendus));
+    }
+
+    /** Versement reçu après le montant écrit par le patron ; le même jour, l'ordre de saisie décide. */
+    private static function arrivedAfter(Payment $versement, ?CarbonImmutable $ecritLe): bool
+    {
+        if ($ecritLe === null) {
+            return true;
+        }
+        $jour = $ecritLe->setTimezone(config('site.timezone'))->toDateString();
+        $recu = $versement->received_on->toDateString();
+
+        return $recu > $jour || ($recu === $jour && $versement->created_at?->gte($ecritLe) === true);
     }
 
     /** Combien de mois paie ce versement ? Un rappel est un multiple du montant d'habitude, ou dépasse le loyer. */
