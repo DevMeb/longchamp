@@ -64,6 +64,13 @@ export interface LigneFacture {
     etat: EtatFacture;
 }
 
+/** Tuteur à qui envoyer une facture (Invoice::guardianToSend) */
+export interface TuteurFacture {
+    nom: string;
+    adresses: string[];
+    sejour: number;
+}
+
 export type SituationCaf = 'none' | 'paid_to_tenant' | 'pending' | 'paid_to_hotel';
 
 export interface FicheLocataire extends LigneLocataire {

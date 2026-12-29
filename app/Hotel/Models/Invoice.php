@@ -81,6 +81,21 @@ class Invoice extends Model
         return trim((string) preg_replace('/[^A-Z0-9-]+/', ' ', strtoupper(Str::ascii($texte))));
     }
 
+    /**
+     * Tuteur à qui l'envoyer ; la facture, elle, reste au nom du locataire. Rien pour une facture annulée.
+     *
+     * @return array{nom: string, adresses: list<string>, sejour: int}|null
+     */
+    public function guardianToSend(): ?array
+    {
+        $tuteur = $this->stay->guardian;
+        if ($tuteur === null || $this->cancelled_at !== null) {
+            return null;
+        }
+
+        return ['nom' => $tuteur->name, 'adresses' => array_values($this->stay->recipients->pluck('email')->filter()->all()), 'sejour' => $this->stay_id];
+    }
+
     /** « 2027-0004 MARTIN » : à écrire sur le virement, pour reconnaître qui a payé. */
     public function transferReference(): string
     {

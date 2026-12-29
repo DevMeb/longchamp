@@ -1,5 +1,7 @@
 <?php
 
+use App\Hotel\Actions\CancelInvoice;
+use App\Hotel\Actions\SetGuardian;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -37,4 +39,24 @@ it('refuse l’écran d’un document à qui n’a pas accès à l’hôtel', fu
 
     get($adresse)->assertRedirect('/login');
     actingAs(User::factory()->create())->get($adresse)->assertForbidden();
+});
+
+it('donne les adresses du tuteur avec la facture, sauf si elle est annulée', function () {
+    actingAs(User::factory()->patron()->create());
+    $stay = entrer();
+    $facture = $stay->invoices()->sole();
+    $ecrans = ["/hotel/factures/{$facture->id}" => 'facture.tuteur', "/hotel/factures/{$facture->id}/pdf/voir" => 'tuteur'];
+    foreach ($ecrans as $adresse => $prop) {
+        get($adresse)->assertInertia(fn (Assert $page) => $page->where($prop, null));
+    }
+
+    app(SetGuardian::class)->handle($stay, 'UDAF Fictive', null, [['nom' => 'Mme A', 'email' => 'a@udaf.test'], ['nom' => 'M. B', 'email' => 'b@udaf.test']]);
+    foreach ($ecrans as $adresse => $prop) {
+        get($adresse)->assertInertia(fn (Assert $page) => $page->where($prop, ['nom' => 'UDAF Fictive', 'adresses' => ['a@udaf.test', 'b@udaf.test'], 'sejour' => $stay->id]));
+    }
+
+    app(CancelInvoice::class)->handle($facture, 'Essai');
+    foreach ($ecrans as $adresse => $prop) {
+        get($adresse)->assertInertia(fn (Assert $page) => $page->where($prop, null));
+    }
 });

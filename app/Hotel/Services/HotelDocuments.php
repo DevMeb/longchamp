@@ -131,7 +131,6 @@ class HotelDocuments
             'locataire' => $invoice->stay->person->fullName(),
             'reference' => $invoice->transferReference(),
             'chambre' => $this->roomOn($invoice),
-            'copie_a' => $invoice->stay->guardian?->name,
             'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
             'derniere_apl' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->payer_kind === PayerKind::Caf),
             'dernieres_especes' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->method === PaymentMethod::Cash && $p->payer_kind === PayerKind::Tenant),
