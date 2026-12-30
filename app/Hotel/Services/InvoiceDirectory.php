@@ -58,6 +58,8 @@ class InvoiceDirectory
             ...$this->tenants->invoiceRow($invoice),
             'sejour' => $invoice->stay_id,
             'fichier' => $invoice->fileTitle(),
+            // Le PDF déjà chargé par l'écran ne vaut que pour cette version
+            'version' => (int) ($invoice->print_data['version'] ?? 1),
             'tuteur' => $invoice->guardianToSend(),
             'present' => $invoice->stay->status === StayStatus::Active,
             'prenom' => $invoice->stay->person->first_name,

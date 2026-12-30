@@ -11,6 +11,7 @@ import Input from '@/components/ui/Input.vue';
 import LienBouton from '@/components/ui/LienBouton.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
 import LigneValeur from '@/components/ui/LigneValeur.vue';
+import { usePdfPret } from '@/composables/usePartage';
 import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { LigneFacture, TuteurFacture } from '@/types/hotel';
 import { euros, saisie } from '@/utils/argent';
@@ -21,6 +22,7 @@ interface DetailFacture extends LigneFacture {
     prenom: string;
     libelle: string;
     fichier: string;
+    version: number;
     tuteur: TuteurFacture | null;
     locataire_cents: number;
     corrigeable: boolean;
@@ -33,6 +35,7 @@ const props = defineProps<{ facture: DetailFacture }>();
 
 const action = ref<'corriger' | 'annuler' | null>(null);
 const adresse = computed(() => `/hotel/factures/${props.facture.id}`);
+const pdf = usePdfPret(() => `${adresse.value}/pdf`, () => props.facture.version);
 const correction = useForm({ montant: saisie(props.facture.total_cents) });
 const annulation = useForm({ motif: '' });
 const refaire = useForm({});
@@ -75,8 +78,8 @@ const fermer = { onSuccess: () => { action.value = null; } };
             </section>
 
             <LienBouton v-if="facture.reste_cents > 0" :href="`/hotel/encaisser?locataire=${facture.sejour}`" variante="principal" icone="argent">Encaisser</LienBouton>
-            <EnvoyerAuTuteur v-if="facture.tuteur" :tuteur="facture.tuteur" :pdf="`${adresse}/pdf`" :fichier="facture.fichier" />
-            <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`${facture.fichier}.pdf`" :titre="facture.fichier" />
+            <EnvoyerAuTuteur v-if="facture.tuteur" :tuteur="facture.tuteur" :pdf="pdf ?? `${adresse}/pdf`" :fichier="facture.fichier" />
+            <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`${facture.fichier}.pdf`" :titre="facture.fichier" :pdf="pdf" />
             <p v-if="facture.etat === 'annulee'" class="text-petit text-texte-secondaire">Ce PDF date d'avant l'annulation : il ne vaut plus.</p>
 
             <section v-if="facture.corrigeable" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">

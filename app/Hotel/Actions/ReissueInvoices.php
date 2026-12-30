@@ -11,8 +11,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Réédite les factures émises avant le cumul et le RIB : même numéro, montants à jour, nouvelle version du
- * PDF ; l'ancienne reste archivée. Relançable : une facture au nouveau format est sautée.
+ * Refait le PDF d'une facture : même numéro, même total, montants à jour, nouvelle version ; l'ancienne reste
+ * archivée. Pour les factures émises avant le cumul et le RIB, et après un changement de la part CAF.
  */
 class ReissueInvoices
 {
@@ -36,11 +36,44 @@ class ReissueInvoices
                 return;
             }
 
-            $version = (int) ($invoice->print_data['version'] ?? 1) + 1;
-            $invoice->update(['print_data' => $this->documents->invoiceData($invoice, $version)]);
-            $this->logActivity->handle('hotel.facture.reeditee', $invoice, after: ['version' => $version]);
-            ArchiveInvoicePdf::dispatch($invoice)->afterCommit();
+            $this->reissue($invoice, $this->documents->invoiceData($invoice, $this->nextVersion($invoice)));
         });
+    }
+
+    /**
+     * Factures ouvertes d'un séjour dont la part CAF ou la somme à payer n'est plus celle imprimée. À appeler dans
+     * une transaction, séjour verrouillé.
+     *
+     * @return list<string> Numéros des factures refaites
+     */
+    public function updateAmounts(Stay $stay): array
+    {
+        $refaites = [];
+        foreach ($stay->invoices()->valid()->with(Invoice::POUR_CALCULS)->get() as $invoice) {
+            if ($invoice->remaining() <= 0) {
+                continue;
+            }
+            $donnees = $this->documents->invoiceData($invoice, $this->nextVersion($invoice));
+            if ($donnees['a_payer'] !== ($invoice->print_data['a_payer'] ?? null) || $donnees['attendu_caf'] !== ($invoice->print_data['attendu_caf'] ?? null)) {
+                $this->reissue($invoice, $donnees);
+                $refaites[] = $invoice->number;
+            }
+        }
+
+        return $refaites;
+    }
+
+    private function nextVersion(Invoice $invoice): int
+    {
+        return (int) ($invoice->print_data['version'] ?? 1) + 1;
+    }
+
+    /** @param  array<string, mixed>  $donnees */
+    private function reissue(Invoice $invoice, array $donnees): void
+    {
+        $invoice->update(['print_data' => $donnees]);
+        $this->logActivity->handle('hotel.facture.reeditee', $invoice, after: ['version' => $donnees['version']]);
+        ArchiveInvoicePdf::dispatch($invoice)->afterCommit();
     }
 
     private function isOutdated(Invoice $invoice): bool

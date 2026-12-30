@@ -2,9 +2,10 @@
 
 namespace App\Hotel\Http\Controllers;
 
-use App\Hotel\Actions\ChangeCafStatus;
+use App\Hotel\Actions\ChangeOpeningCaf;
 use App\Hotel\Actions\ChangeRent;
 use App\Hotel\Actions\ChangeRoom;
+use App\Hotel\Actions\UpdateCaf;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Http\Requests\ChangeStayRequest;
@@ -15,6 +16,7 @@ use App\Hotel\Services\HotelCalendar;
 use App\Hotel\Services\RoomDirectory;
 use App\Hotel\Services\Standing;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,6 +37,7 @@ class ChangeStayController
         $stay->load('person', 'currentOccupation.room.zone', ...Standing::RELATIONS);
         $prochaine = $this->changeRent->effectiveDate($stay);
         $loyer = $stay->rentOn($today) ?? $stay->rents->first();
+        $dette = ChangeOpeningCaf::openingInvoice($stay);
 
         return Inertia::render(['loyer' => 'Hotel/ChangerLoyer', 'chambre' => 'Hotel/ChangerChambre', 'caf' => 'Hotel/SituationCaf'][$quoi], [
             'sejour' => $stay->id,
@@ -47,6 +50,7 @@ class ChangeStayController
             'personnes' => $loyer->occupants ?? 1,
             'caf' => $stay->cafStatusOn($today)->value,
             'caf_habituel_cents' => $stay->usualCafAmount(),
+            'dette' => $dette === null ? null : ['total_cents' => $dette->total(), 'caf_cents' => (int) $stay->opening_caf_due_cents],
             'chambre' => $stay->currentOccupation === null ? null : $this->rooms->describe($stay->currentOccupation->room),
             'libres' => $quoi === 'chambre' ? $this->rooms->free() : [],
         ]);
@@ -67,14 +71,28 @@ class ChangeStayController
         return $this->back($stay, "Maintenant dans la chambre {$room->number}. Nouveau loyer à partir du ".FrenchDates::full($debut).'.');
     }
 
-    /** Situation et montant habituel partent du même écran : tout ou rien. */
-    public function caf(ChangeStayRequest $request, Stay $stay, ChangeCafStatus $changeCafStatus): RedirectResponse
+    public function caf(ChangeStayRequest $request, Stay $stay, UpdateCaf $updateCaf): RedirectResponse
     {
         $situation = CafStatus::from((string) $request->validated('caf'));
         $debut = $request->day('date') ?? $this->changeRent->effectiveDate($stay);
-        $change = $changeCafStatus->handle($stay, $situation, $debut, filled($request->validated('montant')) ? $request->cents('montant') : null);
+        $montant = fn (string $champ): ?int => filled($request->validated($champ)) ? $request->cents($champ) : null;
+        ['change' => $change, 'factures' => $factures] = $updateCaf->handle($stay, $situation, $debut, $montant('montant'), $montant('solde_caf'));
 
-        return $this->back($stay, $change ? 'Situation CAF enregistrée, à partir du '.FrenchDates::full($debut).'.' : 'C’est noté.');
+        return $this->back($stay, ($change ? 'Situation CAF enregistrée, à partir du '.FrenchDates::full($debut).'.' : 'C’est noté.').$this->reissued($factures));
+    }
+
+    /**
+     * L'application ne sait pas si une facture a été envoyée : elle le rappelle.
+     *
+     * @param  list<string>  $factures
+     */
+    private function reissued(array $factures): string
+    {
+        return match (count($factures)) {
+            0 => '',
+            1 => " Facture {$factures[0]} mise à jour : si vous l’avez déjà envoyée, renvoyez-la.",
+            default => ' Factures '.Arr::join($factures, ', ', ' et ').' mises à jour : si vous les avez déjà envoyées, renvoyez-les.',
+        };
     }
 
     private function back(Stay $stay, string $message): RedirectResponse
