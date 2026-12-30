@@ -38,7 +38,8 @@ class InspectionController
 
     public function update(InspectionRequest $request, Inspection $inspection, UpdateInspection $updateInspection): HttpResponse
     {
-        $updateInspection->keys($inspection, (int) $request->validated('cles'));
+        $nombre = fn (string $champ): ?int => $request->validated($champ) === null ? null : (int) $request->validated($champ);
+        $updateInspection->handedOver($inspection, $nombre('cles'), $nombre('badges'));
 
         return response()->noContent();
     }

@@ -28,11 +28,11 @@ function arriveeDeLea(): Stay
     return entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']), etatDesLieux: false);
 }
 
-/** État des lieux commencé, clés notées : prêt à relire. */
+/** État des lieux commencé, deux clés notées : prêt à relire. */
 function etatDesLieuxPret(): Inspection
 {
     $inspection = app(StartInspection::class)->handle(arriveeDeLea());
-    app(UpdateInspection::class)->keys($inspection, 2);
+    app(UpdateInspection::class)->handedOver($inspection, keys: 2);
 
     return $inspection;
 }
@@ -40,15 +40,17 @@ function etatDesLieuxPret(): Inspection
 it('fait l’état des lieux après l’entrée, le fait signer et le retrouve sur la fiche', function (string $appareil) {
     $stay = arriveeDeLea();
 
-    ouvrir("/hotel/entrer/{$stay->id}/termine", $appareil)
+    $page = ouvrir("/hotel/entrer/{$stay->id}/termine", $appareil)
         ->press('Faire l\'état des lieux')
         ->click('summary:has-text("Matelas")')
         ->click('details[open] label:has-text("Usé")')
         ->fill('details[open] textarea', 'Tache au milieu')
-        ->click('label:has-text("2clés")')
-        ->press('Relire et faire signer')
+        ->click('[aria-label="Clé : un de plus"]')
+        ->click('[aria-label="Badge : un de moins"]');
+    $page->press('Relire et faire signer')
         ->assertSee('À relire ensemble')
         ->assertSee('Tache au milieu')
+        ->assertSee('Remis au locataire : 2 clés, 0 badge')
         ->press('Faire signer')
         ->assertSee('Léa signe ici')
         ->drag('#contenu canvas', 'button:has-text("Terminer")')
@@ -63,7 +65,7 @@ it('fait l’état des lieux après l’entrée, le fait signer et le retrouve s
     $inspection = Inspection::sole();
     $matelas = $inspection->items()->where('label', 'Matelas')->sole();
     expect($inspection->mode)->toBe(InspectionMode::Screen)
-        ->and($inspection->keys_count)->toBe(2)
+        ->and([$inspection->keys_count, $inspection->badges_count])->toBe([2, 0])
         ->and([$matelas->state, $matelas->note])->toBe([ItemState::Worn, 'Tache au milieu']);
 })->with('appareils');
 
@@ -101,12 +103,12 @@ it('ne termine pas sans signature, sauf avec un motif', function (string $appare
     expect($inspection->refresh()->mode)->toBe(InspectionMode::Refused);
 })->with('appareils');
 
-it('demande le nombre de clés avant de relire', function (string $appareil) {
+it('part d’une clé et d’un badge, sans rien toucher', function (string $appareil) {
     $inspection = app(StartInspection::class)->handle(arriveeDeLea());
 
     ouvrir("/hotel/etats-des-lieux/{$inspection->id}", $appareil)
         ->press('Relire et faire signer')
-        ->assertSee('Choisissez le nombre de clés remises.')
+        ->assertSee('Remis au locataire : 1 clé, 1 badge')
         ->assertNoJavaScriptErrors();
 })->with('appareils');
 

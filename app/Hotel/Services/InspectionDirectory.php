@@ -61,6 +61,7 @@ class InspectionDirectory
             'nom' => $stay->person->shortName(),
             'chambre' => $inspection->occupation->room->number,
             'cles' => $inspection->keys_count,
+            'badges' => $inspection->badges_count,
             'etape' => $this->stage($inspection),
             'remplace' => $inspection->cancelled_at !== null,
             'mode' => $inspection->mode?->value,

@@ -11,7 +11,7 @@ use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Stay;
 use Illuminate\Support\Facades\DB;
 
-/** Commence l'état des lieux d'entrée de la chambre actuelle, tout sur « Bon », ou reprend celui qui existe. */
+/** Commence l'état des lieux d'entrée de la chambre actuelle, tout sur « Bon », une clé et un badge, ou reprend celui qui existe. */
 class StartInspection
 {
     public function handle(Stay $stay): Inspection
@@ -28,7 +28,7 @@ class StartInspection
                 return $existant;
             }
 
-            $inspection = Inspection::create(['stay_room_id' => $occupation->id, 'direction' => InspectionDirection::Entry]);
+            $inspection = Inspection::create(['stay_room_id' => $occupation->id, 'direction' => InspectionDirection::Entry, 'keys_count' => Inspection::REMIS, 'badges_count' => Inspection::REMIS]);
             foreach (InspectionElement::for($occupation->room) as $position => $element) {
                 $inspection->items()->create(['element' => $element, 'label' => $element->label(), 'position' => $position, 'state' => ItemState::Good]);
             }

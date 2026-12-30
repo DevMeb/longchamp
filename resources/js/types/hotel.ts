@@ -123,6 +123,8 @@ export interface PageEtatDesLieux {
     nom: string;
     chambre: string;
     cles: number | null;
+    /** Vide sur un état des lieux d'avant le 30/12/2026 */
+    badges: number | null;
     etape: 'en_cours' | 'papier' | 'fait';
     remplace: boolean;
     mode: 'screen' | 'paper' | 'refused' | null;

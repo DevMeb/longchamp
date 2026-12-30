@@ -41,7 +41,7 @@ if (($argv[1] ?? '') === 'enfant') {
 
 Artisan::call('migrate:fresh', ['--force' => true]);
 $stay = $app->make(CheckIn::class)->handle(Room::factory()->create(), Person::factory()->create(), 1, 45_000, HotelCalendar::today(), CafStatus::None, 30_000, 45_000, PaymentMethod::Cash);
-$app->make(UpdateInspection::class)->keys($app->make(StartInspection::class)->handle($stay), 1);
+$app->make(UpdateInspection::class)->handedOver($app->make(StartInspection::class)->handle($stay), 1);
 
 // Le séjour est verrouillé ici : les deux envois attendent ensemble, puis partent l'un derrière l'autre
 $enfants = [];

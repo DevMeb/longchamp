@@ -19,7 +19,12 @@
         @endforeach
     </table>
 
-    <p>Clés remises : <strong>{{ $cles }}</strong></p>
+    {{-- Avant le 30/12/2026 : clés seulement --}}
+    @if (isset($badges))
+        <p>Remis au locataire : <strong>{{ $cles }} {{ $cles > 1 ? 'clés' : 'clé' }}, {{ $badges }} {{ $badges > 1 ? 'badges' : 'badge' }}</strong></p>
+    @else
+        <p>Clés remises : <strong>{{ $cles }}</strong></p>
+    @endif
 
     @if ($images !== [])
         <table class="photos">

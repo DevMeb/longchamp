@@ -36,9 +36,12 @@ use RuntimeException;
  */
 #[Table('hotel_inspections')]
 #[UsePolicy(HotelPolicy::class)]
-#[Fillable(['stay_room_id', 'direction', 'keys_count', 'mode', 'refusal_reason', 'signature_path', 'signature_sha256', 'print_data', 'closed_at', 'completed_at', 'cancelled_at'])]
+#[Fillable(['stay_room_id', 'direction', 'keys_count', 'badges_count', 'mode', 'refusal_reason', 'signature_path', 'signature_sha256', 'print_data', 'closed_at', 'completed_at', 'cancelled_at'])]
 class Inspection extends Model
 {
+    /** Clés et badges remis d'habitude : une clé, un badge (décision du 30/12/2026) */
+    public const int REMIS = 1;
+
     /** Type du PDF archivé */
     public const string PDF = 'etat_des_lieux';
 
@@ -159,11 +162,12 @@ class Inspection extends Model
         return $contenu;
     }
 
-    /** Empreinte de ce que le locataire relit avant de signer : clés, états, remarques et photos. */
+    /** Empreinte de ce que le locataire relit avant de signer : clés, badges, états, remarques et photos. */
     public function fingerprint(): string
     {
         return hash('sha256', (string) json_encode([
             $this->keys_count,
+            $this->badges_count,
             $this->items()->with('photos')->get()->map(fn (InspectionItem $item): array => [
                 $item->element->value, $item->state->value, $item->note, $item->photos->map(fn (Document $photo): int => $photo->id)->all(),
             ])->all(),
@@ -177,6 +181,7 @@ class Inspection extends Model
             'direction' => InspectionDirection::class,
             'mode' => InspectionMode::class,
             'keys_count' => 'integer',
+            'badges_count' => 'integer',
             'print_data' => 'array',
             'closed_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',
