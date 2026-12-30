@@ -20,6 +20,8 @@
         @endforeach
     </table>
 
+    @if ($remarque ?? null) <p><strong>Remarque</strong> : {{ $remarque }}</p> @endif
+
     @if ($payee_le ?? null)
         <table class="cases">
             <tr><th colspan="2">Paiements de cette facture</th></tr>
@@ -27,7 +29,7 @@
                 <tr><td>{{ $paiement['libelle'] }}</td><td class="montant">{{ $paiement['montant'] }}</td></tr>
             @endforeach
         </table>
-    @elseif (($derniere_apl ?? null) || ($dernieres_especes ?? null))
+    @elseif (! ($divers ?? false) && (($derniere_apl ?? null) || ($dernieres_especes ?? null)))
         <table class="cases">
             <tr><th colspan="2">Derniers versements reçus</th></tr>
             @if ($derniere_apl) <tr><td>APL reçue de la CAF le {{ $derniere_apl['date'] }}</td><td class="montant">{{ $derniere_apl['montant'] }}</td></tr> @endif
@@ -37,7 +39,7 @@
 
     <table class="cases totaux">
         <tr><td>Total</td><td class="montant fort">{{ $total }}</td></tr>
-        <tr><td>Déjà versé par la CAF</td><td class="montant">− {{ $par_caf }}</td></tr>
+        @unless ($divers ?? false) <tr><td>Déjà versé par la CAF</td><td class="montant">− {{ $par_caf }}</td></tr> @endunless
         <tr><td>Déjà versé par le locataire</td><td class="montant">− {{ $par_locataire }}</td></tr>
         @if ($anterieur ?? null) <tr><td>Reste dû des mois précédents<br>(facture {{ $anterieur_numeros }}, au {{ $situation_le }})</td><td class="montant">+ {{ $anterieur }}</td></tr> @endif
         @if ($attendu_caf ?? null) <tr><td>Attendu de la CAF</td><td class="montant">− {{ $attendu_caf }}</td></tr> @endif
@@ -52,6 +54,20 @@
         </p>
     @endif
     <p>{{ $etablissement->vat_notice }}</p>
+@endsection
+
+@section('apres_signature')
+    @if (($images ?? []) !== [])
+        <div class="annexe">
+            <p class="titre">Photos</p>
+            <p>Facture N° {{ $numero }} · {{ $locataire }}</p>
+            <table class="photos">
+                @foreach (array_chunk($images, 2) as $rangee)
+                    <tr>@foreach ($rangee as $image) <td><img src="{{ $image }}" alt=""></td> @endforeach @if (count($rangee) === 1) <td></td> @endif</tr>
+                @endforeach
+            </table>
+        </div>
+    @endif
 @endsection
 
 @section('signature_gauche')

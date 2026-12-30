@@ -58,7 +58,7 @@ class TenantDirectory
     {
         $today = HotelCalendar::today();
 
-        return Invoice::valid()->with(Invoice::POUR_CALCULS)
+        return Invoice::valid()->whereNot('kind', InvoiceKind::Extra)->with(Invoice::POUR_CALCULS)
             ->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $today->addDays(6))->get()
             ->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0)->count();
     }
@@ -235,7 +235,11 @@ class TenantDirectory
 
     private function invoiceTitle(Invoice $invoice): string
     {
-        return $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : ucfirst($invoice->period_start->locale('fr')->isoFormat('MMMM YYYY'));
+        return match ($invoice->kind) {
+            InvoiceKind::OpeningBalance => 'Reste dû avant l’appli',
+            InvoiceKind::Extra => 'Divers du '.FrenchDates::full($invoice->period_start),
+            default => ucfirst($invoice->period_start->locale('fr')->isoFormat('MMMM YYYY')),
+        };
     }
 
     /** @return array<string, mixed> Ligne d'une liste de factures */
@@ -251,8 +255,12 @@ class TenantDirectory
             'nom' => $invoice->stay->person->shortName(),
             'chambre' => $occupation?->room->number,
             'titre' => $this->invoiceTitle($invoice),
-            'sorte' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : 'Loyer du '.FrenchDates::day($invoice->period_start).' au '.FrenchDates::day($invoice->period_end),
-            'periode' => $invoice->kind === InvoiceKind::OpeningBalance ? null : FrenchDates::period($invoice->period_start, $invoice->period_end),
+            'sorte' => match ($invoice->kind) {
+                InvoiceKind::OpeningBalance => 'Reste dû avant l’appli',
+                InvoiceKind::Extra => 'Divers : perte ou dégât',
+                default => 'Loyer du '.FrenchDates::day($invoice->period_start).' au '.FrenchDates::day($invoice->period_end),
+            },
+            'periode' => $invoice->kind === InvoiceKind::OpeningBalance || $invoice->kind === InvoiceKind::Extra ? null : FrenchDates::period($invoice->period_start, $invoice->period_end),
             'echeance' => FrenchDates::day($invoice->due_date),
             'total_cents' => $invoice->total(),
             'reste_cents' => $invoice->remaining(),

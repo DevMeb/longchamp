@@ -2,6 +2,7 @@
 
 namespace App\Hotel\Services;
 
+use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Stay;
 use Carbon\CarbonImmutable;
@@ -57,15 +58,17 @@ final readonly class Standing
         $dansLesTemps = array_filter($caf->unpaid, fn (array $mois): bool => $today->lte($mois['limit']));
 
         $libre = $factures->mapWithKeys(fn (Invoice $invoice): array => [$invoice->id => $invoice->remaining()])->all();
+        // La part de la CAF ne couvre jamais une facture divers
+        $loyers = $factures->where('kind', '!=', InvoiceKind::Extra)->values();
         $attendu = [];
         foreach ($dansLesTemps as $mois) {
             // Le versement couvre d'abord sa facture ; si le locataire l'a déjà en partie payée avec sa part
             // suivante, le reste couvre les factures plus récentes
-            $depuis = $factures->search(fn (Invoice $invoice): bool => $invoice->id === $mois['invoice']->id);
-            self::cover($mois['amount'], $factures->slice((int) $depuis)->modelKeys(), $libre, $attendu);
+            $depuis = $loyers->search(fn (Invoice $invoice): bool => $invoice->id === $mois['invoice']->id);
+            self::cover($mois['amount'], $loyers->slice((int) $depuis)->modelKeys(), $libre, $attendu);
         }
         $retardCaf = [];
-        self::cover((int) array_sum(array_column($enRetard, 'amount')), $factures->modelKeys(), $libre, $retardCaf);
+        self::cover((int) array_sum(array_column($enRetard, 'amount')), $loyers->modelKeys(), $libre, $retardCaf);
         $totalRetardCaf = array_sum($retardCaf);
 
         return new self(

@@ -26,6 +26,9 @@ interface DetailFacture extends LigneFacture {
     tuteur: TuteurFacture | null;
     locataire_cents: number;
     corrigeable: boolean;
+    divers: boolean;
+    lignes: { libelle: string; cents: number }[];
+    remarque: string | null;
     annulee_le: string | null;
     motif: string | null;
     refaite: { id: number; numero: string } | null;
@@ -61,6 +64,7 @@ const fermer = { onSuccess: () => { action.value = null; } };
             <div v-if="facture.etat === 'annulee'" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">
                 <p>Motif : {{ facture.motif }}</p>
                 <p v-if="facture.refaite">Refaite : <Link :href="`/hotel/factures/${facture.refaite.id}`" class="rounded-sm font-bold underline underline-offset-4">facture {{ facture.refaite.numero }}</Link></p>
+                <p v-else-if="facture.divers">Annulée par erreur ? Faites-en une nouvelle depuis sa fiche.</p>
                 <template v-else>
                     <p>Annulée par erreur ? Refaites-la : elle aura un nouveau numéro.</p>
                     <Button variant="secondary" :loading="refaire.processing" @click="refaire.post(`${adresse}/refaire`)">Refaire la facture</Button>
@@ -69,10 +73,12 @@ const fermer = { onSuccess: () => { action.value = null; } };
 
             <section class="flex flex-col gap-2.5 rounded-2xl border-2 border-bordure bg-white p-4">
                 <LigneValeur v-if="facture.periode" nom="Période">{{ facture.periode }}</LigneValeur>
-                <LigneValeur :nom="facture.libelle">{{ euros(facture.total_cents) }}</LigneValeur>
+                <LigneValeur v-for="ligne in facture.lignes" :key="ligne.libelle" :nom="ligne.libelle">{{ euros(ligne.cents) }}</LigneValeur>
+                <p v-if="facture.remarque" class="text-petit text-texte-secondaire wrap-anywhere">{{ facture.remarque }}</p>
+                <LigneValeur :nom="facture.divers ? 'Total' : facture.libelle">{{ euros(facture.total_cents) }}</LigneValeur>
                 <template v-if="facture.etat !== 'annulee'">
                     <LigneValeur :nom="`Payé par ${facture.prenom}`">{{ euros(facture.locataire_cents) }}</LigneValeur>
-                    <LigneValeur nom="Payé par la CAF">{{ euros(facture.caf_cents) }}</LigneValeur>
+                    <LigneValeur v-if="!facture.divers" nom="Payé par la CAF">{{ euros(facture.caf_cents) }}</LigneValeur>
                     <div class="border-t-2 border-bordure pt-2.5 text-xl"><LigneValeur nom="Reste">{{ euros(facture.reste_cents) }}</LigneValeur></div>
                 </template>
             </section>

@@ -225,3 +225,18 @@ it('encaisse la facture que le locataire dit payer', function (string $appareil)
 
     expect([$ancienne->refresh()->remaining(), $recente->refresh()->remaining()])->toBe([45_000, 0]);
 })->with('appareils');
+
+it('facture une clé perdue et un matelas, puis encaisse', function (string $appareil) {
+    $stay = entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+
+    $page = ouvrir("/hotel/locataires/{$stay->id}", $appareil)
+        ->click('summary:has-text("Ses factures")')->click('a:has-text("Facturer une perte ou un dégât")')
+        ->click('input[name="cle"]')->fill('montant-cle', '15')
+        ->click('input[name="mattress"]')->fill('montant-mattress', '120')
+        ->fill('remarque', 'Matelas brûlé')
+        ->attach('photo', base_path('public/icones/icone-512.png'))
+        ->assertVisible('img[alt="Photo 1"]')->assertSee('135');
+    $page->press('Faire la facture')->assertSee('faite. Envoyez-la')->assertSee('Remise en état : Matelas');
+    $page->click('a:has-text("Voir le PDF")')->assertSee('Voir en grand')->assertVisible('canvas[aria-label*="page 2 sur 2"]');
+    $page->assertNoJavaScriptErrors();
+})->with('appareils');

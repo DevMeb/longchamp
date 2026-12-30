@@ -38,6 +38,9 @@ class RedoInvoice
             if ($annulee->cancelled_at === null) {
                 throw new HotelRuleException('Cette facture n’est pas annulée.');
             }
+            if ($annulee->kind === InvoiceKind::Extra) {
+                throw new HotelRuleException('Une facture divers ne se refait pas : faites-en une nouvelle.');
+            }
             if ($stay->invoices()->valid()->where('kind', $annulee->kind)->whereDate('period_start', $annulee->period_start)->exists()) {
                 throw new HotelRuleException('Cette période a déjà une autre facture.');
             }

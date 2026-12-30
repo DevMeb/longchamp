@@ -7,6 +7,7 @@ use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Invoice;
+use App\Hotel\Models\InvoiceLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -59,7 +60,7 @@ class InvoiceDirectory
     {
         $invoice->load(self::RELATIONS);
         $parCaf = $invoice->paid(PayerKind::Caf);
-        $refaite = $invoice->cancelled_at === null ? null : Invoice::valid()
+        $refaite = $invoice->cancelled_at === null || $invoice->kind === InvoiceKind::Extra ? null : Invoice::valid()
             ->where('stay_id', $invoice->stay_id)->where('kind', $invoice->kind)->whereDate('period_start', $invoice->period_start)->first();
 
         return [
@@ -71,9 +72,13 @@ class InvoiceDirectory
             'tuteur' => $invoice->guardianToSend(),
             'present' => $invoice->stay->status === StayStatus::Active,
             'prenom' => $invoice->stay->person->first_name,
-            'libelle' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Montant' : 'Loyer',
+            'libelle' => $invoice->kind === InvoiceKind::Rent ? 'Loyer' : 'Montant',
+            // Facture divers : ce qui est facturé, ligne par ligne
+            'lignes' => $invoice->kind !== InvoiceKind::Extra ? [] : $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label.($ligne->quantity > 1 ? " × {$ligne->quantity}" : ''), 'cents' => $ligne->amount_cents])->all(),
+            'remarque' => $invoice->note,
             'locataire_cents' => $invoice->paid() - $parCaf,
-            'corrigeable' => $invoice->cancelled_at === null && $invoice->paid() === 0,
+            'divers' => $invoice->kind === InvoiceKind::Extra,
+            'corrigeable' => $invoice->kind !== InvoiceKind::Extra && $invoice->cancelled_at === null && $invoice->paid() === 0,
             'annulee_le' => $invoice->cancelled_at === null ? null : FrenchDates::full($invoice->cancelled_at->setTimezone(config('site.timezone'))),
             'motif' => $invoice->cancel_reason,
             'refaite' => $refaite === null ? null : ['id' => $refaite->id, 'numero' => $refaite->number],

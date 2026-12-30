@@ -23,8 +23,12 @@ class IssueInvoice
         private readonly HotelDocuments $documents,
     ) {}
 
-    /** @param  list<array{label: string, amount_cents: int}>  $lignes */
-    public function handle(Stay $stay, InvoiceKind $kind, CarbonImmutable $debut, CarbonImmutable $fin, array $lignes): Invoice
+    /**
+     * $echeance vide : le début de la période.
+     *
+     * @param  list<array{label: string, amount_cents: int, quantity?: int, unit_price_cents?: int, element?: string}>  $lignes
+     */
+    public function handle(Stay $stay, InvoiceKind $kind, CarbonImmutable $debut, CarbonImmutable $fin, array $lignes, ?CarbonImmutable $echeance = null): Invoice
     {
         $invoice = Invoice::create([
             'number' => $this->takeNextNumber->handle('facture', $debut->year),
@@ -33,10 +37,10 @@ class IssueInvoice
             'period_start' => $debut,
             'period_end' => $fin,
             'issue_date' => HotelCalendar::today(),
-            'due_date' => $debut,
+            'due_date' => $echeance ?? $debut,
         ]);
         foreach ($lignes as $ligne) {
-            $invoice->lines()->create([...$ligne, 'quantity' => 1, 'unit_price_cents' => $ligne['amount_cents']]);
+            $invoice->lines()->create(['quantity' => 1, 'unit_price_cents' => $ligne['amount_cents'], ...$ligne]);
         }
 
         $this->allocatePayments->handle($stay);

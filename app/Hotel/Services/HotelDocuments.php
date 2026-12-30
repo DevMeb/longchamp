@@ -5,6 +5,7 @@ namespace App\Hotel\Services;
 use App\Documents\Actions\ArchivePdf;
 use App\Documents\Models\Document;
 use App\Hotel\Enums\InspectionElement;
+use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Models\Contract;
@@ -42,8 +43,17 @@ class HotelDocuments
             $donnees = $invoice->refresh()->print_data ?? throw new LogicException("Facture {$invoice->id} sans contenu à imprimer.");
 
             return $invoice->documents()->where('version', $donnees['version'])->first()
-                ?? $this->archivePdf->handle($invoice, 'facture', $invoice->number, (int) $donnees['version'], 'pdf.facture', $donnees);
+                ?? $this->archivePdf->handle($invoice, 'facture', $invoice->number, (int) $donnees['version'], 'pdf.facture', [...$donnees, 'images' => $this->invoicePhotos($donnees['photos'] ?? [])]);
         });
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return list<string>
+     */
+    private function invoicePhotos(array $ids): array
+    {
+        return array_map(fn (int $id): string => $this->thumbnail(Document::findOrFail($id)->contents()), $ids);
     }
 
     public function receipt(Payment $payment): Document
@@ -184,7 +194,10 @@ class HotelDocuments
             'locataire' => $invoice->stay->person->fullName(),
             'reference' => $invoice->transferReference(),
             'chambre' => $this->roomOn($invoice),
-            'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
+            'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label.($ligne->quantity > 1 ? " ({$ligne->quantity} × ".Money::formatFull($ligne->unit_price_cents).')' : ''), 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
+            'divers' => $invoice->kind === InvoiceKind::Extra,
+            'remarque' => $invoice->note,
+            'photos' => $invoice->photos()->pluck('id')->all(),
             'payee_le' => $this->paidOn($invoice),
             'paiements' => $this->paymentsOn($invoice),
             'reste_cents' => $invoice->remaining(),
@@ -208,8 +221,8 @@ class HotelDocuments
     private function amountDue(Invoice $invoice): array
     {
         $etat = Standing::of($invoice->stay);
-        // Payée : elle ne réclame plus rien, une autre dette a sa propre facture
-        $anterieures = $invoice->stay->invoices->filter(fn (Invoice $autre): bool => $invoice->remaining() > 0 && $autre->remaining() > 0
+        // Payée, ou facture divers : elle ne réclame que son montant, une autre dette a sa propre facture
+        $anterieures = $invoice->stay->invoices->filter(fn (Invoice $autre): bool => $invoice->remaining() > 0 && $invoice->kind !== InvoiceKind::Extra && $autre->remaining() > 0
             && [$autre->period_start->toDateString(), $autre->id] < [$invoice->period_start->toDateString(), $invoice->id]);
         $anterieur = (int) $anterieures->sum(fn (Invoice $autre): int => $autre->remaining());
         $duLocataire = $etat->tenantPartOf($invoice) + (int) $anterieures->sum($etat->tenantPartOf(...));
