@@ -14,7 +14,10 @@ class InspectionRequest extends HotelRequest
     public function rules(): array
     {
         return match (true) {
-            $this->routeIs('hotel.etat_lieux.update') => ['cles' => ['required', 'integer', 'between:0,10']],
+            $this->routeIs('hotel.etat_lieux.update') => [
+                'cles' => ['required_without:badges', 'integer', 'between:0,10'],
+                'badges' => ['required_without:cles', 'integer', 'between:0,10'],
+            ],
             $this->routeIs('hotel.etat_lieux.element') => [
                 'etat' => ['required', Rule::enum(ItemState::class)],
                 'remarque' => ['nullable', 'string', 'max:300'],
@@ -37,6 +40,8 @@ class InspectionRequest extends HotelRequest
             ...parent::messages(),
             'cles.integer' => 'Écrivez un nombre de clés, de 0 à 10.',
             'cles.between' => 'Écrivez un nombre de clés, de 0 à 10.',
+            'badges.integer' => 'Écrivez un nombre de badges, de 0 à 10.',
+            'badges.between' => 'Écrivez un nombre de badges, de 0 à 10.',
             'remarque.max' => 'Cette remarque est trop longue : 300 lettres au plus.',
             'signature.required_if' => 'La signature est vide. Faites signer dans le cadre.',
             'motif.required_if' => 'Dites pourquoi le locataire ne signe pas.',

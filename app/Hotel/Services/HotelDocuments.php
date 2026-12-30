@@ -76,6 +76,7 @@ class HotelDocuments
             'chambre' => "Chambre {$room->number} · {$room->zone->name}",
             'locataire' => $inspection->occupation->stay->person->fullName(),
             'cles' => $inspection->keys_count,
+            'badges' => $inspection->badges_count,
             'mode' => $inspection->mode?->value,
             'motif' => $inspection->refusal_reason,
             // « Autre » n'a de sens qu'avec sa remarque

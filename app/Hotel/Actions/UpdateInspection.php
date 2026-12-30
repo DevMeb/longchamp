@@ -9,9 +9,10 @@ use App\Hotel\Models\InspectionItem;
 /** Enregistre un changement de l'état des lieux, dès que le patron touche l'écran. */
 class UpdateInspection
 {
-    public function keys(Inspection $inspection, int $count): void
+    /** Clés et badges remis au locataire. Vide : inchangé. */
+    public function handedOver(Inspection $inspection, ?int $keys = null, ?int $badges = null): void
     {
-        $inspection->edited(fn (Inspection $actuel): bool => $actuel->update(['keys_count' => $count]));
+        $inspection->edited(fn (Inspection $actuel): bool => $actuel->update(['keys_count' => $keys ?? $actuel->keys_count, 'badges_count' => $badges ?? $actuel->badges_count]));
     }
 
     public function item(InspectionItem $item, ItemState $state, ?string $note): void

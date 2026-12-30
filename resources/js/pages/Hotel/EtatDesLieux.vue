@@ -6,11 +6,11 @@ import { Link, router, useForm } from '@inertiajs/vue3';
 import ElementEtat from '@/components/hotel/ElementEtat.vue';
 import { etatsElement } from '@/components/hotel/etatsElement';
 import Button from '@/components/ui/Button.vue';
-import Choix from '@/components/ui/Choix.vue';
 import DocumentActions from '@/components/ui/DocumentActions.vue';
 import Icone from '@/components/ui/Icone.vue';
 import LienBouton from '@/components/ui/LienBouton.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
+import Quantite from '@/components/ui/Quantite.vue';
 import ZoneSignature from '@/components/ui/ZoneSignature.vue';
 import { useEnregistrement } from '@/composables/useEnregistrement';
 import HotelLayout from '@/layouts/HotelLayout.vue';
@@ -25,8 +25,8 @@ const titre = useTemplateRef<HTMLElement>('titre');
 const zone = useTemplateRef<InstanceType<typeof ZoneSignature>>('zone');
 
 // Copie modifiable : l'écran réagit tout de suite, le serveur suit
-const copier = () => ({ cles: props.etat_des_lieux.cles, elements: props.etat_des_lieux.elements.map((e) => ({ ...e, photos: [...e.photos] })) });
-const saisie = reactive<{ cles: number | null; elements: ElementChambre[] }>(copier());
+const copier = () => ({ cles: props.etat_des_lieux.cles ?? 0, badges: props.etat_des_lieux.badges ?? 0, elements: props.etat_des_lieux.elements.map((e) => ({ ...e, photos: [...e.photos] })) });
+const saisie = reactive<{ cles: number; badges: number; elements: ElementChambre[] }>(copier());
 const aSignaler = computed(() => saisie.elements.filter((e) => e.etat !== 'good' || e.remarque !== '' || e.photos.length > 0));
 
 const { etat: envoi, refus, refusVu, heure, envoyer, attendre, enRetard, reessayer } = useEnregistrement();
@@ -53,10 +53,11 @@ function envoyerRemarques(): void {
     saisie.elements.filter((e) => minuteries.has(e.id)).forEach(enregistrer);
 }
 onBeforeUnmount(envoyerRemarques);
-function changerCles(nombre: number | null): void {
-    saisie.cles = nombre;
-    void envoyer('cles', { methode: 'PUT', adresse: adresse.value, corps: { cles: nombre } });
+function changerRemis(quoi: 'cles' | 'badges', nombre: number): void {
+    saisie[quoi] = nombre;
+    void envoyer(quoi, { methode: 'PUT', adresse: adresse.value, corps: { [quoi]: nombre } });
 }
+const compter = (nombre: number, mot: string): string => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 
 // Photos en cours de réduction ou d'envoi : « Relire » les attend
 // Ce que dit le serveur remplace la copie, sauf si un changement plus récent n'est pas encore parti
@@ -102,11 +103,6 @@ async function aller(vers: typeof vue.value): Promise<void> {
 }
 /** Tout est parti, puis relu depuis le serveur : c'est ce contenu-là qui est signé. */
 async function resumer(): Promise<void> {
-    if (saisie.cles === null) {
-        manque.value = 'Choisissez le nombre de clés remises.';
-
-        return;
-    }
     preparation.value = true;
     envoyerRemarques();
     await Promise.all(photosEnCours.values());
@@ -225,7 +221,11 @@ function recommencer(): void {
                     @photo="ajouterPhoto(element, $event)"
                     @retirer="retirerPhoto(element, $event)"
                 />
-                <Choix :model-value="saisie.cles" legende="Clés remises" :colonnes="4" :options="[0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ valeur: n, titre: n > 1 ? 'clés' : 'clé', pastille: String(n) }))" class="mt-3" @update:model-value="changerCles" />
+                <section class="mt-3 flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4" aria-labelledby="remis">
+                    <h2 id="remis" class="text-xl font-bold">Ce que vous lui remettez</h2>
+                    <Quantite :model-value="saisie.cles" label="Clé" @update:model-value="changerRemis('cles', $event)" />
+                    <Quantite :model-value="saisie.badges" label="Badge" @update:model-value="changerRemis('badges', $event)" />
+                </section>
             </div>
 
             <div class="sticky bottom-0 -mx-4 mt-2 flex flex-col gap-2.5 border-t-2 border-bordure bg-fond px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
@@ -245,7 +245,6 @@ function recommencer(): void {
                         <LienBouton href="/login">Se reconnecter</LienBouton>
                     </div>
                 </div>
-                <p v-if="manque" role="alert" class="font-bold text-retard">{{ manque }}</p>
                 <Button size="lg" :loading="preparation || !pret" @click="resumer">Relire et faire signer</Button>
             </div>
         </div>
@@ -263,7 +262,7 @@ function recommencer(): void {
                 </ul>
                 <p>Tout le reste est en bon état.</p>
             </template>
-            <p class="text-xl">Clés remises : <strong>{{ saisie.cles }}</strong></p>
+            <p class="text-xl">Remis au locataire : <strong>{{ compter(saisie.cles, 'clé') }}, {{ compter(saisie.badges, 'badge') }}</strong></p>
             <div class="grid gap-2.5 sm:grid-cols-2">
                 <Button variant="secondary" size="lg" @click="aller('saisie')">Modifier</Button>
                 <Button size="lg" @click="aller('signature')">Faire signer</Button>

@@ -74,7 +74,7 @@ function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee =
     );
     if ($etatDesLieux) {
         Inspection::create([
-            'stay_room_id' => $stay->currentOccupation?->id, 'direction' => InspectionDirection::Entry, 'keys_count' => 1,
+            'stay_room_id' => $stay->currentOccupation?->id, 'direction' => InspectionDirection::Entry, 'keys_count' => 1, 'badges_count' => 1,
             'mode' => InspectionMode::Refused, 'closed_at' => now(), 'completed_at' => now(),
         ]);
     }

@@ -24,7 +24,7 @@ class RedoInspection
             $ancien->assertStillThere();
 
             $ancien->update(['cancelled_at' => now()]);
-            $nouveau = Inspection::create(['stay_room_id' => $ancien->stay_room_id, 'direction' => $ancien->direction, 'keys_count' => $ancien->keys_count]);
+            $nouveau = Inspection::create(['stay_room_id' => $ancien->stay_room_id, 'direction' => $ancien->direction, 'keys_count' => $ancien->keys_count, 'badges_count' => $ancien->badges_count ?? Inspection::REMIS]);
             foreach ($ancien->items()->with('photos')->get() as $item) {
                 $copie = $nouveau->items()->create($item->only(['element', 'label', 'position', 'state', 'note']));
                 $item->photos->each(fn (Document $photo) => $photo->replicate()->fill(['documentable_id' => $copie->id, 'number' => null])->save());

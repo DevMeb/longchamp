@@ -74,7 +74,7 @@ it('commence avec tout sur « Bon », selon l’équipement de la chambre', func
         ->and($titres->last())->toBe('Autre')
         ->and($titres->contains('Lavabo, douche et WC'))->toBe($wc)
         ->and($inspection->items->every(fn ($item): bool => $item->state === ItemState::Good))->toBeTrue()
-        ->and($inspection->keys_count)->toBeNull()
+        ->and([$inspection->keys_count, $inspection->badges_count])->toBe([1, 1])
         ->and($inspection->isClosed())->toBeFalse();
 })->with(['sans WC' => [false, 15], 'avec WC' => [true, 16]]);
 
@@ -122,16 +122,17 @@ it('ouvre l’état des lieux depuis la fiche du locataire', function () {
     post("/hotel/locataires/{$stay->id}/etat-des-lieux")->assertRedirect('/hotel/etats-des-lieux/'.Inspection::sole()->id);
 });
 
-it('enregistre un état, une remarque et les clés', function () {
+it('enregistre un état, une remarque, les clés et les badges', function () {
     $inspection = commencer();
     $matelas = element($inspection, 'Matelas');
 
     putJson("/hotel/etats-des-lieux/{$inspection->id}/elements/{$matelas->id}", ['etat' => 'worn', 'remarque' => 'Tache au milieu'])->assertNoContent();
     putJson("/hotel/etats-des-lieux/{$inspection->id}", ['cles' => 2])->assertNoContent();
+    putJson("/hotel/etats-des-lieux/{$inspection->id}", ['badges' => 0])->assertNoContent();
 
     expect($matelas->refresh()->state)->toBe(ItemState::Worn)
         ->and($matelas->note)->toBe('Tache au milieu')
-        ->and($inspection->refresh()->keys_count)->toBe(2)
+        ->and([$inspection->refresh()->keys_count, $inspection->badges_count])->toBe([2, 0])
         ->and((string) json_encode(ActivityEntry::all()))->not->toContain('Tache au milieu');
 });
 
@@ -143,6 +144,8 @@ it('refuse un état inconnu, une remarque trop longue et trop de clés', functio
     putJson("{$adresse}/elements/{$sol->id}", ['etat' => 'neuf'])->assertUnprocessable()->assertJsonValidationErrors('etat');
     putJson("{$adresse}/elements/{$sol->id}", ['etat' => 'good', 'remarque' => str_repeat('a', 301)])->assertUnprocessable()->assertJsonValidationErrors('remarque');
     putJson($adresse, ['cles' => 11])->assertUnprocessable()->assertJsonValidationErrors('cles');
+    putJson($adresse, ['badges' => 11])->assertUnprocessable()->assertJsonValidationErrors('badges');
+    putJson($adresse, [])->assertUnprocessable();
 });
 
 it('garde une photo, puis la retire avec son fichier', function () {
@@ -239,7 +242,7 @@ function signatureTracee(bool $vide = false): string
 function pret(?Stay $stay = null): Inspection
 {
     $inspection = commencer($stay);
-    app(UpdateInspection::class)->keys($inspection, 2);
+    app(UpdateInspection::class)->handedOver($inspection, keys: 2);
 
     return $inspection->refresh();
 }
@@ -273,10 +276,11 @@ it('demande une signature, ou un motif en cas de refus', function () {
         ->and((string) json_encode(ActivityEntry::all()))->not->toContain('Press');
 });
 
-it('demande le nombre de clés', function () {
+it('ne se termine pas sans le nombre de clés et de badges', function () {
     $inspection = commencer();
+    $inspection->update(['badges_count' => null]);
 
-    terminer($inspection)->assertSessionHas('error', 'Écrivez le nombre de clés remises.');
+    terminer($inspection)->assertSessionHas('error', 'Écrivez combien de clés et de badges vous remettez.');
     expect($inspection->refresh()->isClosed())->toBeFalse();
 });
 
@@ -330,7 +334,7 @@ it('refait un état des lieux en gardant l’ancien lisible', function () {
     expect($inspection->refresh()->cancelled_at)->not->toBeNull()
         ->and($nouveau->isClosed())->toBeFalse()
         ->and($nouveau->signature_path)->toBeNull()
-        ->and($nouveau->keys_count)->toBe(2)
+        ->and([$nouveau->keys_count, $nouveau->badges_count])->toBe([2, 1])
         ->and($nouveau->items)->toHaveCount(15)
         ->and([$copie->state, $copie->note, $copie->photos->count()])->toBe([ItemState::Worn, 'Rayé', 1]);
 
@@ -368,7 +372,7 @@ it('imprime l’état des lieux signé, avec remarques, photos et clés', functi
     Queue::assertPushed(ArchiveInspectionPdf::class, 1);
 
     $texte = imprime($inspection);
-    expect($texte)->toContain('État des lieux d’entrée', 'Chambre 8', 'Léa Martin', '12 janvier 2027', 'Abîmé', 'Trou &lt;b&gt;près&lt;/b&gt; du lit', 'Clés remises : <strong>2</strong>')
+    expect($texte)->toContain('État des lieux d’entrée', 'Chambre 8', 'Léa Martin', '12 janvier 2027', 'Abîmé', 'Trou &lt;b&gt;près&lt;/b&gt; du lit', 'Remis au locataire : <strong>2 clés, 1 badge</strong>')
         ->and($texte)->not->toContain('<b>près</b>')
         ->and(substr_count($texte, 'data:image/jpeg'))->toBe(1)
         // Signature du locataire (l'en-tête est l'autre image PNG)
@@ -477,6 +481,7 @@ it('donne à l’écran tout ce qu’il faut pour reprendre', function () {
         ->component('Hotel/EtatDesLieux')
         ->where('etat_des_lieux.etape', 'en_cours')
         ->where('etat_des_lieux.cles', 2)
+        ->where('etat_des_lieux.badges', 1)
         ->where('etat_des_lieux.empreinte', $inspection->fingerprint())
         ->where('etat_des_lieux.elements.0.titre', 'Propreté générale')
         ->where('etat_des_lieux.elements.0.photos', [$photo->id])
@@ -503,4 +508,18 @@ it('refuse une photo sur l’élément d’un autre, et cache ses pages signées
     post("/hotel/etats-des-lieux/{$autre->id}/papier", ['photo' => UploadedFile::fake()->image('page.jpg', 400, 600)]);
 
     get("/hotel/etats-des-lieux/{$mien->id}/photos/{$autre->pages()->sole()->id}")->assertNotFound();
+});
+
+it('garde le texte d’un état des lieux signé avant les badges, et repart avec un badge quand on le refait', function () {
+    $inspection = pret();
+    terminer($inspection);
+    $inspection->refresh()->update(['badges_count' => null, 'print_data' => array_diff_key($inspection->print_data ?? [], ['badges' => 0])]);
+
+    $texte = imprime($inspection);
+    expect($texte)->toContain('Clés remises : <strong>2</strong>')
+        ->and(str_contains($texte, 'badge'))->toBeFalse();
+
+    post("/hotel/etats-des-lieux/{$inspection->id}/refaire");
+    $nouveau = Inspection::valid()->sole();
+    expect([$nouveau->keys_count, $nouveau->badges_count])->toBe([2, 1]);
 });

@@ -36,8 +36,8 @@ class FinishInspection
                     return false;
                 }
                 $actuel->assertEditable();
-                if ($actuel->keys_count === null) {
-                    throw new HotelRuleException('Écrivez le nombre de clés remises.');
+                if ($actuel->keys_count === null || $actuel->badges_count === null) {
+                    throw new HotelRuleException('Écrivez combien de clés et de badges vous remettez.');
                 }
                 if (! hash_equals($actuel->fingerprint(), $fingerprint)) {
                     throw new HotelRuleException('L’état des lieux a changé. Relisez-le, puis faites signer à nouveau.');

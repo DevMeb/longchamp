@@ -107,7 +107,7 @@ it('tient dans la largeur à chaque étape, même avec un texte agrandi', functi
 
     $inspection = app(StartInspection::class)->handle(entrer(person: Person::factory()->create(['first_name' => 'Marie-Antoinette']), etatDesLieux: false));
     $page = visit("/hotel/etats-des-lieux/{$inspection->id}")->resize($largeur, 844)->waitForEvent('networkidle');
-    $page->click('summary:has-text("Électricité")')->click('details[open] label:has-text("À changer")')->fill('details[open] textarea', 'Interrupteurdelasalledebainarrachédumur')->click('label:has-text("2clés")');
+    $page->click('summary:has-text("Électricité")')->click('details[open] label:has-text("À changer")')->fill('details[open] textarea', 'Interrupteurdelasalledebainarrachédumur')->click('[aria-label="Clé : un de plus"]');
     $verifier($page);
     $page->press('Relire et faire signer')->assertSee('À relire ensemble');
     $verifier($page);
