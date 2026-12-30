@@ -18,6 +18,7 @@ class InspectionRequest extends HotelRequest
                 'cles' => ['required_without:badges', 'integer', 'between:0,10'],
                 'badges' => ['required_without:cles', 'integer', 'between:0,10'],
             ],
+            $this->routeIs('hotel.etat_lieux.sortie') => ['occupation' => ['nullable', 'integer', Rule::exists('hotel_stay_rooms', 'id')->where('stay_id', $this->route('stay')?->id)]],
             $this->routeIs('hotel.etat_lieux.element') => [
                 'etat' => ['required', Rule::enum(ItemState::class)],
                 'remarque' => ['nullable', 'string', 'max:300'],

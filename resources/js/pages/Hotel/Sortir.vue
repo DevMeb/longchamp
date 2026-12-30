@@ -2,6 +2,7 @@
 // Maquettes : V1Sortir à V1Sortir3. Une date future note seulement un départ prévu.
 import { computed, nextTick, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import CarteSortie from '@/components/hotel/CarteSortie.vue';
 import ChoixCaution, { type ReponseCaution } from '@/components/hotel/ChoixCaution.vue';
 import Button from '@/components/ui/Button.vue';
 import Choix from '@/components/ui/Choix.vue';
@@ -10,6 +11,7 @@ import LienBouton from '@/components/ui/LienBouton.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
 import LigneValeur from '@/components/ui/LigneValeur.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
+import type { SortieEtatDesLieux } from '@/types/hotel';
 import { euros } from '@/utils/argent';
 import { lireMontant } from '@/utils/saisieMontant';
 
@@ -21,6 +23,7 @@ const props = defineProps<{
     caution_cents: number | null;
     aujourdhui: string;
     prevu: string | null;
+    etat_des_lieux: SortieEtatDesLieux | null;
     apercu: { date: string; futur: boolean; doit_cents: number; caf_cents: number; caf_retard_cents: number; a_rendre_cents: number; annulees: string[]; paye_avance_cents: number };
 }>();
 
@@ -101,6 +104,7 @@ function valider(): void {
             <div class="flex flex-col gap-6">
                 <template v-if="etape === 1">
                     <h1 ref="titre" tabindex="-1" class="font-titre text-titre font-bold outline-none">{{ prenom }} part quand ?</h1>
+                    <CarteSortie v-if="etat_des_lieux && !apercu.futur" :sejour="sejour" :sortie="etat_des_lieux" />
                     <Choix v-model="quand" legende="Date de départ" cacher-legende :options="[{ valeur: 'aujourdhui', titre: 'Aujourd\'hui' }, { valeur: 'autre', titre: 'Une autre date' }]" />
                     <label v-if="quand === 'autre'" class="flex flex-col gap-2">
                         <span class="text-xl font-bold">Date de départ</span>
@@ -139,6 +143,7 @@ function valider(): void {
                         <LigneValeur v-if="apercu.paye_avance_cents > 0" nom="Mois payé d'avance">{{ form.rembourser ? `${euros(apercu.paye_avance_cents)} remboursés` : 'gardé' }}</LigneValeur>
                         <LigneValeur :nom="`Chambre ${chambre}`">sera libre</LigneValeur>
                     </div>
+                    <p v-if="resteApres > 0" class="rounded-2xl bg-attention-fond p-4">{{ prenom }} partira en devant encore <strong>{{ euros(resteApres) }}</strong><template v-if="form.caution === 'kept_for_debt'"> : la caution ne suffit pas</template>. Vous pourrez toujours encaisser cette somme depuis sa fiche.</p>
                 </template>
 
                 <p v-if="manque" role="alert" class="font-bold text-retard">{{ manque }}</p>

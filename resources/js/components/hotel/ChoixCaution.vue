@@ -22,7 +22,7 @@ const options = computed(() => {
     const dontCaf = props.caf ? `, dont ${euros(props.caf)} que la CAF n'a pas versés` : '';
     const liste: Option<NonNullable<ReponseCaution['caution']>>[] = [{ valeur: 'returned', titre: `La rendre (${euros(props.cents)})` }];
     if (gardee > 0) {
-        liste.push({ valeur: 'kept_for_debt', titre: 'La garder pour ce qui est dû', detail: `${euros(gardee)} gardés${gardee < props.cents ? `, ${euros(props.cents - gardee)} rendus` : ''}. Il manque ${euros(props.doit)}${dontCaf}.` });
+        liste.push({ valeur: 'kept_for_debt', titre: 'La garder pour ce qui est dû', detail: `${euros(gardee)} gardés${gardee < props.cents ? `, ${euros(props.cents - gardee)} rendus` : ''}. ${props.doit > gardee ? `Il restera ${euros(props.doit - gardee)} à payer : la caution ne suffit pas.` : `Dû : ${euros(props.doit)}${dontCaf}.`}` });
     }
     liste.push({ valeur: 'partially_kept', titre: 'En garder une partie (dégâts)' });
     if (props.plusTard) {

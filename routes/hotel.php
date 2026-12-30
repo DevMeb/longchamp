@@ -74,6 +74,7 @@ Route::get('/factures/{invoice}/pdf', [DocumentController::class, 'invoice'])->n
 Route::get('/factures/{invoice}/pdf/voir', [DocumentPreviewController::class, 'invoice'])->name('factures.pdf.voir');
 
 Route::post('/locataires/{stay}/etat-des-lieux', [InspectionController::class, 'store'])->name('etat_lieux.store');
+Route::post('/locataires/{stay}/etat-des-lieux/sortie', [InspectionController::class, 'storeExit'])->name('etat_lieux.sortie');
 Route::prefix('etats-des-lieux/{inspection}')->name('etat_lieux.')->group(function () {
     Route::get('/', [InspectionController::class, 'show'])->name('show');
     Route::put('/', [InspectionController::class, 'update'])->name('update');

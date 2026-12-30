@@ -109,7 +109,7 @@ it('[44] signale un départ prévu la veille', function () {
 });
 
 it('rappelle une caution à régler jusqu’à ce qu’elle le soit', function () {
-    $stay = entrer();
+    $stay = entrer(etatDesLieux: false);
     app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
     expect(alertesDu('2027-01-13'))->toBe(['hotel.caution']);
 
@@ -118,7 +118,7 @@ it('rappelle une caution à régler jusqu’à ce qu’elle le soit', function (
 });
 
 it('signale l’argent à rendre à un locataire parti, puis efface l’alerte finie après 6 mois', function () {
-    $stay = entrer();
+    $stay = entrer(etatDesLieux: false);
     payer($stay, 5_000);
     app(CheckOut::class)->handle($stay, HotelCalendar::today(), DepositSettlement::Returned, PaymentMethod::Cash);
     expect(alertesDu('2027-01-13'))->toBe(['hotel.argent_a_rendre']);

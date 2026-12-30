@@ -4,6 +4,7 @@ namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
 use App\Documents\Actions\StorePhoto;
+use App\Documents\Models\Document;
 use App\Documents\UnreadableImage;
 use App\Hotel\Enums\InspectionElement;
 use App\Hotel\Enums\InvoiceKind;
@@ -38,8 +39,9 @@ class IssueExtraInvoice
     /**
      * @param  list<array{code: string, quantity: int, unit_cents: int, label: string|null}>  $lines
      * @param  list<string>  $photos  contenus des images
+     * @param  bool  $exitPhotos  joint aussi les photos prises à la sortie pour les éléments facturés
      */
-    public function handle(Stay $stay, array $lines, string $submissionKey, ?string $note = null, ?CarbonImmutable $dueOn = null, array $photos = []): Invoice
+    public function handle(Stay $stay, array $lines, string $submissionKey, ?string $note = null, ?CarbonImmutable $dueOn = null, array $photos = [], bool $exitPhotos = false): Invoice
     {
         $today = HotelCalendar::today();
         $dueOn ??= $today;
@@ -50,7 +52,7 @@ class IssueExtraInvoice
         /** @var list<string> $fichiers */
         $fichiers = [];
         try {
-            return DB::transaction(function () use ($stay, $lines, $submissionKey, $note, $today, $dueOn, $photos, &$fichiers): Invoice {
+            return DB::transaction(function () use ($stay, $lines, $submissionKey, $note, $today, $dueOn, $photos, $exitPhotos, &$fichiers): Invoice {
                 $stay = Stay::query()->lockForUpdate()->findOrFail($stay->id);
                 $dejaLa = Invoice::firstWhere('submission_key', $submissionKey);
                 if ($dejaLa !== null) {
@@ -69,6 +71,9 @@ class IssueExtraInvoice
                         throw new HotelRuleException('Une photo est illisible. Reprenez-la.');
                     }
                 }
+                if ($exitPhotos) {
+                    $this->attachExitPhotos($stay, $invoice, array_column($lines, 'code'));
+                }
                 // Remarque et photos arrivent après l'émission ; le PDF, lui, n'est pas encore fabriqué
                 $invoice->update(['print_data' => $this->documents->invoiceData($invoice, version: 1)]);
                 // Ni remarque ni désignation libre dans le journal
@@ -79,6 +84,22 @@ class IssueExtraInvoice
         } catch (Throwable $erreur) {
             Storage::disk('local')->delete($fichiers);
             throw $erreur;
+        }
+    }
+
+    /**
+     * Même fichier, nouvelle ligne : il ne s'efface que si plus aucun document ne l'utilise (RemoveInspectionPhoto).
+     *
+     * @param  list<string>  $codes
+     */
+    private function attachExitPhotos(Stay $stay, Invoice $invoice, array $codes): void
+    {
+        foreach ($this->charges->exit($stay)->items ?? [] as $item) {
+            if (in_array($item->element->value, $codes, true)) {
+                $item->photos->each(fn (Document $photo) => $photo->replicate()->fill([
+                    'documentable_type' => $invoice->getMorphClass(), 'documentable_id' => $invoice->id, 'type' => Invoice::PHOTO, 'number' => null,
+                ])->save());
+            }
         }
     }
 

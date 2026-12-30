@@ -24,6 +24,7 @@ class ExtraInvoiceRequest extends HotelRequest
             'remarque' => ['nullable', 'string', 'max:300'],
             // Vide = à payer aujourd'hui
             'date' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.HotelCalendar::today()->toDateString(), 'before:'.HotelCalendar::today()->addYear()->toDateString()],
+            'photos_sortie' => ['nullable', 'boolean'],
             'photos' => ['nullable', 'array', 'max:'.IssueExtraInvoice::PHOTOS],
             'photos.*' => ['bail', 'required', ...$this->photo()],
         ];

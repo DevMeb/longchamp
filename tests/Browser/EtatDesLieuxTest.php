@@ -1,5 +1,6 @@
 <?php
 
+use App\Hotel\Actions\FinishInspection;
 use App\Hotel\Actions\StartInspection;
 use App\Hotel\Actions\UpdateInspection;
 use App\Hotel\Enums\InspectionMode;
@@ -166,4 +167,26 @@ it('fait signer une seule fois le contrat, le règlement et l’état des lieux'
     $page->click('a:has-text("Voir le PDF")')->assertSee('Voir en grand')->assertVisible('canvas[aria-label*="page 1 sur"]');
 
     expect(Contract::sole()->stay_id)->toBe($sejour)->and($inspection->refresh()->isDone())->toBeTrue();
+})->with('appareils');
+
+it('fait l’état des lieux de sortie, facture le dégât, et dit que la caution ne suffit pas', function (string $appareil) {
+    $stay = arriveeDeLea();
+    $entree = app(StartInspection::class)->handle($stay);
+    app(FinishInspection::class)->handle($entree, InspectionMode::Refused, $entree->refresh()->fingerprint(), reason: 'Essai');
+
+    $page = ouvrir("/hotel/locataires/{$stay->id}/sortir", $appareil)
+        ->press('Faire l\'état des lieux de sortie')
+        ->assertSee('Tout est comme à l\'entrée')
+        ->click('summary:has-text("Matelas")')->click('details[open] label:has-text("Abîmé")')
+        ->click('[aria-label="Badge : un de moins"]');
+    $page->press('Relire et faire signer')->assertSee('Rendu : 1 clé sur 1, 0 badge sur 1')
+        ->press('Faire signer')->drag('#contenu canvas', 'button:has-text("Terminer")')->press('Terminer')
+        ->assertSee('Ce qui a changé');
+    $page->click('a:has-text("Facturer ce qui manque ou est abîmé")')
+        ->fill('montant-badge', '20')->fill('montant-mattress', '480');
+    $page->press('Faire la facture')->assertSee('faite. Envoyez-la')
+        ->navigate("/hotel/locataires/{$stay->id}/sortir")->press('Suivant')
+        ->click('label:has-text("La garder pour ce qui est dû")')->assertSee('la caution ne suffit pas');
+    $page->press('Suivant')->assertSee('Léa partira en devant encore 200');
+    $page->click('button[type="submit"]:has-text("Léa sort")')->assertSee('Léa doit encore 200')->assertNoJavaScriptErrors();
 })->with('appareils');

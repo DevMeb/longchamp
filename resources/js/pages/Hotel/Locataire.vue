@@ -2,6 +2,7 @@
 // Maquettes : V1Locataire, V1LocataireDocs. Le contrat arrive au lot 2.
 import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import CarteSortie from '@/components/hotel/CarteSortie.vue';
 import ChoixCaution, { type ReponseCaution } from '@/components/hotel/ChoixCaution.vue';
 import CarteEtatDesLieux from '@/components/hotel/CarteEtatDesLieux.vue';
 import LienDepot from '@/components/hotel/LienDepot.vue';
@@ -71,6 +72,8 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
             </div>
 
             <CarteEtatDesLieux v-if="locataire.etat_des_lieux.rappeler" :sejour="locataire.id" :etape="locataire.etat_des_lieux.etape" />
+
+            <CarteSortie v-if="locataire.sortie && locataire.sortie.etape !== 'fait' && (locataire.sortie.etape !== 'a_faire' || (locataire.parti && locataire.sortie.avec_entree))" :sejour="locataire.id" :sortie="locataire.sortie" />
 
             <div v-if="locataire.depart_prevu" class="flex flex-col gap-2.5 rounded-2xl bg-attention-fond p-4">
                 <p class="text-xl">Départ prévu le <strong>{{ locataire.depart_prevu }}</strong></p>

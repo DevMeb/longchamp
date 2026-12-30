@@ -25,6 +25,7 @@ function choisirPhoto(evenement: Event): void {
         <summary class="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 -outline-offset-3 transition-colors duration-150 hover:bg-fond [&::-webkit-details-marker]:hidden">
             <span class="flex min-w-0 flex-1 flex-col">
                 <span class="text-xl font-bold">{{ element.titre }}</span>
+                <span v-if="element.avant" class="text-petit text-texte-secondaire wrap-anywhere">Entrée : {{ element.avant }}</span>
                 <span v-if="element.photos.length > 0" class="text-petit text-texte-secondaire">{{ element.photos.length }} {{ element.photos.length > 1 ? 'photos' : 'photo' }}</span>
             </span>
             <strong class="rounded-lg px-2.5 py-1" :class="element.etat === 'good' ? 'bg-ajour-fond text-ajour' : 'bg-attention-fond'">{{ etatsElement[element.etat] }}</strong>

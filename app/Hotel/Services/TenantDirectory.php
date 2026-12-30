@@ -163,6 +163,7 @@ class TenantDirectory
             'depot' => $stay->deposit?->number === null ? null : $this->depositRow($stay->deposit->setRelation('stay', $stay)),
             'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
             'etat_des_lieux' => $this->inspections->forStay($stay),
+            'sortie' => $this->inspections->exitOf($stay),
             'contrats' => $stay->contracts->reverse()->map(fn (Contract $contrat): array => $this->contracts->row($contrat))->values()->all(),
             // Texte pas encore validé : seulement le projet à lire
             'contrat_valide' => ContractText::isValidated(),

@@ -85,9 +85,9 @@ it('propose les éléments de l’état des lieux, avec leur état à l’entré
     $stay = locataireAvecEtatDesLieux();
 
     get("/hotel/locataires/{$stay->id}/facture-divers")->assertInertia(fn (Assert $page) => $page->component('Hotel/FactureDivers')
-        ->where('options.0', ['code' => 'cle', 'titre' => 'Clé', 'maximum' => 2, 'entree' => null, 'prix_cents' => null])
+        ->where('options.0', ['code' => 'cle', 'titre' => 'Clé', 'maximum' => 2, 'entree' => null, 'prix_cents' => null, 'sortie' => null])
         ->where('options.1.titre', 'Badge')->where('options.1.maximum', 1)
-        ->where('options.12', ['code' => 'mattress', 'titre' => 'Matelas', 'maximum' => 1, 'entree' => 'Usé · Tache', 'prix_cents' => null])
+        ->where('options.12', ['code' => 'mattress', 'titre' => 'Matelas', 'maximum' => 1, 'entree' => 'Usé · Tache', 'prix_cents' => null, 'sortie' => null])
         ->has('options', 17));
 });
 

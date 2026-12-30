@@ -13,6 +13,7 @@ use App\Hotel\Http\Requests\InspectionRequest;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Stay;
+use App\Hotel\Models\StayRoom;
 use App\Hotel\Services\ContractDirectory;
 use App\Hotel\Services\InspectionDirectory;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,14 @@ class InspectionController
         Gate::authorize('update', $stay);
 
         return redirect()->route('hotel.etat_lieux.show', $startInspection->handle($stay));
+    }
+
+    /** « occupation » : chambre quittée après un changement ; sinon celle qu'il quitte. */
+    public function storeExit(InspectionRequest $request, Stay $stay, StartInspection $startInspection): RedirectResponse
+    {
+        $occupation = $request->validated('occupation');
+
+        return redirect()->route('hotel.etat_lieux.show', $startInspection->forExit($stay, $occupation === null ? null : StayRoom::findOrFail((int) $occupation)));
     }
 
     public function show(Inspection $inspection, InspectionDirectory $directory, ContractDirectory $contracts): Response

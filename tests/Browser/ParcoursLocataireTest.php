@@ -157,7 +157,7 @@ it('fait sortir un locataire qui doit de l’argent, garde sa caution, puis se r
 })->with('appareils');
 
 it('règle plus tard, depuis la fiche, une caution gardée en partie', function (string $appareil) {
-    $stay = entrer();
+    $stay = entrer(etatDesLieux: false);
     app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
 
     ouvrir('/hotel/alertes', $appareil)

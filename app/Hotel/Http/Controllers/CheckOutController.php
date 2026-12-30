@@ -15,6 +15,7 @@ use App\Hotel\Models\Stay;
 use App\Hotel\Services\DeparturePlan;
 use App\Hotel\Services\FrenchDates;
 use App\Hotel\Services\HotelCalendar;
+use App\Hotel\Services\InspectionDirectory;
 use App\Hotel\Services\Standing;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,7 @@ use Inertia\Response;
 
 class CheckOutController
 {
-    public function create(Request $request, Stay $stay): Response
+    public function create(Request $request, Stay $stay, InspectionDirectory $inspections): Response
     {
         Gate::authorize('update', $stay);
         abort_unless($stay->status === StayStatus::Active, 404);
@@ -41,6 +42,7 @@ class CheckOutController
             'chambre' => $stay->currentOccupation?->room->number,
             'caution_cents' => $stay->deposit?->settlement === null ? $stay->deposit?->amount_cents : null,
             'aujourdhui' => $today->toDateString(),
+            'etat_des_lieux' => $inspections->exitOf($stay),
             'prevu' => $prevu?->toDateString(),
             'apercu' => fn (): array => $this->preview($stay, $this->date($request->string('date')->toString()) ?? $prevu ?? $today),
         ]);
@@ -60,7 +62,7 @@ class CheckOutController
         return redirect()->route('hotel.locataires.sortir.termine', $stay);
     }
 
-    public function done(Stay $stay): Response
+    public function done(Stay $stay, InspectionDirectory $inspections): Response
     {
         Gate::authorize('view', $stay);
         abort_unless($stay->status === StayStatus::Ended, 404);
@@ -72,6 +74,9 @@ class CheckOutController
             'prenom' => $stay->person->first_name,
             'chambre' => $stay->occupations()->with('room')->orderByDesc('from_date')->orderByDesc('id')->first()?->room->number,
             'a_rendre_cents' => $stay->undecidedCredit(),
+            // La caution n'a pas toujours suffi : il part en devant encore
+            'doit_cents' => Standing::of($stay)->fromTenant(),
+            'etat_des_lieux' => $inspections->exitOf($stay),
             'caution' => $caution === null ? null : [
                 'choix' => $caution->settlement?->value,
                 'rendue_cents' => $caution->returned_cents,
