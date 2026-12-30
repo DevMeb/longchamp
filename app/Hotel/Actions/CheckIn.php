@@ -63,6 +63,8 @@ class CheckIn
             // Toujours en espèces ; $method est celui du loyer (décision du 30/12/2026)
             $this->issueDepositRequest->handle(Deposit::create(['stay_id' => $stay->id, 'amount_cents' => $depositCents, 'method' => PaymentMethod::Cash, 'received_on' => $today]));
             $this->createDueInvoices->handle($stay);
+            // Pas encore imprimée : sans contenu, le paiement ne fait pas une seconde version
+            $stay->invoices()->update(['print_data' => null]);
             $this->recordPayment->handle($stay, PayerKind::Tenant, $paidCents, $method);
             // Facture et paiement naissent ensemble : le PDF, pas encore fabriqué, montre ce paiement
             foreach ($stay->invoices()->get() as $invoice) {

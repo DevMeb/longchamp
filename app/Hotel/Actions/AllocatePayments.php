@@ -10,10 +10,13 @@ use App\Hotel\Models\Stay;
 /**
  * Répartit l'argent sur les factures ouvertes, de la plus ancienne à la plus récente. Un paiement qui vient
  * d'être enregistré sert tout de suite ; l'argent en trop d'un ancien paiement ne sert que si le patron a
- * choisi de le garder pour la suite, et dans la limite du montant gardé. À appeler dans une transaction, séjour verrouillé.
+ * choisi de le garder pour la suite, et dans la limite du montant gardé. Le PDF d'une facture
+ * soldée, ou qui ne l'est plus, est refait. À appeler dans une transaction, séjour verrouillé.
  */
 class AllocatePayments
 {
+    public function __construct(private readonly ReissueInvoices $reissueInvoices) {}
+
     public function handle(Stay $stay, ?Payment $nouveau = null): void
     {
         $payments = $stay->payments()->valid()->with(Payment::POUR_CALCULS)->get()
@@ -36,6 +39,7 @@ class AllocatePayments
                 $payment->update(['kept_cents' => $disponible]);
             }
         }
+        $this->reissueInvoices->followPayments($stay);
     }
 
     /** Ajoute une part ; complète celle qui existe déjà entre ce paiement et cette facture. */
