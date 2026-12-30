@@ -120,6 +120,6 @@ it('tient dans la largeur à chaque étape, même avec un texte agrandi', functi
     $verifier($page);
     $page->press('Relire et faire signer')->assertSee('À relire ensemble');
     $verifier($page);
-    $page->press('Faire signer')->assertSee('signe ici');
+    $page->press('Signer seulement l\'état des lieux')->assertSee('signe ici');
     $verifier($page);
 })->with([320, 375, 393])->with([100, 125]);

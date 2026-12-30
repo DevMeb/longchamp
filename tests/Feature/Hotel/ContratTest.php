@@ -44,7 +44,6 @@ beforeEach(function () {
     Storage::fake('local');
     etablissementFictif();
     actingAs(User::factory()->patron()->create());
-    config(['contrat.valide' => true]);
 });
 
 /** Entré, état des lieux commencé : prêt à signer. */
@@ -109,7 +108,7 @@ it('signe une seule fois le contrat, le règlement et l’état des lieux', func
 });
 
 it('tient en trois pages : contrat, règlement, état des lieux et signature', function () {
-    Establishment::current()->update(['legal_name' => 'Société Fictive au Nom Assez Long', 'rcs' => '123 456 789 R.C.S. Paris', 'phone' => '01 00 00 00 00 · 06 00 00 00 00', 'email' => 'contact@hotel-fictif.test']);
+    Establishment::current()->update(['legal_name' => 'Société Fictive au Nom Assez Long', 'rcs' => '123 456 789 R.C.S. Paris', 'phone' => '01 00 00 00 00 · 06 00 00 00 00', 'email' => 'contact@hotel-fictif.test', 'address' => '1234 avenue du Général Fictif de la Longue Rue, 77000 Ville-Fictive-sur-Marne']);
     foreach (['signature_path' => 'signature.jpg', 'stamp_path' => 'cachet.jpg'] as $champ => $fichier) {
         Storage::disk('local')->put($fichier, (string) UploadedFile::fake()->image($fichier, 1000, 420)->get());
         Establishment::current()->update([$champ => $fichier]);

@@ -15,6 +15,7 @@ use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
@@ -58,7 +59,7 @@ function jour(string $date): CarbonImmutable
     return CarbonImmutable::parse($date, 'UTC');
 }
 
-/** Fait entrer un locataire fictif le jour même (ou à $arrivee), premier loyer et caution payés, état des lieux terminé. */
+/** Fait entrer un locataire fictif le jour même (ou à $arrivee), premier loyer et caution payés, état des lieux terminé et contrat signé. */
 function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee = null, CafStatus $caf = CafStatus::None, ?Person $person = null, bool $etatDesLieux = true): Stay
 {
     $stay = app(CheckIn::class)->handle(
@@ -73,10 +74,11 @@ function entrer(int $loyerCents = 45_000, ?Room $room = null, ?string $arrivee =
         method: PaymentMethod::Cash,
     );
     if ($etatDesLieux) {
-        Inspection::create([
+        $inspection = Inspection::create([
             'stay_room_id' => $stay->currentOccupation?->id, 'direction' => InspectionDirection::Entry, 'keys_count' => 1, 'badges_count' => 1,
             'mode' => InspectionMode::Refused, 'closed_at' => now(), 'completed_at' => now(),
         ]);
+        Contract::create(['number' => "C-ESSAI-{$stay->id}", 'stay_id' => $stay->id, 'inspection_id' => $inspection->id, 'mode' => InspectionMode::Screen, 'print_data' => [], 'completed_at' => now()]);
     }
 
     return $stay;
