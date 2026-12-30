@@ -1,6 +1,7 @@
 <?php
 
 use App\Hotel\Actions\ResumeStay;
+use App\Hotel\Actions\SetGuardian;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Payment;
@@ -62,6 +63,29 @@ it('garde le tuteur et refuse une adresse e-mail fausse', function (string $appa
         ->assertNoJavaScriptErrors();
 
     expect($stay->refresh()->recipients()->sole()->email)->toBe('referente@udaf.test');
+})->with('appareils');
+
+it('reprend en un appui le tuteur d’un autre locataire, puis en change', function (string $appareil) {
+    app(SetGuardian::class)->handle(entrer(), 'UDAF Fictive', '01 00 00 00 00', [['nom' => 'Mme A', 'email' => 'a@udaf.test'], ['nom' => 'M. B', 'email' => 'b@udaf.test']]);
+    app(SetGuardian::class)->handle(entrer(), 'Mandataire Fictif', null, [['nom' => 'M. C', 'email' => 'c@mandataire.test']]);
+    $stay = lea();
+
+    $page = ouvrir("/hotel/locataires/{$stay->id}/tuteur", $appareil)->assertSee('Choisir un tuteur déjà connu');
+    $page->click('button:has-text("UDAF Fictive")')
+        ->assertValue('nom', 'UDAF Fictive')->assertValue('telephone', '01 00 00 00 00')->assertValue('email-1', 'b@udaf.test')
+        ->assertSee('Gardez seulement les adresses');
+    $page->press('Enregistrer')->assertSee('Tuteur enregistré.');
+    expect($stay->refresh()->guardian?->name)->toBe('UDAF Fictive')->and($stay->recipients()->pluck('email')->all())->toBe(['a@udaf.test', 'b@udaf.test']);
+
+    ouvrir("/hotel/locataires/{$stay->id}/tuteur", $appareil)
+        ->click('button:has-text("Choisir un autre tuteur déjà connu")')
+        ->click('button:has-text("Mandataire Fictif")')
+        ->assertValue('email-0', 'c@mandataire.test')
+        ->click('button:has-text("Choisir un autre tuteur déjà connu")')
+        ->assertVisible('button:has-text("UDAF Fictive")')
+        ->click('button:has-text("UDAF Fictive")')->click('button:has-text("Choisir un autre tuteur déjà connu")')->click('button:has-text("Mandataire Fictif")')
+        ->press('Enregistrer')->assertSee('Tuteur enregistré.')->assertNoJavaScriptErrors();
+    expect($stay->refresh()->guardian?->name)->toBe('Mandataire Fictif')->and($stay->recipients()->pluck('email')->all())->toBe(['c@mandataire.test']);
 })->with('appareils');
 
 it('note un départ prévu, puis l’annule', function (string $appareil) {
