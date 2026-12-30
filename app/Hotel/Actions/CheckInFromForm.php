@@ -13,12 +13,13 @@ use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
 use Illuminate\Support\Facades\DB;
 
-/** Enregistre le formulaire « Faire entrer » d'un bloc : fiche de la personne, photo, séjour. */
+/** Enregistre le formulaire « Faire entrer » ou « Réserver » d'un bloc : fiche de la personne, photo, séjour. */
 class CheckInFromForm
 {
     public function __construct(
         private readonly CheckIn $checkIn,
         private readonly ResumeStay $resumeStay,
+        private readonly ReserveStay $reserveStay,
         private readonly StoreIdentityPhoto $storeIdentityPhoto,
     ) {}
 
@@ -27,7 +28,7 @@ class CheckInFromForm
         $cle = (string) $form->validated('cle');
         $dejaLa = Stay::firstWhere('submission_key', $cle);
         if ($dejaLa?->status === StayStatus::Cancelled) {
-            throw new HotelRuleException('Ce formulaire a déjà servi. Rouvrez « Faire entrer » et recommencez.');
+            throw new HotelRuleException('Ce formulaire a déjà servi. Rouvrez-le et recommencez.');
         }
         if ($dejaLa !== null) {
             return $dejaLa;
@@ -48,9 +49,11 @@ class CheckInFromForm
             $personnes = (int) $form->validated('personnes');
             $loyer = $form->cents('loyer');
 
-            $stay = $form->boolean('deja_la')
-                ? $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $this->openingBalance($form), $form->cents('caution'), filled($form->validated('caf_habituel')) ? $form->cents('caf_habituel') : null, filled($form->validated('solde_caf')) ? $form->cents('solde_caf') : 0)
-                : $this->checkIn->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution'), $loyer, PaymentMethod::from((string) $form->validated('comment')));
+            $stay = match (true) {
+                $form->isReservation() => $this->reserveStay->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution')),
+                $form->boolean('deja_la') => $this->resumeStay->handle($room, $person, $personnes, $loyer, $date, (int) $form->validated('jour'), $caf, $this->openingBalance($form), $form->cents('caution'), filled($form->validated('caf_habituel')) ? $form->cents('caf_habituel') : null, filled($form->validated('solde_caf')) ? $form->cents('solde_caf') : 0),
+                default => $this->checkIn->handle($room, $person, $personnes, $loyer, $date, $caf, $form->cents('caution'), $loyer, PaymentMethod::from((string) $form->validated('comment'))),
+            };
 
             $stay->update(['submission_key' => $cle]);
 

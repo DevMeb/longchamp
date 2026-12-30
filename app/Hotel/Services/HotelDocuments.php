@@ -228,7 +228,8 @@ class HotelDocuments
             'arrivee' => $this->longDate($deposit->stay->start_date),
             'montant' => Money::formatFull($deposit->amount_cents),
             'en_lettres' => $this->inWords($deposit->amount_cents),
-            'recu_le' => $this->longDate($deposit->received_on),
+            // Vide : demandée à la réservation, pas encore reçue
+            'recu_le' => $deposit->received_on === null ? null : $this->longDate($deposit->received_on),
         ];
     }
 

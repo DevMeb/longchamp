@@ -2,6 +2,7 @@
 
 namespace App\Hotel\Services;
 
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\StayRoom;
 use App\Hotel\Models\Zone;
@@ -10,7 +11,7 @@ use Illuminate\Support\Collection;
 /**
  * Données des écrans Accueil et Chambres. Seuls le prénom et l'initiale du nom sont envoyés.
  *
- * @phpstan-type Occupant array{sejour: int, nom: string, loyer_cents: int|null, depuis: string, retard_cents: int, caf_cents: int, caf_retard_cents: int}
+ * @phpstan-type Occupant array{sejour: int, nom: string, loyer_cents: int|null, depuis: string, reserve: bool, retard_cents: int, caf_cents: int, caf_retard_cents: int}
  * @phpstan-type Chambre array{numero: string, zone: string, equipement: string, partagee: bool, wc: bool, prix_seul_cents: int, prix_deux_cents: int|null, occupant: Occupant|null}
  */
 class RoomDirectory
@@ -58,7 +59,9 @@ class RoomDirectory
                 'sejour' => $occupation->stay_id,
                 'nom' => $occupation->stay->person->shortName(),
                 'loyer_cents' => ($occupation->stay->rentOn(HotelCalendar::today()) ?? $occupation->stay->rents->first())?->amount_cents,
+                // Réservée : date d'arrivée prévue
                 'depuis' => FrenchDates::full($occupation->from_date),
+                'reserve' => $occupation->stay->status === StayStatus::Planned,
                 'retard_cents' => $etat->late,
                 'caf_cents' => $etat->fromCaf,
                 'caf_retard_cents' => $etat->cafLate,

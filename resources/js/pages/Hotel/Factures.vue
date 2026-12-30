@@ -18,8 +18,9 @@ const liste = computed(() => props[onglet.value].filter((f) => !f.a_venir));
 // Mois en cours seulement : les loyers des premiers jours du mois suivant, déjà créés
 const aVenir = computed(() => props[onglet.value].filter((f) => f.a_venir));
 // Une caution n'est pas une recette : jamais mêlée aux factures
-const depotsVisibles = computed(() => (onglet.value === 'pas_payees' ? [] : props.depots.filter((d) => d.annule === (onglet.value === 'annulees'))));
-const nombreAnnulees = computed(() => props.annulees.length + props.depots.filter((d) => d.annule).length);
+const etatDuDepot = { pas_payees: 'a_payer', payees: 'solde', annulees: 'annule' };
+const depotsVisibles = computed(() => props.depots.filter((d) => d.etat === etatDuDepot[onglet.value]));
+const nombreAnnulees = computed(() => props.annulees.length + props.depots.filter((d) => d.etat === 'annule').length);
 const vide = { pas_payees: 'Tout est payé.', payees: 'Aucune facture payée ce mois-ci.', annulees: 'Aucune facture annulée.' };
 </script>
 

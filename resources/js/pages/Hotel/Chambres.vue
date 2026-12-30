@@ -24,7 +24,10 @@ function occupation(chambre: Chambre): string {
     if (chambre.occupant === null) {
         return 'Libre';
     }
-    const { nom, loyer_cents: loyer } = chambre.occupant;
+    const { nom, loyer_cents: loyer, reserve } = chambre.occupant;
+    if (reserve) {
+        return `Réservée · ${nom}`;
+    }
 
     return loyer === null ? nom : `${nom} · ${euros(loyer)}`;
 }
@@ -39,7 +42,7 @@ function occupation(chambre: Chambre): string {
         <EtagesRepliables ecran="chambres" :zones="zones" :resume="resume">
             <template #chambre="{ chambre }">
                 <span class="flex min-w-0 flex-1 flex-col gap-1">
-                    <span class="self-start rounded-lg px-2.5 py-1 text-petit font-bold" :class="chambre.occupant ? 'bg-ajour-fond text-ajour' : 'bg-attention text-texte'">{{ occupation(chambre) }}</span>
+                    <span class="self-start rounded-lg px-2.5 py-1 text-petit font-bold" :class="chambre.occupant?.reserve ? 'bg-bordure text-texte' : chambre.occupant ? 'bg-ajour-fond text-ajour' : 'bg-attention text-texte'">{{ occupation(chambre) }}</span>
                     <span class="font-bold">Prix proposé : {{ euros(chambre.prix_seul_cents) }}<template v-if="chambre.prix_deux_cents !== null"> · {{ euros(chambre.prix_deux_cents) }} à deux</template></span>
                     <span class="text-petit text-texte-secondaire">{{ chambre.equipement }}</span>
                 </span>

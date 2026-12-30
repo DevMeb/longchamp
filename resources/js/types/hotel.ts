@@ -7,7 +7,7 @@ export interface Chambre {
     wc: boolean;
     prix_seul_cents: number;
     prix_deux_cents: number | null;
-    occupant: { sejour: number; nom: string; loyer_cents: number | null; depuis: string; retard_cents: number; caf_cents: number; caf_retard_cents: number } | null;
+    occupant: { sejour: number; nom: string; loyer_cents: number | null; depuis: string; reserve: boolean; retard_cents: number; caf_cents: number; caf_retard_cents: number } | null;
 }
 
 export interface Zone {
@@ -29,6 +29,8 @@ export interface LigneLocataire {
     nom: string;
     chambre: string | null;
     parti: boolean;
+    /** Chambre réservée, pas encore entré */
+    reserve: boolean;
     detail: string;
     retard_cents: number;
     a_payer_cents: number;
@@ -72,7 +74,7 @@ export interface LigneDepot {
     chambre: string | null;
     cents: number;
     date: string;
-    annule: boolean;
+    etat: 'a_payer' | 'solde' | 'annule';
 }
 
 /** Tuteur à qui envoyer une facture (Invoice::guardianToSend) */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Maquettes : V1Entrer à V1Entrer7, V1Entrer4b. Une question par écran ; rien n'est enregistré avant le
-// dernier bouton. Les textes évitent « il / elle » : le prénom suffit.
+// dernier bouton. Les textes évitent « il / elle » : le prénom suffit. « Réserver » pose les mêmes questions, sans paiement.
 import { computed, nextTick, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { optionsCaf } from '@/components/hotel/optionsCaf';
@@ -21,6 +21,7 @@ import { lireMontant } from '@/utils/saisieMontant';
 interface Ancien { id: number; prenom: string; nom: string; parti: string | null; doit_cents: number }
 
 const props = defineProps<{
+    reservation: boolean;
     chambres: Chambre[];
     anciens: Ancien[];
     choisie: string | null;
@@ -54,7 +55,9 @@ const form = useForm({
 
 // Depuis une chambre libre de l'accueil, la première question a déjà sa réponse
 const etape = ref(form.chambre === null ? 1 : 2);
-const quand = ref<'aujourdhui' | 'autre' | 'deja' | null>('aujourdhui');
+const quand = ref<'aujourdhui' | 'autre' | 'deja' | null>(props.reservation ? 'autre' : 'aujourdhui');
+if (props.reservation) form.date = '';
+const action = props.reservation ? 'Réserver' : 'Faire entrer';
 const manque = ref<string | null>(null);
 const titre = ref<HTMLElement | null>(null);
 
@@ -132,7 +135,7 @@ function enregistrer(): void {
 
         return;
     }
-    form.post('/hotel/entrer', {
+    form.post(props.reservation ? '/hotel/reserver' : '/hotel/entrer', {
         // Erreur vue par le serveur : retour à la question concernée
         onError: (erreurs) => {
             etape.value = Math.min(...Object.keys(erreurs).map((champ) => etapeDuChamp[champ] ?? DERNIERE));
@@ -150,12 +153,12 @@ async function choisirPhoto(evenement: Event): Promise<void> {
 </script>
 
 <template>
-    <HotelLayout titre="Faire entrer" formulaire>
+    <HotelLayout :titre="action" formulaire>
         <LienRetour href="/hotel">Annuler</LienRetour>
 
         <p v-if="chambres.length === 0" class="rounded-2xl border-2 border-bordure bg-white p-5">Aucune chambre n'est libre.</p>
         <form v-else novalidate @submit.prevent="enregistrer">
-            <p class="text-petit font-bold">Faire entrer · étape {{ etape }} sur {{ DERNIERE }}</p>
+            <p class="text-petit font-bold">{{ action }} · étape {{ etape }} sur {{ DERNIERE }}</p>
             <div class="mb-5 mt-1.5 h-2.5 overflow-hidden rounded-full bg-bordure" aria-hidden="true"><div class="h-full bg-anthracite transition-[width] duration-200" :style="{ width: `${(etape / DERNIERE) * 100}%` }"></div></div>
 
             <div class="flex flex-col gap-6">
@@ -199,10 +202,10 @@ async function choisirPhoto(evenement: Event): Promise<void> {
 
                 <template v-else-if="etape === 4">
                     <h1 ref="titre" tabindex="-1" class="font-titre text-titre font-bold outline-none">{{ prenom }} arrive quand ?</h1>
-                    <Choix v-model="quand" legende="Date d'arrivée" cacher-legende :options="[{ valeur: 'aujourdhui', titre: 'Aujourd\'hui' }, { valeur: 'autre', titre: 'Une autre date' }, { valeur: 'deja', titre: 'Déjà là (avant l\'appli)' }]" />
+                    <Choix v-model="quand" legende="Date d'arrivée" cacher-legende :options="[{ valeur: 'aujourdhui', titre: 'Aujourd\'hui' }, { valeur: 'autre', titre: 'Une autre date' }, ...(reservation ? [] : [{ valeur: 'deja' as const, titre: 'Déjà là (avant l\'appli)' }])]" />
                     <label v-if="quand !== 'aujourdhui'" class="flex flex-col gap-2">
                         <span class="text-xl font-bold">{{ form.deja_la ? 'Dans l\'hôtel depuis le' : 'Date d\'arrivée' }}</span>
-                        <input v-model="form.date" type="date" name="date" :max="form.deja_la ? aujourdhui : undefined" class="min-h-15 w-full rounded-xl border-2 border-champ bg-white px-4 text-xl">
+                        <input v-model="form.date" type="date" name="date" :min="reservation ? aujourdhui : undefined" :max="form.deja_la ? aujourdhui : undefined" class="min-h-15 w-full rounded-xl border-2 border-champ bg-white px-4 text-xl">
                         <span v-if="form.errors.date" role="alert" class="font-bold text-retard">{{ form.errors.date }}</span>
                     </label>
 
@@ -211,7 +214,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                         <ChampJour v-model="form.jour" :label="`${prenom} paie son loyer`" :error="form.errors.jour" />
                         <p v-if="form.jour && apercu">Prochaine facture : <strong>le {{ apercu.premiere_le }}</strong> ({{ apercu.periodes[0] }}). L'appli la fera toute seule.</p>
                     </div>
-                    <div v-else-if="apercu" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">
+                    <div v-else-if="apercu && form.date !== ''" class="flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4">
                         <p class="font-bold">Cette date compte deux fois :</p>
                         <p>1. {{ prenom }} paiera <strong>le {{ apercu.jour }} de chaque mois</strong>.</p>
                         <p>2. Ses factures suivront ces dates :</p>
@@ -253,11 +256,12 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                             <p class="text-petit text-texte-secondaire">0 si vous n'en avez pas.</p>
                         </template>
                         <template v-else>
-                            <p class="text-xl font-bold">{{ prenom }} paie avant d'entrer :</p>
+                            <p class="text-xl font-bold">{{ prenom }} {{ reservation ? 'paiera' : 'paie' }} avant d'entrer :</p>
                             <LigneValeur :nom="`1er loyer (${apercu?.periodes[0] ?? ''})`">{{ euros(loyerCents ?? 0) }}</LigneValeur>
                             <ChampMontant v-model="form.caution" label="Caution, en espèces" name="caution" :error="form.errors.caution" />
-                            <div class="border-t-2 border-bordure pt-3 text-2xl"><LigneValeur nom="À encaisser">{{ euros(total) }}</LigneValeur></div>
-                            <Choix v-model="form.comment" :legende="`${prenom} paie le loyer comment ?`" :colonnes="2" :options="[{ valeur: 'cash', titre: 'Espèces' }, { valeur: 'transfer', titre: 'Virement' }]" :error="form.errors.comment" />
+                            <div class="border-t-2 border-bordure pt-3 text-2xl"><LigneValeur :nom="reservation ? 'À payer' : 'À encaisser'">{{ euros(total) }}</LigneValeur></div>
+                            <p v-if="reservation" class="flex gap-2.5 rounded-xl bg-info-fond p-3 text-info"><Icone nom="info" :taille="24" /><span>L'appli tient la chambre et prépare deux documents à envoyer : la facture du loyer et la demande de caution.</span></p>
+                            <Choix v-else v-model="form.comment" :legende="`${prenom} paie le loyer comment ?`" :colonnes="2" :options="[{ valeur: 'cash', titre: 'Espèces' }, { valeur: 'transfer', titre: 'Virement' }]" :error="form.errors.comment" />
                         </template>
                     </div>
                 </template>
@@ -265,7 +269,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                 <p v-if="manque" role="alert" class="font-bold text-retard">{{ manque }}</p>
                 <div class="flex flex-wrap gap-3">
                     <Button v-if="etape > 1" variant="secondary" size="lg" @click="aller(etape - 1)"><template #icone><Icone nom="retour" /></template>Retour</Button>
-                    <Button type="submit" size="lg" class="flex-1" :loading="form.processing">{{ etape < DERNIERE ? 'Suivant' : form.deja_la ? 'Enregistrer' : `${prenom} a payé : faire entrer` }}</Button>
+                    <Button type="submit" size="lg" class="flex-1" :loading="form.processing">{{ etape < DERNIERE ? 'Suivant' : reservation ? 'Réserver la chambre' : form.deja_la ? 'Enregistrer' : `${prenom} a payé : faire entrer` }}</Button>
                 </div>
             </div>
         </form>

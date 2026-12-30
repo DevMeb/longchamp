@@ -18,7 +18,7 @@ class CorrectTenantController
     public function edit(Stay $stay): Response
     {
         Gate::authorize('update', $stay);
-        abort_unless($stay->status === StayStatus::Active, 404);
+        abort_unless(in_array($stay->status, [StayStatus::Active, StayStatus::Planned], true), 404);
         $caution = $stay->deposit;
 
         return Inertia::render('Hotel/Corriger', [

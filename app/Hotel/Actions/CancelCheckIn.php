@@ -3,7 +3,6 @@
 namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
-use App\Documents\Models\Document;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayStatus;
@@ -14,7 +13,6 @@ use App\Hotel\Models\Refund;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * « Je me suis trompé » juste après « Faire entrer » : tout ce que l'entrée a créé est annulé, la chambre est
@@ -30,6 +28,7 @@ class CancelCheckIn
 
     public function __construct(
         private readonly CancelInvoice $cancelInvoice,
+        private readonly ForgetIdentityPhoto $forgetIdentityPhoto,
         private readonly LogActivity $logActivity,
     ) {}
 
@@ -75,16 +74,7 @@ class CancelCheckIn
             }
             $stay->update(['status' => StayStatus::Cancelled, 'planned_end_date' => null, 'end_date' => $jour]);
 
-            // Sans autre séjour, la photo de la pièce d'identité n'a plus de raison d'être gardée
-            if ($stay->person->stays()->whereNot('status', StayStatus::Cancelled)->doesntExist()) {
-                $photos = Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])->get();
-                $chemins = $photos->pluck('path')->all();
-                $photos->each->delete();
-                if ($chemins !== []) {
-                    $this->logActivity->handle('hotel.identite.effacee', $stay->person);
-                }
-                DB::afterCommit(fn () => Storage::disk('local')->delete($chemins));
-            }
+            $this->forgetIdentityPhoto->handle($stay->person);
             $this->logActivity->handle('hotel.sejour.entree_annulee', $stay, after: ['room_id' => $occupation->room_id, ...$annule]);
         });
     }

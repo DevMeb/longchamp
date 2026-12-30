@@ -41,9 +41,10 @@ const lien = (chambre: Chambre) =>
             </Link>
         </div>
 
-        <section aria-label="Actions" class="mt-5 grid gap-3 sm:grid-cols-2">
+        <section aria-label="Actions" class="mt-5 grid gap-3 sm:grid-cols-3">
             <LienBouton href="/hotel/encaisser" variante="principal" icone="argent" class="min-h-18">Encaisser</LienBouton>
             <LienBouton href="/hotel/entrer" icone="entrer" class="min-h-18">Faire entrer</LienBouton>
+            <LienBouton href="/hotel/reserver" icone="calendrier" class="min-h-18">Réserver</LienBouton>
         </section>
 
         <Link v-if="a_venir > 0" href="/hotel/factures" class="mt-5 flex min-h-16 items-center gap-3 rounded-2xl border-2 border-anthracite bg-white px-4 py-2.5 text-xl transition-colors duration-150 hover:bg-fond">

@@ -14,6 +14,7 @@ use App\Hotel\Http\Controllers\InspectionPhotoController;
 use App\Hotel\Http\Controllers\InvoiceController;
 use App\Hotel\Http\Controllers\OverpaymentController;
 use App\Hotel\Http\Controllers\PaymentController;
+use App\Hotel\Http\Controllers\ReservationController;
 use App\Hotel\Http\Controllers\ResidenceCertificateController;
 use App\Hotel\Http\Controllers\RoomController;
 use App\Hotel\Http\Controllers\RoomPriceController;
@@ -35,6 +36,9 @@ Route::put('/chambres/{room}/prix', [RoomPriceController::class, 'update'])->nam
 Route::get('/entrer', [CheckInController::class, 'create'])->name('entrer.create');
 Route::post('/entrer', [CheckInController::class, 'store'])->name('entrer.store');
 Route::get('/entrer/{stay}/termine', [CheckInController::class, 'done'])->name('entrer.termine');
+
+Route::get('/reserver', [CheckInController::class, 'create'])->name('reserver.create');
+Route::post('/reserver', [CheckInController::class, 'store'])->name('reserver.store');
 
 Route::get('/encaisser', [PaymentController::class, 'create'])->name('encaisser');
 Route::get('/caf', [PaymentController::class, 'createCaf'])->name('caf');
@@ -76,6 +80,10 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::get('/{stay}', [TenantController::class, 'show'])->name('show');
     Route::get('/{stay}/identite', [DocumentController::class, 'identity'])->name('identite');
     Route::get('/{stay}/identite/voir', [DocumentPreviewController::class, 'identity'])->name('identite.voir');
+    Route::post('/{stay}/reservation/caution', [ReservationController::class, 'receiveDeposit'])->name('reservation.caution');
+    Route::post('/{stay}/reservation/caution/annuler', [ReservationController::class, 'undoDeposit'])->name('reservation.caution.annuler');
+    Route::post('/{stay}/reservation/entrer', [ReservationController::class, 'enter'])->name('reservation.entrer');
+    Route::post('/{stay}/reservation/annuler', [ReservationController::class, 'cancel'])->name('reservation.annuler');
     Route::get('/{stay}/attestation', [ResidenceCertificateController::class, 'create'])->name('attestations.create');
     Route::post('/{stay}/attestation', [ResidenceCertificateController::class, 'store'])->name('attestations.store');
     Route::get('/{stay}/attestations/{document}', [DocumentController::class, 'certificate'])->name('attestations.pdf');

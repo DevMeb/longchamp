@@ -28,6 +28,7 @@ class RecordPayment
         private readonly AllocatePayments $allocatePayments,
         private readonly LogActivity $logActivity,
         private readonly HotelDocuments $documents,
+        private readonly ReissueInvoices $reissueInvoices,
     ) {}
 
     public function handle(
@@ -74,6 +75,7 @@ class RecordPayment
                 'submission_key' => $submissionKey,
             ]);
             $this->allocatePayments->handle($stay, $payment);
+            $this->reissueInvoices->followPayment($stay);
 
             $enTrop = $payment->load(Payment::POUR_CALCULS)->surplus();
             if ($keepSurplus && $enTrop > 0) {

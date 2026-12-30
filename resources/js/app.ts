@@ -22,10 +22,10 @@ createInertiaApp({
     },
 });
 
-// « Retour » ressort la page telle qu'elle était : la fiche d'un locataire est relue, sinon l'attestation ou le
+// « Retour » ressort la page telle qu'elle était : la fiche d'un locataire ou d'une réservation est relue, sinon l'attestation ou le
 // paiement qu'on vient de faire n'y serait pas.
 router.on('navigate', (evenement) => {
-    if (evenement.detail.type === 'history' && evenement.detail.page.component === 'Hotel/Locataire') {
+    if (evenement.detail.type === 'history' && ['Hotel/Locataire', 'Hotel/Reservation'].includes(evenement.detail.page.component)) {
         router.reload();
     }
 });

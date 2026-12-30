@@ -7,9 +7,9 @@ import Onglets from '@/components/ui/Onglets.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { LigneLocataire } from '@/types/hotel';
 
-const props = defineProps<{ presents: LigneLocataire[]; partis: LigneLocataire[] }>();
+const props = defineProps<{ presents: LigneLocataire[]; reserves: LigneLocataire[]; partis: LigneLocataire[] }>();
 
-const onglet = ref<'presents' | 'partis'>(usePage().url.includes('partis=1') ? 'partis' : 'presents');
+const onglet = ref<'presents' | 'reserves' | 'partis'>(usePage().url.includes('partis=1') ? 'partis' : 'presents');
 const recherche = ref('');
 
 // Sans accents ni majuscules : « fatou » trouve « Fatoú »
@@ -26,7 +26,7 @@ const liste = computed(() => {
     <HotelLayout titre="Locataires">
         <h1 class="font-titre text-titre font-bold">Locataires</h1>
         <input v-model="recherche" type="search" aria-label="Chercher un nom" placeholder="Chercher un nom" class="my-4 min-h-15 w-full rounded-xl border-2 border-champ bg-white px-4 text-xl">
-        <Onglets v-model="onglet" nom="Locataires" :onglets="[{ valeur: 'presents', texte: 'Présents', nombre: presents.length }, { valeur: 'partis', texte: 'Partis', nombre: partis.length }]" />
+        <Onglets v-model="onglet" nom="Locataires" :onglets="[{ valeur: 'presents', texte: 'Présents', nombre: presents.length }, ...(reserves.length > 0 ? [{ valeur: 'reserves' as const, texte: 'Réservés', nombre: reserves.length }] : []), { valeur: 'partis', texte: 'Partis', nombre: partis.length }]" />
 
         <p v-if="liste.length === 0" class="mt-4 rounded-2xl border-2 border-bordure bg-white p-5">{{ recherche ? 'Personne à ce nom dans cette liste.' : 'Personne pour l’instant.' }}</p>
         <ul v-else class="mt-4 flex flex-col gap-2.5">

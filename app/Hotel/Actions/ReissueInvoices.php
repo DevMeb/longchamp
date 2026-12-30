@@ -3,6 +3,7 @@
 namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
+use App\Hotel\Enums\StayStatus;
 use App\Hotel\Jobs\ArchiveInvoicePdf;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Stay;
@@ -61,6 +62,23 @@ class ReissueInvoices
         }
 
         return $refaites;
+    }
+
+    /**
+     * Réservation : la facture envoyée « à payer » suit le paiement du premier loyer. Rien si elle est à jour ou si
+     * la personne est déjà entrée. À appeler dans une transaction, séjour verrouillé.
+     */
+    public function followPayment(Stay $stay): void
+    {
+        if ($stay->status !== StayStatus::Planned) {
+            return;
+        }
+        foreach ($stay->invoices()->valid()->get() as $invoice) {
+            $donnees = $this->documents->invoiceData($invoice, $this->nextVersion($invoice));
+            if ($donnees['reste'] !== ($invoice->print_data['reste'] ?? null)) {
+                $this->reissue($invoice, $donnees);
+            }
+        }
     }
 
     private function nextVersion(Invoice $invoice): int

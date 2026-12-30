@@ -45,8 +45,11 @@ class InvoiceDirectory
             'payees' => $factures->where('etat', 'payee')->values()->all(),
             'annulees' => $factures->where('etat', 'annulee')->values()->all(),
             // Pour le comptable : à part, une caution n'est pas une recette. Les annulés expliquent les numéros manquants
-            'depots' => Deposit::with('stay.person', 'stay.occupations.room')->whereNotNull('number')
-                ->whereDate('received_on', '>=', $debut)->whereDate('received_on', '<=', $debut->endOfMonth())->orderBy('number')->get()
+            'depots' => Deposit::with('stay.person', 'stay.occupations.room')->whereNotNull('number')->orderBy('id')->get()
+                ->filter(fn (Deposit $depot): bool => $depot->received_on === null && $depot->cancelled_at === null
+                    // Pas encore payés : sur le mois en cours, comme les factures
+                    ? $debut->equalTo($ceMois)
+                    : ($depot->received_on ?? $depot->cancelled_at?->setTimezone(config('site.timezone')))?->format('Y-m') === $debut->format('Y-m'))->values()
                 ->map(fn (Deposit $depot): array => $this->tenants->depositRow($depot))->all(),
         ];
     }

@@ -1,5 +1,5 @@
 // Couleur ET mot pour chaque état (charte : jamais une couleur seule)
-import type { EtatFacture, LigneLocataire } from '@/types/hotel';
+import type { EtatFacture, LigneDepot, LigneLocataire } from '@/types/hotel';
 import { euros } from '@/utils/argent';
 
 export interface Etiquette {
@@ -22,7 +22,16 @@ export const etatsFacture: Record<EtatFacture, Etiquette> = {
     annulee: { texte: 'Annulée', classes: tons.neutre },
 };
 
-export function etatLocataire(locataire: Pick<LigneLocataire, 'retard_cents' | 'caf_cents' | 'caf_retard_cents'> & { parti?: boolean }): Etiquette {
+export const etatsDepot: Record<LigneDepot['etat'], Etiquette> = {
+    solde: { texte: 'Soldé', classes: tons.ajour },
+    a_payer: { texte: 'À payer', classes: tons.neutre },
+    annule: { texte: 'Annulé', classes: tons.neutre },
+};
+
+export function etatLocataire(locataire: Pick<LigneLocataire, 'retard_cents' | 'caf_cents' | 'caf_retard_cents'> & { parti?: boolean; reserve?: boolean }): Etiquette {
+    if (locataire.reserve) {
+        return { texte: 'Réservée', classes: tons.neutre };
+    }
     if (locataire.retard_cents > 0) {
         return { texte: `Doit ${euros(locataire.retard_cents)}`, classes: tons.retard };
     }
