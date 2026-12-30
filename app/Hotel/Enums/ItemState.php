@@ -20,4 +20,21 @@ enum ItemState: string
             self::Broken => 'En panne',
         };
     }
+
+    /** Du meilleur au pire, pour comparer la sortie à l'entrée. */
+    public function severity(): int
+    {
+        return match ($this) {
+            self::Good => 0,
+            self::Worn => 1,
+            self::Damaged, self::Broken => 2,
+            self::Replace => 3,
+        };
+    }
+
+    /** L'usure se constate, mais ne se facture pas : proposée à la facture seulement au-delà. */
+    public function isDamage(): bool
+    {
+        return $this->severity() >= 2;
+    }
 }

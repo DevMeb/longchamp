@@ -15,12 +15,20 @@ import { euros, saisie } from '@/utils/argent';
 import { reduirePhoto } from '@/utils/photo';
 import { lireMontant } from '@/utils/saisieMontant';
 
-interface Option { code: string; titre: string; maximum: number; entree: string | null; prix_cents: number | null }
+interface Option { code: string; titre: string; maximum: number; entree: string | null; prix_cents: number | null; sortie: { texte: string; quantite: number; facturer: boolean; facture: string | null; titre: string } | null }
 
-const props = defineProps<{ sejour: number; nom: string; options: Option[]; photos_max: number; cle: string; aujourdhui: string }>();
+const props = defineProps<{ sejour: number; nom: string; options: Option[]; photos_sortie: number; photos_max: number; cle: string; aujourdhui: string }>();
 
 const adresse = `/hotel/locataires/${props.sejour}`;
-const lignes = reactive(props.options.map((option) => ({ option, coche: false, quantite: 1, montant: saisie(option.prix_cents), libelle: '' })));
+const lignes = reactive(props.options.map((option) => ({
+    option,
+    // Constaté à la sortie : déjà coché, sauf l'usure. Le patron décoche ce qu'il ne facture pas
+    coche: option.sortie?.facturer ?? false,
+    quantite: Math.min(option.sortie?.quantite ?? 1, option.maximum),
+    montant: saisie(option.prix_cents),
+    libelle: option.code === 'other' && option.sortie && option.sortie.titre !== option.titre ? option.sortie.titre : '',
+})));
+const depuisSortie = props.options.some((option) => option.sortie !== null);
 const cochees = computed(() => lignes.filter((l) => l.coche));
 const total = computed(() => cochees.value.reduce((somme, l) => somme + (lireMontant(l.montant) ?? 0) * l.quantite, 0));
 
@@ -29,6 +37,7 @@ const form = useForm({
     lignes: [] as { code: string; quantite: number; montant: string; libelle: string }[],
     remarque: '',
     date: '',
+    photos_sortie: props.photos_sortie > 0,
     photos: [] as File[],
 });
 const erreurs = computed(() => form.errors as Record<string, string | undefined>);
@@ -65,7 +74,7 @@ function enregistrer(): void {
     <HotelLayout titre="Facture divers" formulaire>
         <LienRetour :href="adresse">{{ nom }}</LienRetour>
         <h1 class="font-titre text-titre font-bold">Facturer une perte ou un dégât</h1>
-        <p class="text-texte-secondaire">Touchez ce que vous facturez, puis écrivez ce que ça vous coûte vraiment.</p>
+        <p class="text-texte-secondaire">{{ depuisSortie ? 'L\'état des lieux de sortie a déjà coché ce qui manque ou est abîmé. Décochez l\'usure normale, puis écrivez les montants.' : 'Touchez ce que vous facturez, puis écrivez ce que ça vous coûte vraiment.' }}</p>
 
         <form class="mt-5 flex flex-col gap-6" novalidate @submit.prevent="enregistrer">
             <fieldset class="flex min-w-0 flex-col gap-2.5">
@@ -73,7 +82,7 @@ function enregistrer(): void {
                 <div v-for="ligne in lignes" :key="ligne.option.code" class="rounded-2xl border-2 bg-white" :class="ligne.coche ? 'border-anthracite' : 'border-bordure'">
                     <label class="flex min-h-16 cursor-pointer items-center gap-3 px-4 py-2.5">
                         <input v-model="ligne.coche" type="checkbox" :name="ligne.option.code" class="size-7 flex-none accent-anthracite">
-                        <span class="flex min-w-0 flex-col"><strong class="text-xl">{{ ligne.option.titre }}</strong><span v-if="ligne.option.entree" class="text-petit text-texte-secondaire wrap-anywhere">À l'entrée : {{ ligne.option.entree }}</span></span>
+                        <span class="flex min-w-0 flex-col"><strong class="text-xl">{{ ligne.option.titre }}</strong><span v-if="ligne.option.entree" class="text-petit text-texte-secondaire wrap-anywhere">À l'entrée : {{ ligne.option.entree }}</span><span v-if="ligne.option.sortie" class="text-petit font-bold wrap-anywhere">À la sortie : {{ ligne.option.sortie.texte }}{{ ligne.option.sortie.facture ? ` (déjà facturé : ${ligne.option.sortie.facture})` : ligne.option.sortie.facturer ? '' : ' (usure)' }}</span></span>
                     </label>
                     <div v-if="ligne.coche" class="flex flex-col gap-4 border-t-2 border-bordure p-4">
                         <Input v-if="ligne.option.code === 'other'" v-model="ligne.libelle" label="Quoi ?" name="libelle" maxlength="100" autocomplete="off" :error="erreurDe(ligne, 'libelle')" />
@@ -93,6 +102,7 @@ function enregistrer(): void {
             <section aria-labelledby="photos" class="flex flex-col gap-3">
                 <h2 id="photos" class="text-xl font-bold">Photos du dégât (facultatif)</h2>
                 <p class="text-petit text-texte-secondaire">Jointes à la facture, elles servent de preuve.</p>
+                <label v-if="photos_sortie > 0" class="flex min-h-14 cursor-pointer items-center gap-3"><input v-model="form.photos_sortie" type="checkbox" name="photos_sortie" class="size-7 flex-none accent-anthracite"><span>Joindre les photos prises à la sortie pour ce que vous facturez</span></label>
                 <ul v-if="apercus.length > 0" class="grid grid-cols-2 gap-2.5">
                     <li v-for="(apercu, rang) in apercus" :key="apercu" class="flex min-w-0 flex-col">
                         <img :src="apercu" :alt="`Photo ${rang + 1}`" class="aspect-[4/3] w-full rounded-xl border-2 border-bordure bg-fond object-cover">

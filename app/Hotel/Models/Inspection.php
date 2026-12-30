@@ -80,6 +80,13 @@ class Inspection extends Model
             ->whereIn('documentable_id', $this->items()->reorder()->select('id'));
     }
 
+    /** Pour une sortie : l'état des lieux d'entrée de la même chambre, s'il a été terminé. */
+    public function entry(): ?self
+    {
+        return $this->direction === InspectionDirection::Entry ? null
+            : self::query()->whereNull('cancelled_at')->where('stay_room_id', $this->stay_room_id)->where('direction', InspectionDirection::Entry)->whereNotNull('closed_at')->with('items')->first();
+    }
+
     /** @param  Builder<$this>  $query */
     #[Scope]
     protected function valid(Builder $query): void
@@ -143,9 +150,12 @@ class Inspection extends Model
         $this->assertStillThere();
     }
 
-    /** Le locataire est toujours dans la chambre concernée. */
+    /** Le locataire est toujours dans la chambre concernée. Un état des lieux de sortie peut se faire après, chambre vide. */
     public function assertStillThere(): void
     {
+        if ($this->direction === InspectionDirection::Exit && $this->occupation->stay->status !== StayStatus::Cancelled) {
+            return;
+        }
         if ($this->occupation->to_date !== null || $this->occupation->stay->status !== StayStatus::Active) {
             throw new HotelRuleException('Ce locataire n’est plus dans cette chambre : l’état des lieux ne se modifie plus.');
         }

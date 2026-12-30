@@ -21,6 +21,9 @@ import { reduirePhoto } from '@/utils/photo';
 const props = defineProps<{ etat_des_lieux: PageEtatDesLieux; avec_contrat: boolean }>();
 
 const adresse = computed(() => `/hotel/etats-des-lieux/${props.etat_des_lieux.id}`);
+const nomEcran = computed(() => (props.etat_des_lieux.sortie ? 'État des lieux de sortie' : 'État des lieux'));
+// À la sortie, on ne rend pas plus que ce qui a été remis
+const maximum = (quoi: 'cles' | 'badges'): number => props.etat_des_lieux.entree?.[quoi] ?? 10;
 const vue = ref<'saisie' | 'resume' | 'signature' | 'refus'>('saisie');
 const titre = useTemplateRef<HTMLElement>('titre');
 const zone = useTemplateRef<InstanceType<typeof ZoneSignature>>('zone');
@@ -28,7 +31,7 @@ const zone = useTemplateRef<InstanceType<typeof ZoneSignature>>('zone');
 // Copie modifiable : l'écran réagit tout de suite, le serveur suit
 const copier = () => ({ cles: props.etat_des_lieux.cles ?? 0, badges: props.etat_des_lieux.badges ?? 0, elements: props.etat_des_lieux.elements.map((e) => ({ ...e, photos: [...e.photos] })) });
 const saisie = reactive<{ cles: number; badges: number; elements: ElementChambre[] }>(copier());
-const aSignaler = computed(() => saisie.elements.filter((e) => e.etat !== 'good' || e.remarque !== '' || e.photos.length > 0));
+const aSignaler = computed(() => saisie.elements.filter((e) => (e.avant !== null ? !e.avant.startsWith(etatsElement[e.etat]) : e.etat !== 'good') || e.remarque !== '' || e.photos.length > 0));
 
 const { etat: envoi, refus, refusVu, heure, envoyer, attendre, enRetard, reessayer } = useEnregistrement();
 
@@ -58,6 +61,7 @@ function changerRemis(quoi: 'cles' | 'badges', nombre: number): void {
     saisie[quoi] = nombre;
     void envoyer(quoi, { methode: 'PUT', adresse: adresse.value, corps: { [quoi]: nombre } });
 }
+const aFacturer = computed(() => props.etat_des_lieux.ecarts.some((e) => e.facturer));
 const compter = (nombre: number, mot: string): string => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 
 // Photos en cours de réduction ou d'envoi : « Relire » les attend
@@ -171,9 +175,9 @@ function recommencer(): void {
 </script>
 
 <template>
-    <HotelLayout titre="État des lieux" formulaire>
+    <HotelLayout :titre="nomEcran" formulaire>
         <LienRetour :href="`/hotel/locataires/${etat_des_lieux.sejour}`">Sa fiche</LienRetour>
-        <h1 ref="titre" tabindex="-1" class="font-titre text-titre font-bold outline-none">{{ etat_des_lieux.etape === 'en_cours' && vue !== 'saisie' ? { resume: 'À relire ensemble', signature: `${etat_des_lieux.prenom} signe ici`, refus: 'Pas de signature' }[vue] : 'État des lieux' }}</h1>
+        <h1 ref="titre" tabindex="-1" class="font-titre text-titre font-bold outline-none">{{ etat_des_lieux.etape === 'en_cours' && vue !== 'saisie' ? { resume: 'À relire ensemble', signature: `${etat_des_lieux.prenom} signe ici`, refus: 'Pas de signature' }[vue] : nomEcran }}</h1>
         <p class="text-xl text-texte-secondaire">Chambre {{ etat_des_lieux.chambre }} · {{ etat_des_lieux.nom }}</p>
 
         <!-- Terminé, ou à signer sur papier -->
@@ -196,6 +200,17 @@ function recommencer(): void {
                 <p v-if="page.errors.photo" role="alert" class="font-bold text-retard">{{ page.errors.photo }}</p>
             </template>
 
+            <template v-if="etat_des_lieux.sortie && !etat_des_lieux.remplace">
+                <section v-if="etat_des_lieux.ecarts.length > 0" aria-labelledby="ecarts" class="flex flex-col gap-3 rounded-2xl border-3 border-anthracite bg-white p-4">
+                    <h2 id="ecarts" class="text-xl font-bold">Ce qui a changé</h2>
+                    <ul class="flex flex-col divide-y divide-bordure">
+                        <li v-for="ecart in etat_des_lieux.ecarts" :key="ecart.code" class="py-2 wrap-anywhere"><strong>{{ ecart.titre }}</strong> : {{ ecart.texte }}<span v-if="ecart.facture" class="block text-petit text-texte-secondaire">Déjà facturé : {{ ecart.facture }}</span><span v-else-if="!ecart.facturer" class="block text-petit text-texte-secondaire">Usure normale : ne se facture pas</span></li>
+                    </ul>
+                    <LienBouton v-if="aFacturer" :href="`/hotel/locataires/${etat_des_lieux.sejour}/facture-divers`" variante="principal" icone="facture">Facturer ce qui manque ou est abîmé</LienBouton>
+                </section>
+                <p v-else class="rounded-2xl bg-ajour-fond p-4 text-xl font-bold text-ajour">Rien n'a changé depuis l'entrée.</p>
+                <LienBouton v-if="etat_des_lieux.present" :href="`/hotel/locataires/${etat_des_lieux.sejour}/sortir`" :variante="aFacturer ? 'secondaire' : 'principal'" icone="sortir">Continuer la sortie</LienBouton>
+            </template>
             <LienBouton :href="`/hotel/locataires/${etat_des_lieux.sejour}`" icone="locataire">Voir sa fiche</LienBouton>
             <template v-if="!etat_des_lieux.remplace">
                 <button v-if="!refaire" type="button" class="min-h-12 self-start rounded-xl font-bold text-retard underline underline-offset-4" @click="refaire = true">Une erreur ? Refaire l'état des lieux</button>
@@ -210,7 +225,11 @@ function recommencer(): void {
         <!-- 1. Saisie -->
         <div v-else-if="vue === 'saisie'" class="mt-4 flex flex-col gap-3">
             <div class="flex flex-col gap-3" :inert="!pret || preparation">
-                <p>Tout est sur «&nbsp;Bon&nbsp;»&nbsp;: touchez ce qui ne va pas.</p>
+                <template v-if="etat_des_lieux.sortie">
+                    <p v-if="etat_des_lieux.entree">Tout est comme à l'entrée&nbsp;: touchez seulement ce qui a changé. <Link :href="`/hotel/etats-des-lieux/${etat_des_lieux.entree.id}/pdf/voir`" class="font-bold underline underline-offset-4">Revoir l'entrée</Link></p>
+                    <p v-else class="rounded-2xl bg-attention-fond p-4"><strong>Pas d'état des lieux d'entrée.</strong> Notez l'état de la chambre, mais un dégât sera difficile à faire payer.</p>
+                </template>
+                <p v-else>Tout est sur «&nbsp;Bon&nbsp;»&nbsp;: touchez ce qui ne va pas.</p>
                 <ElementEtat
                     v-for="element in saisie.elements"
                     :key="element.id"
@@ -224,9 +243,9 @@ function recommencer(): void {
                     @retirer="retirerPhoto(element, $event)"
                 />
                 <section class="mt-3 flex flex-col gap-3 rounded-2xl border-2 border-bordure bg-white p-4" aria-labelledby="remis">
-                    <h2 id="remis" class="text-xl font-bold">Ce que vous lui remettez</h2>
-                    <Quantite :model-value="saisie.cles" label="Clé" @update:model-value="changerRemis('cles', $event)" />
-                    <Quantite :model-value="saisie.badges" label="Badge" @update:model-value="changerRemis('badges', $event)" />
+                    <h2 id="remis" class="text-xl font-bold">{{ etat_des_lieux.sortie ? 'Ce qui vous est rendu' : 'Ce que vous lui remettez' }}</h2>
+                    <Quantite :model-value="saisie.cles" label="Clé" :max="maximum('cles')" @update:model-value="changerRemis('cles', $event)" />
+                    <Quantite :model-value="saisie.badges" label="Badge" :max="maximum('badges')" @update:model-value="changerRemis('badges', $event)" />
                 </section>
             </div>
 
@@ -253,18 +272,19 @@ function recommencer(): void {
 
         <!-- 2. Résumé -->
         <div v-else-if="vue === 'resume'" class="mt-4 flex flex-col gap-4">
-            <p v-if="aSignaler.length === 0" class="rounded-2xl bg-ajour-fond p-4 text-xl font-bold text-ajour">Tout est en bon état.</p>
+            <p v-if="aSignaler.length === 0" class="rounded-2xl bg-ajour-fond p-4 text-xl font-bold text-ajour">{{ etat_des_lieux.entree ? 'La chambre est comme à l\'entrée.' : 'Tout est en bon état.' }}</p>
             <template v-else>
                 <ul class="flex flex-col gap-2.5">
                     <li v-for="element in aSignaler" :key="element.id" class="rounded-2xl border-2 border-bordure bg-white p-4">
                         <p class="text-xl"><strong>{{ element.titre }}</strong> : {{ etatsElement[element.etat] }}</p>
+                        <p v-if="element.avant" class="text-petit text-texte-secondaire wrap-anywhere">Entrée : {{ element.avant }}</p>
                         <p v-if="element.remarque" class="wrap-anywhere">{{ element.remarque }}</p>
                         <p v-if="element.photos.length > 0" class="text-petit text-texte-secondaire">{{ element.photos.length }} {{ element.photos.length > 1 ? 'photos' : 'photo' }}</p>
                     </li>
                 </ul>
-                <p>Tout le reste est en bon état.</p>
+                <p>Tout le reste est {{ etat_des_lieux.entree ? 'comme à l\'entrée' : 'en bon état' }}.</p>
             </template>
-            <p class="text-xl">Remis au locataire : <strong>{{ compter(saisie.cles, 'clé') }}, {{ compter(saisie.badges, 'badge') }}</strong></p>
+            <p class="text-xl">{{ etat_des_lieux.sortie ? 'Rendu' : 'Remis au locataire' }} : <strong>{{ compter(saisie.cles, 'clé') }}{{ etat_des_lieux.entree ? ` sur ${etat_des_lieux.entree.cles}` : '' }}, {{ compter(saisie.badges, 'badge') }}{{ etat_des_lieux.entree && etat_des_lieux.entree.badges !== null ? ` sur ${etat_des_lieux.entree.badges}` : '' }}</strong></p>
             <div class="grid gap-2.5 sm:grid-cols-2">
                 <Button variant="secondary" size="lg" @click="aller('saisie')">Modifier</Button>
                 <LienBouton v-if="avec_contrat" :href="`/hotel/locataires/${etat_des_lieux.sejour}/contrat`" variante="principal" class="min-h-18">Lire le contrat et signer</LienBouton>

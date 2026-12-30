@@ -4,6 +4,7 @@ namespace App\Hotel\Http\Controllers;
 
 use App\Documents\FileTitle;
 use App\Documents\Models\Document;
+use App\Hotel\Enums\InspectionDirection;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Contract;
 use App\Hotel\Models\Deposit;
@@ -96,7 +97,7 @@ class DocumentPreviewController
         Gate::authorize('view', $inspection);
         abort_if($inspection->print_data === null, 404);
 
-        return $this->page('État des lieux', route('hotel.etat_lieux.pdf', $inspection, false), "etat-des-lieux-{$inspection->id}", route('hotel.etat_lieux.show', $inspection, false));
+        return $this->page($inspection->direction === InspectionDirection::Exit ? 'État des lieux de sortie' : 'État des lieux', route('hotel.etat_lieux.pdf', $inspection, false), "etat-des-lieux-{$inspection->id}", route('hotel.etat_lieux.show', $inspection, false));
     }
 
     public function inspectionPhoto(Inspection $inspection, Document $document): Response

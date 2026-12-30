@@ -36,7 +36,7 @@ function remarque(ligne: FicheLocataire['etat_des_lieux']['liste'][number]): str
         </Link>
         <LienBouton v-if="!locataire.parti" :href="`/hotel/locataires/${locataire.id}/contrat`">{{ !locataire.contrat_valide ? 'Voir le projet de contrat' : contratSigne ? 'Son contrat' : 'Lire et signer le contrat' }}</LienBouton>
         <Link v-for="ligne in etatsDesLieux" :key="`e${ligne.id}`" :href="`/hotel/etats-des-lieux/${ligne.id}`" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-bordure px-3 py-2">
-            <span class="flex flex-col"><strong>État des lieux d'entrée</strong><span class="text-petit text-texte-secondaire">{{ ligne.date }}</span></span>
+            <span class="flex flex-col"><strong>État des lieux {{ ligne.sortie ? 'de sortie' : 'd\'entrée' }}</strong><span class="text-petit text-texte-secondaire">{{ ligne.date }}</span></span>
             <strong v-if="remarque(ligne)" class="text-petit text-retard">{{ remarque(ligne) }}</strong>
         </Link>
         <!-- « Déjà là », changement de chambre : possible, sans rappel en haut de la fiche -->

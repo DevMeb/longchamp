@@ -143,7 +143,7 @@ it('continue d’attendre la CAF après un départ, et ne dit pas de rendre son 
     payer($stay, 28_000, PayerKind::Caf); // mars
     payer($stay, 28_000, PayerKind::Caf); // avril
     payer($stay, 28_000, PayerKind::Caf); // en trop
-    expect(alertesEnCours())->toBe(['hotel.argent_a_rendre', 'hotel.caution'])
+    expect(alertesEnCours())->toBe(['hotel.argent_a_rendre', 'hotel.caution', 'hotel.etat_des_lieux'])
         ->and(Alert::where('type', 'hotel.argent_a_rendre')->sole()->data['detail'])->toContain('CAF : à vérifier');
 });
 

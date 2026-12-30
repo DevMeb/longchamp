@@ -3,6 +3,7 @@
 namespace App\Hotel\Actions;
 
 use App\Activity\Actions\LogActivity;
+use App\Hotel\Enums\InspectionDirection;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Models\Invoice;
@@ -56,6 +57,9 @@ class ReopenStay
                 $this->cancelDepositSettlement->handle($stay);
             }
             Refund::where('stay_id', $stay->id)->whereNull('cancelled_at')->where('reason', Refund::MOIS_PAYE_D_AVANCE)->update(['cancelled_at' => now()]);
+
+            // Il n'est pas parti : l'état des lieux de sortie se refera le vrai jour
+            $occupation->inspections()->valid()->where('direction', InspectionDirection::Exit)->update(['cancelled_at' => now()]);
 
             $fin = $stay->end_date;
             $occupation->update(['to_date' => null]);

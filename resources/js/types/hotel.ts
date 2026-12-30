@@ -123,6 +123,7 @@ export interface FicheLocataire extends LigneLocataire {
     depot: LigneDepot | null;
     factures: LigneFacture[];
     etat_des_lieux: EtatDesLieuxLocataire;
+    sortie: SortieEtatDesLieux | null;
     contrats: LigneContrat[];
     contrat_valide: boolean;
     attestations: { id: number; date: string }[];
@@ -136,6 +137,8 @@ export interface ElementChambre {
     titre: string;
     autre: boolean;
     etat: EtatElement;
+    /** Sortie : son état à l'entrée, s'il est connu */
+    avant: string | null;
     remarque: string;
     photos: number[];
 }
@@ -143,6 +146,10 @@ export interface ElementChambre {
 /** Écran d'un état des lieux (InspectionDirectory::page) */
 export interface PageEtatDesLieux {
     id: number;
+    sortie: boolean;
+    entree: { id: number; cles: number | null; badges: number | null } | null;
+    ecarts: { code: string; titre: string; quantite: number; texte: string; facturer: boolean; facture: string | null }[];
+    present: boolean;
     sejour: number;
     prenom: string;
     nom: string;
@@ -161,10 +168,18 @@ export interface PageEtatDesLieux {
     elements: ElementChambre[];
 }
 
+/** État des lieux de sortie de la chambre qu'il quitte (InspectionDirectory::exitOf) */
+export interface SortieEtatDesLieux {
+    etape: 'a_faire' | 'en_cours' | 'papier' | 'fait';
+    id: number | null;
+    avec_entree: boolean;
+    a_facturer: number;
+}
+
 /** Fiche et fin d'entrée (InspectionDirectory::forStay) */
 export interface EtatDesLieuxLocataire {
     etape: 'a_faire' | 'en_cours' | 'papier' | 'fait' | null;
     id: number | null;
     rappeler: boolean;
-    liste: { id: number; date: string; mode: 'screen' | 'paper' | 'refused' | null; remplace: boolean; pages: number[] }[];
+    liste: { id: number; sortie: boolean; date: string; mode: 'screen' | 'paper' | 'refused' | null; remplace: boolean; pages: number[] }[];
 }

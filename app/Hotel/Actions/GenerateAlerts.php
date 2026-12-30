@@ -49,7 +49,7 @@ class GenerateAlerts
     {
         $alertes = [];
         foreach ($this->tenants->present() as $stay) {
-            $alertes += $this->money($stay) + $this->departure($stay) + $this->inspection($stay) + $this->contract($stay);
+            $alertes += $this->money($stay) + $this->departure($stay) + $this->inspection($stay) + $this->contract($stay) + $this->exits($stay);
         }
 
         foreach ($this->reservations->upcoming()->filter(fn (Stay $stay): bool => $stay->start_date->lte(HotelCalendar::today())) as $stay) {
@@ -76,7 +76,7 @@ class GenerateAlerts
 
         foreach ($this->tenants->gone() as $stay) {
             // Versement encore attendu après le départ
-            $alertes += $this->caf($stay);
+            $alertes += $this->caf($stay) + $this->exits($stay);
             $aRendre = $stay->undecidedCredit();
             if ($aRendre > 0) {
                 $deLaCaf = $stay->payments->contains(fn (Payment $payment): bool => $payment->undecided() > 0 && $payment->payer_kind === PayerKind::Caf);
@@ -153,6 +153,23 @@ class GenerateAlerts
             'lien' => "/hotel/locataires/{$stay->id}/sortir",
             'action' => 'Faire sortir',
         ]];
+    }
+
+    /** @return array<string, array{type: string, titre: string, detail: string, lien: string, action: string}> */
+    private function exits(Stay $stay): array
+    {
+        $alertes = [];
+        foreach ($this->inspections->exitsToDo($stay) as ['occupation' => $occupation, 'papier' => $papier]) {
+            $alertes["etat_lieux_sortie:{$occupation->id}"] = [
+                'type' => 'hotel.etat_des_lieux',
+                'titre' => "État des lieux de sortie à finir : {$stay->person->shortName()}",
+                'detail' => "Chambre {$occupation->room->number}.".($papier ? ' Le papier signé est à prendre en photo.' : ' À faire avant de la relouer.'),
+                'lien' => "/hotel/locataires/{$stay->id}",
+                'action' => 'Voir la fiche',
+            ];
+        }
+
+        return $alertes;
     }
 
     /**

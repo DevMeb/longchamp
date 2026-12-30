@@ -4,6 +4,7 @@ namespace App\Hotel\Services;
 
 use App\Documents\Actions\ArchivePdf;
 use App\Documents\Models\Document;
+use App\Hotel\Enums\InspectionDirection;
 use App\Hotel\Enums\InspectionElement;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
@@ -132,8 +133,12 @@ class HotelDocuments
         $inspection = Inspection::with(['items.photos', 'occupation.room.zone', 'occupation.stay.person'])->findOrFail($inspection->id);
         $fin = $inspection->closed_at ?? throw new LogicException("État des lieux {$inspection->id} pas terminé.");
         $room = $inspection->occupation->room;
+        $entree = $inspection->entry();
+        $avant = $entree === null ? [] : $entree->items->mapWithKeys(fn (InspectionItem $item): array => [$item->element->value => $item->state->label()])->all();
 
         return [
+            'sortie' => $inspection->direction === InspectionDirection::Exit,
+            'entree' => $entree === null ? null : ['cles' => $entree->keys_count, 'badges' => $entree->badges_count, 'date' => $entree->closed_at === null ? null : $this->longDate($entree->closed_at->setTimezone(config('site.timezone')))],
             'date' => $this->longDate($fin->setTimezone(config('site.timezone'))),
             'chambre' => "Chambre {$room->number} · {$room->zone->name}",
             'locataire' => $inspection->occupation->stay->person->fullName(),
@@ -143,7 +148,7 @@ class HotelDocuments
             'motif' => $inspection->refusal_reason,
             // « Autre » n'a de sens qu'avec sa remarque
             'elements' => $inspection->items->reject(fn (InspectionItem $item): bool => $item->element === InspectionElement::Other && blank($item->note) && $item->photos->isEmpty())
-                ->map(fn (InspectionItem $item): array => ['titre' => $item->label, 'etat' => $item->state->label(), 'remarque' => $item->note])->values()->all(),
+                ->map(fn (InspectionItem $item): array => ['titre' => $item->label, 'avant' => $avant[$item->element->value] ?? null, 'etat' => $item->state->label(), 'remarque' => $item->note])->values()->all(),
             'photos' => $inspection->items->flatMap(fn (InspectionItem $item): array => $item->photos->map(fn (Document $photo): array => ['titre' => $item->label, 'id' => $photo->id])->all())->values()->all(),
         ];
     }
