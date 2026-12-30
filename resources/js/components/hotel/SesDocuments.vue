@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Volet « Ses documents » de la fiche : états des lieux, reçus espèces, pièce d'identité.
+// Volet « Ses documents » de la fiche : états des lieux, attestations, reçus espèces, pièce d'identité.
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import CarteEtatDesLieux from '@/components/hotel/CarteEtatDesLieux.vue';
+import LienBouton from '@/components/ui/LienBouton.vue';
 import Volet from '@/components/ui/Volet.vue';
 import type { FicheLocataire } from '@/types/hotel';
 import { euros } from '@/utils/argent';
@@ -13,6 +14,7 @@ const recus = computed(() => props.locataire.paiements.filter((p) => p.recu !== 
 const etatsDesLieux = computed(() => props.locataire.etat_des_lieux.liste);
 const detail = computed(() => [
     etatsDesLieux.value.length > 0 ? 'état des lieux' : '',
+    props.locataire.attestations.length > 0 ? 'attestation' : '',
     recus.value.length > 0 ? `${recus.value.length} ${recus.value.length > 1 ? 'reçus espèces' : 'reçu espèces'}` : '',
 ].filter(Boolean).join(' · ') || null);
 
@@ -32,11 +34,15 @@ function remarque(ligne: FicheLocataire['etat_des_lieux']['liste'][number]): str
         </Link>
         <!-- « Déjà là », changement de chambre : possible, sans rappel en haut de la fiche -->
         <CarteEtatDesLieux v-if="!locataire.etat_des_lieux.rappeler" :sejour="locataire.id" :etape="locataire.etat_des_lieux.etape" />
+        <Link v-for="attestation in locataire.attestations" :key="`a${attestation.id}`" :href="`/hotel/locataires/${locataire.id}/attestations/${attestation.id}/voir`" class="flex min-h-15 items-center rounded-xl border-2 border-bordure px-3 py-2">
+            <span class="flex flex-col"><strong>Attestation de résidence</strong><span class="text-petit text-texte-secondaire">Faite le {{ attestation.date }}</span></span>
+        </Link>
+        <LienBouton v-if="!locataire.parti" :href="`/hotel/locataires/${locataire.id}/attestation`">{{ locataire.attestations.length > 0 ? 'Nouvelle attestation de résidence' : 'Faire une attestation de résidence' }}</LienBouton>
         <Link v-for="paiement in recus" :key="paiement.id" :href="`/hotel/paiements/${paiement.id}/recu/voir`" class="flex min-h-15 items-center justify-between gap-3 rounded-xl border-2 border-bordure px-3 py-2">
             <span class="flex flex-col"><strong>Reçu {{ paiement.recu }}</strong><span class="text-petit text-texte-secondaire">{{ euros(paiement.cents) }} · {{ paiement.date }}</span></span>
             <strong v-if="paiement.annule" class="text-petit text-retard">Annulé</strong>
         </Link>
         <Link v-if="locataire.identite" :href="`/hotel/locataires/${locataire.id}/identite/voir`" class="flex min-h-15 items-center rounded-xl border-2 border-bordure px-3 py-2 font-bold">Pièce d'identité</Link>
-        <p v-if="recus.length === 0 && etatsDesLieux.length === 0 && !locataire.identite">Aucun document pour l'instant.</p>
+        <p v-if="recus.length === 0 && etatsDesLieux.length === 0 && locataire.attestations.length === 0 && !locataire.identite">Aucun document pour l'instant.</p>
     </Volet>
 </template>

@@ -71,6 +71,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'corriger une erreur' => ['/hotel/locataires/{stay}/corriger', true],
     'tuteur' => ['/hotel/locataires/{stay}/tuteur', true],
     'situation CAF' => ['/hotel/locataires/{stay}/caf', true],
+    'attestation de résidence' => ['/hotel/locataires/{stay}/attestation', true],
     'état des lieux terminé' => ['/hotel/etats-des-lieux/{etat_des_lieux}', true],
     'sortir' => ['/hotel/locataires/{stay}/sortir', true],
     'sortie faite' => ['/hotel/locataires/{stay}/sortir/termine', true],

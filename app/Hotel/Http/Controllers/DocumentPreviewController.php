@@ -32,6 +32,14 @@ class DocumentPreviewController
         return $this->page("Reçu {$payment->receipt_number}", route('hotel.paiements.recu', $payment, false), "recu-{$payment->receipt_number}", route('hotel.locataires.show', $payment->stay_id, false));
     }
 
+    public function certificate(Stay $stay, Document $document): Response
+    {
+        Gate::authorize('view', $stay);
+        $attestation = $stay->certificates()->findOrFail($document->id);
+
+        return $this->page('Attestation de résidence', route('hotel.locataires.attestations.pdf', [$stay, $attestation], false), $stay->certificateTitle($attestation), route('hotel.locataires.show', $stay, false), $stay->guardianToSend());
+    }
+
     public function identity(Stay $stay): Response
     {
         Gate::authorize('view', $stay);

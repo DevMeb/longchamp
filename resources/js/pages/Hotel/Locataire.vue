@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Maquettes : V1Locataire, V1LocataireDocs. Contrat et attestation arrivent au lot 2.
+// Maquettes : V1Locataire, V1LocataireDocs. Le contrat arrive au lot 2.
 import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import ChoixCaution, { type ReponseCaution } from '@/components/hotel/ChoixCaution.vue';

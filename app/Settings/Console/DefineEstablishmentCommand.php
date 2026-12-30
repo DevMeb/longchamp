@@ -13,12 +13,15 @@ use Illuminate\Support\Facades\Storage;
  * valeur actuelle. Les images sont copiées sur le disque privé.
  */
 #[Description('Saisit les informations de l’hôtel imprimées sur les factures et les reçus')]
-#[Signature('etablissement:definir {--signature= : image de la signature (PNG ou JPEG)} {--cachet= : image du cachet (PNG ou JPEG)}')]
+#[Signature('etablissement:definir {--signature= : image de la signature (PNG ou JPEG)} {--cachet= : image du cachet (PNG ou JPEG)} {--signataire : seulement la personne qui signe les attestations}')]
 class DefineEstablishmentCommand extends Command
 {
     public function handle(): int
     {
         $reglages = Establishment::current();
+        if ($this->option('signataire')) {
+            return $this->defineSignatory($reglages);
+        }
 
         $images = [];
         foreach (['signature' => 'signature_path', 'cachet' => 'stamp_path'] as $option => $champ) {
@@ -67,6 +70,21 @@ class DefineEstablishmentCommand extends Command
             return self::FAILURE;
         }
         $this->info('Informations de l’hôtel enregistrées.');
+
+        return self::SUCCESS;
+    }
+
+    private function defineSignatory(Establishment $reglages): int
+    {
+        $nom = trim((string) $this->ask('Prénom et nom de la personne qui signe', $reglages->signatory_name));
+        $qualite = trim((string) $this->ask('Sa qualité (gérant, gérante, directeur…)', $reglages->signatory_title));
+        if ($nom === '' || $qualite === '') {
+            $this->error('Il faut le nom et la qualité. Rien n’a été enregistré.');
+
+            return self::FAILURE;
+        }
+        $reglages->update(['signatory_name' => $nom, 'signatory_title' => mb_strtolower($qualite)]);
+        $this->info("Attestations signées par : {$nom}, ".mb_strtolower($qualite).'.');
 
         return self::SUCCESS;
     }

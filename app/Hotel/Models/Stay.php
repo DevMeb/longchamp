@@ -2,6 +2,8 @@
 
 namespace App\Hotel\Models;
 
+use App\Documents\FileTitle;
+use App\Documents\Models\Document;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\StayKind;
 use App\Hotel\Enums\StayStatus;
@@ -20,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * @property StayKind $kind
@@ -85,6 +88,31 @@ class Stay extends Model
     public function recipients(): BelongsToMany
     {
         return $this->belongsToMany(Contact::class, 'hotel_stay_recipients')->withTimestamps();
+    }
+
+    /**
+     * Tuteur à qui envoyer un document, qui reste au nom du locataire.
+     *
+     * @return array{nom: string, adresses: list<string>, sejour: int}|null
+     */
+    public function guardianToSend(): ?array
+    {
+        return $this->guardian === null ? null
+            : ['nom' => $this->guardian->name, 'adresses' => array_values($this->recipients->pluck('email')->filter()->all()), 'sejour' => $this->id];
+    }
+
+    /** @return MorphMany<Document, $this> Attestations de résidence, une version par attestation faite */
+    public function certificates(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable')->where('type', 'attestation')->orderBy('version');
+    }
+
+    /** « ATTESTATION DE RESIDENCE MARTIN 30 DECEMBRE 2026 » */
+    public function certificateTitle(Document $certificate): string
+    {
+        $jour = CarbonImmutable::parse($certificate->generated_at)->setTimezone(config('site.timezone'))->locale('fr')->isoFormat('D MMMM YYYY');
+
+        return FileTitle::from("attestation de résidence {$this->person->last_name} {$jour}");
     }
 
     /** @return HasOne<Deposit, $this> */

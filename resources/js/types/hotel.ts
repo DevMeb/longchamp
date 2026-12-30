@@ -100,6 +100,7 @@ export interface FicheLocataire extends LigneLocataire {
     remboursements: { id: number; cents: number; date: string }[];
     factures: LigneFacture[];
     etat_des_lieux: EtatDesLieuxLocataire;
+    attestations: { id: number; date: string }[];
     identite: boolean;
 }
 
