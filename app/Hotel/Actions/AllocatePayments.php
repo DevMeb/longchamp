@@ -2,6 +2,8 @@
 
 namespace App\Hotel\Actions;
 
+use App\Hotel\Enums\InvoiceKind;
+use App\Hotel\Enums\PayerKind;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\PaymentAllocation;
@@ -29,6 +31,10 @@ class AllocatePayments
             $factures = $stay->invoices()->valid()->with(Invoice::POUR_CALCULS)->get();
             if ($estNouveau && $dAbord !== null) {
                 $factures = $factures->sortBy(fn (Invoice $invoice): int => $invoice->is($dAbord) ? 0 : 1);
+            }
+            // L'APL paie un loyer, jamais une perte ou un dégât
+            if ($payment->payer_kind === PayerKind::Caf) {
+                $factures = $factures->where('kind', '!=', InvoiceKind::Extra);
             }
             foreach ($factures as $invoice) {
                 $part = min($disponible, $invoice->remaining());

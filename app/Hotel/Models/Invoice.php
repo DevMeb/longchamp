@@ -32,9 +32,12 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 #[Table('hotel_invoices')]
 #[UsePolicy(HotelPolicy::class)]
-#[Fillable(['number', 'stay_id', 'bill_to', 'organization_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'kind', 'cancelled_at', 'cancel_reason', 'print_data'])]
+#[Fillable(['number', 'stay_id', 'bill_to', 'organization_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'kind', 'note', 'submission_key', 'cancelled_at', 'cancel_reason', 'print_data'])]
 class Invoice extends Model
 {
+    /** Type des photos d'une facture divers */
+    public const string PHOTO = 'facture_photo';
+
     /** Relations nécessaires aux calculs : les charger pour une liste. */
     public const array POUR_CALCULS = ['lines', 'allocations.payment'];
 
@@ -56,10 +59,16 @@ class Invoice extends Model
         return $this->hasMany(PaymentAllocation::class);
     }
 
-    /** @return MorphMany<Document, $this> */
+    /** @return MorphMany<Document, $this> PDF archivés */
     public function documents(): MorphMany
     {
-        return $this->morphMany(Document::class, 'documentable');
+        return $this->morphMany(Document::class, 'documentable')->where('type', 'facture');
+    }
+
+    /** @return MorphMany<Document, $this> Photos jointes à une facture divers */
+    public function photos(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable')->where('type', self::PHOTO)->orderBy('id');
     }
 
     /** @param  Builder<$this>  $query */
@@ -72,7 +81,11 @@ class Invoice extends Model
     /** « FACTURE MARTIN JANVIER 2027 » : nom du PDF et titre du partage. */
     public function fileTitle(): string
     {
-        $sorte = $this->kind === InvoiceKind::OpeningBalance ? ' reste du' : '';
+        $sorte = match ($this->kind) {
+            InvoiceKind::OpeningBalance => ' reste du',
+            InvoiceKind::Extra => ' divers',
+            default => '',
+        };
 
         return FileTitle::from("facture {$this->stay->person->last_name}{$sorte} {$this->period_start->locale('fr')->isoFormat('MMMM YYYY')}");
     }

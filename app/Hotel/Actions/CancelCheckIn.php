@@ -49,6 +49,7 @@ class CancelCheckIn
             && $stay->occupations()->count() === 1
             && $stay->cafStatuses()->count() === 1
             && $stay->invoices()->valid()->where('kind', InvoiceKind::Rent)->count() <= 1
+            && $stay->invoices()->valid()->where('kind', InvoiceKind::Extra)->doesntExist()
             && Refund::where('stay_id', $stay->id)->whereNull('cancelled_at')->doesntExist();
     }
 

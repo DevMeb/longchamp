@@ -8,6 +8,7 @@ use App\Hotel\Http\Controllers\ContractController;
 use App\Hotel\Http\Controllers\CorrectTenantController;
 use App\Hotel\Http\Controllers\DocumentController;
 use App\Hotel\Http\Controllers\DocumentPreviewController;
+use App\Hotel\Http\Controllers\ExtraInvoiceController;
 use App\Hotel\Http\Controllers\GuardianController;
 use App\Hotel\Http\Controllers\HomeController;
 use App\Hotel\Http\Controllers\InspectionController;
@@ -97,6 +98,8 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::post('/{stay}/reservation/caution/annuler', [ReservationController::class, 'undoDeposit'])->name('reservation.caution.annuler');
     Route::post('/{stay}/reservation/entrer', [ReservationController::class, 'enter'])->name('reservation.entrer');
     Route::post('/{stay}/reservation/annuler', [ReservationController::class, 'cancel'])->name('reservation.annuler');
+    Route::get('/{stay}/facture-divers', [ExtraInvoiceController::class, 'create'])->name('divers.create');
+    Route::post('/{stay}/facture-divers', [ExtraInvoiceController::class, 'store'])->name('divers.store');
     Route::get('/{stay}/contrat', [ContractController::class, 'show'])->name('contrat');
     Route::post('/{stay}/contrat', [ContractController::class, 'store'])->name('contrat.signer');
     Route::get('/{stay}/contrat/projet', [DocumentController::class, 'contractDraft'])->name('contrat.projet');

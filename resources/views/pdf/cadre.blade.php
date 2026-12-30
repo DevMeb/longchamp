@@ -72,5 +72,6 @@
         </tr>
     </table>
     @endunless
+    @yield('apres_signature')
 </body>
 </html>

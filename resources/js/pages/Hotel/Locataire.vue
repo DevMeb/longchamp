@@ -152,6 +152,7 @@ function tropPercu(choix: 'keep' | 'refunded', comment: 'cash' | 'transfer' = 'c
                 <Volet titre="Ses factures" :detail="`${locataire.factures.length} ${locataire.factures.length > 1 ? 'factures' : 'facture'}${ouvertes > 0 ? ` · ${ouvertes} pas ${ouvertes > 1 ? 'payées' : 'payée'}` : ''}`" icone="facture" groupe="fiche">
                     <p v-if="locataire.factures.length === 0">Sa première facture se créera toute seule.</p>
                     <LienFacture v-for="facture in locataire.factures" :key="facture.id" :facture="facture" par-periode />
+                    <LienBouton :href="`/hotel/locataires/${locataire.id}/facture-divers`">Facturer une perte ou un dégât</LienBouton>
                     <LienDepot v-if="locataire.depot" :depot="locataire.depot" par-periode />
                 </Volet>
 
