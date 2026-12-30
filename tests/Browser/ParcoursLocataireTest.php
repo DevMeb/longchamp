@@ -1,8 +1,10 @@
 <?php
 
 use App\Hotel\Actions\CheckOut;
+use App\Hotel\Actions\IssueInvoice;
 use App\Hotel\Actions\ReserveStay;
 use App\Hotel\Enums\CafStatus;
+use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Person;
@@ -204,4 +206,22 @@ it('annule une réservation déjà payée et dit ce qu’il faut rendre', functi
     $page->click('button:has-text("Oui, annuler")')->assertSee('la chambre est libre')->assertNoJavaScriptErrors();
 
     expect($stay->refresh()->status)->toBe(StayStatus::Cancelled);
+})->with('appareils');
+
+it('encaisse la facture que le locataire dit payer', function (string $appareil) {
+    travelTo(now()->subDays(35));
+    $stay = entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+    travelBack();
+    $stay->invoices()->sole()->update(['cancelled_at' => now(), 'cancel_reason' => 'Essai']);
+    foreach ([2, 1] as $mois) {
+        $debut = HotelCalendar::today()->subMonthsNoOverflow($mois);
+        app(IssueInvoice::class)->handle($stay, InvoiceKind::Rent, $debut->addDay(), $debut->addMonthNoOverflow(), [['label' => 'Loyer', 'amount_cents' => 45_000]]);
+    }
+    [$ancienne, $recente] = $stay->invoices()->valid()->get()->all();
+
+    $page = ouvrir("/hotel/factures/{$recente->id}", $appareil)->click('a:has-text("Encaisser")')
+        ->assertSee('Pour quelle facture ?')->assertValue('montant', '450')->assertSee('restera à payer');
+    $page->press('Enregistrer')->assertSee('C\'est noté !')->assertNoJavaScriptErrors();
+
+    expect([$ancienne->refresh()->remaining(), $recente->refresh()->remaining()])->toBe([45_000, 0]);
 })->with('appareils');

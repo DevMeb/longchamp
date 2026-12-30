@@ -32,8 +32,9 @@ class PaymentController
         $sejours = $this->presentAnd($choisi);
 
         return Inertia::render('Hotel/Encaisser', [
-            'locataires' => $sejours->map(fn (Stay $stay): array => [...$this->directory->row($stay), 'prenom' => $stay->person->first_name])->values(),
+            'locataires' => $sejours->map(fn (Stay $stay): array => [...$this->directory->row($stay), 'prenom' => $stay->person->first_name, 'factures' => $this->directory->toPay($stay)])->values(),
             'choisi' => $choisi,
+            'facture' => $request->integer('facture') ?: null,
             'cle' => (string) Str::uuid(),
             'aujourdhui' => HotelCalendar::today()->toDateString(),
         ]);
@@ -84,6 +85,7 @@ class PaymentController
             // L'écran annonce l'avance avant « Enregistrer » ; pour la CAF, le patron choisit ensuite
             keepSurplus: $request->payerKind() === PayerKind::Tenant,
             submissionKey: (string) $request->validated('cle'),
+            invoice: $request->invoice(),
         );
 
         return redirect()->route('hotel.paiements.show', $payment);

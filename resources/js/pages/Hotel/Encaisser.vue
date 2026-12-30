@@ -13,13 +13,27 @@ import type { LigneLocataire } from '@/types/hotel';
 import { euros, saisie } from '@/utils/argent';
 import { lireMontant } from '@/utils/saisieMontant';
 
-const props = defineProps<{ locataires: (LigneLocataire & { prenom: string })[]; choisi: number | null; cle: string; aujourdhui: string }>();
+interface FactureAPayer { id: number; titre: string; numero: string; a_payer_cents: number }
+
+const props = defineProps<{ locataires: (LigneLocataire & { prenom: string; factures: FactureAPayer[] })[]; choisi: number | null; facture: number | null; cle: string; aujourdhui: string }>();
 
 const qui = ref<number | null>(props.choisi);
 const locataire = computed(() => props.locataires.find((l) => l.id === qui.value) ?? null);
-const form = useForm({ qui: 'tenant', montant: '', comment: 'cash' as 'cash' | 'transfer' | null, date: '', cle: props.cle });
+const form = useForm({ qui: 'tenant', montant: '', comment: 'cash' as 'cash' | 'transfer' | null, date: '', facture: props.facture, cle: props.cle });
 
-watch(locataire, (l) => { form.montant = l && l.a_payer_cents > 0 ? saisie(l.a_payer_cents) : ''; }, { immediate: true });
+// La plus ancienne d'abord, sauf si le locataire dit laquelle il paie. Une seule facture : rien à demander
+const factures = computed(() => locataire.value?.factures ?? []);
+const facture = computed(() => factures.value.find((f) => f.id === form.facture) ?? null);
+const plusAnciennes = computed(() => (facture.value === null ? [] : factures.value.slice(0, factures.value.indexOf(facture.value))));
+watch(locataire, () => { if (facture.value === null) form.facture = null; }, { immediate: true });
+watch([locataire, facture], ([l, f]) => {
+    const cents = f?.a_payer_cents ?? l?.a_payer_cents ?? 0;
+    form.montant = cents > 0 ? saisie(cents) : '';
+}, { immediate: true });
+const choix = computed(() => [
+    { valeur: 0, titre: 'La plus ancienne d\'abord' },
+    ...factures.value.map((f) => ({ valeur: f.id, titre: f.titre, detail: `${f.numero} · ${euros(f.a_payer_cents)}` })),
+]);
 
 // Ce qui manque encore de la CAF, en retard ou non : jamais proposé au locataire
 const partCaf = computed(() => (locataire.value?.caf_cents ?? 0) + (locataire.value?.caf_retard_cents ?? 0));
@@ -48,10 +62,16 @@ const pourLaCaf = computed(() => {
             </div>
 
             <template v-if="locataire">
+                <div v-if="factures.length > 1" class="flex flex-col gap-2.5">
+                    <Choix :model-value="form.facture ?? 0" legende="Pour quelle facture ?" :options="choix" :error="form.errors.facture" @update:model-value="form.facture = $event === 0 ? null : $event" />
+                    <p v-if="facture === null" class="text-petit text-texte-secondaire">Choisissez une facture seulement si {{ locataire.prenom }} ou son tuteur dit laquelle il paie.</p>
+                    <p v-if="plusAnciennes.length > 0" role="status" class="rounded-2xl bg-attention-fond p-4"><template v-for="f in plusAnciennes" :key="f.id"><strong>{{ f.titre }}</strong> restera à payer : {{ euros(f.a_payer_cents) }}.<br></template></p>
+                </div>
+
                 <div class="flex flex-col gap-2">
                     <ChampMontant v-model="form.montant" label="Combien ?" name="montant" :error="form.errors.montant" />
                     <p>
-                        <template v-if="locataire.a_payer_cents > 0">{{ locataire.prenom }} doit {{ euros(locataire.a_payer_cents) }}. Le paiement va sur sa facture la plus ancienne.</template>
+                        <template v-if="locataire.a_payer_cents > 0">{{ locataire.prenom }} doit {{ euros(locataire.a_payer_cents) }}. <template v-if="facture">Ce qui dépasse la facture choisie va sur la plus ancienne.</template><template v-else>Le paiement va sur sa facture la plus ancienne.</template></template>
                         <template v-else-if="locataire.caf_retard_cents > 0">{{ locataire.prenom }} a payé sa part. C'est la CAF qui est en retard de {{ euros(locataire.caf_retard_cents) }}.</template>
                         <template v-else>{{ locataire.prenom }} est à jour.</template>
                     </p>

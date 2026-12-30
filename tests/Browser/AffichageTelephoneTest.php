@@ -42,6 +42,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     $reservation = app(ReserveStay::class)->handle(Room::factory()->create(), Person::factory()->create(['first_name' => 'Marie-Antoinette', 'last_name' => 'Delagrandmaison-Dupont']), 1, 123_456, HotelCalendar::today()->addDays(3), CafStatus::None, 123_456);
     $adresse = str_replace('{reservation}', (string) $reservation->id, $adresse);
     $adresse = str_replace('{etat_des_lieux}', (string) Inspection::sole()->id, $adresse);
+    $adresse = str_replace('{derniere}', (string) $stay->invoices()->reorder('id', 'desc')->firstOrFail()->id, $adresse);
     $adresse = str_replace(['{stay}', '{facture}', '{paiement}'], [(string) $stay->id, (string) $stay->invoices()->firstOrFail()->id, (string) $stay->payments()->firstOrFail()->id], $adresse);
     if ($connecte) {
         actingAs(User::factory()->patron()->create());
@@ -66,6 +67,7 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'une réservation' => ['/hotel/locataires/{reservation}', true],
     'encaisser' => ['/hotel/encaisser', true],
     'encaisser, locataire choisi' => ['/hotel/encaisser?locataire={stay}', true],
+    'encaisser une facture précise' => ['/hotel/encaisser?locataire={stay}&facture={derniere}', true],
     'versement CAF' => ['/hotel/caf?locataire={stay}', true],
     'paiement noté' => ['/hotel/paiements/{paiement}', true],
     'une facture' => ['/hotel/factures/{facture}', true],
