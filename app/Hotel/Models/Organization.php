@@ -14,6 +14,12 @@ class Organization extends Model
 {
     public const string TUTEUR = 'guardian';
 
+    /** @return HasMany<Stay, $this> Séjours dont il est le tuteur */
+    public function guardedStays(): HasMany
+    {
+        return $this->hasMany(Stay::class, 'guardian_organization_id');
+    }
+
     /** @return HasMany<Contact, $this> */
     public function contacts(): HasMany
     {

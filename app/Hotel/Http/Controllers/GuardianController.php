@@ -27,8 +27,8 @@ class GuardianController
                 'telephone' => $stay->guardian->phone ?? '',
                 'adresses' => $stay->recipients->map(fn (Contact $contact): array => ['nom' => $contact->name, 'email' => (string) $contact->email])->all(),
             ],
-            // Organismes déjà connus : même tuteur pour plusieurs locataires
-            'connus' => Organization::where('kind', Organization::TUTEUR)->orderBy('name')->with('contacts')->get()
+            // Même tuteur pour plusieurs locataires. Un nom qui ne sert plus, souvent mal écrit, n'est pas proposé
+            'connus' => Organization::where('kind', Organization::TUTEUR)->whereHas('guardedStays')->orderBy('name')->with('contacts')->get()
                 ->map(fn (Organization $organisme): array => [
                     'nom' => $organisme->name,
                     'telephone' => $organisme->phone ?? '',

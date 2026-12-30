@@ -24,6 +24,7 @@ class GuardianRequest extends HotelRequest
         return [
             ...parent::messages(),
             'telephone.regex' => 'Ce numéro de téléphone n’est pas correct.',
+            'adresses.max' => 'Pas plus de 6 adresses : retirez celles qui ne le concernent pas.',
             'adresses.*.email.required' => 'Écrivez l’adresse e-mail.',
             'adresses.*.email.email' => 'Cette adresse e-mail n’est pas correcte.',
             'adresses.*.email.distinct' => 'Cette adresse est déjà dans la liste.',

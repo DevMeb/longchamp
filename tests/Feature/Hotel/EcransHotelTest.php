@@ -142,6 +142,16 @@ it('garde le tuteur et ses adresses, partagés entre locataires, sans les écrir
     expect($un->refresh()->guardian)->toBeNull()->and($un->recipients()->count())->toBe(0);
 });
 
+it('propose les tuteurs des autres locataires avec leurs adresses, sans ceux qui ne servent plus', function () {
+    [$un, $deux] = [entrer(), entrer()];
+    $envoyer = fn (string $nom) => put("/hotel/locataires/{$un->id}/tuteur", ['nom' => $nom, 'telephone' => '01 00 00 00 00', 'adresses' => [['nom' => 'Mme A', 'email' => 'a@udaf.test']]])->assertSessionHasNoErrors();
+    $envoyer('UDAF Mal Écrite');
+    $envoyer('UDAF Fictive');
+
+    get("/hotel/locataires/{$deux->id}/tuteur")->assertInertia(fn (Assert $page) => $page->where('tuteur.nom', '')
+        ->where('connus', [['nom' => 'UDAF Fictive', 'telephone' => '01 00 00 00 00', 'adresses' => [['nom' => 'Mme A', 'email' => 'a@udaf.test']]]]));
+});
+
 it('reprend la fiche d’un ancien locataire au lieu d’en créer une autre', function () {
     $ancienne = Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']);
     Stay::factory()->for($ancienne)->inRoom(Room::factory()->create(), 45_000, '2025-01-01', '2026-03-31')->create();
