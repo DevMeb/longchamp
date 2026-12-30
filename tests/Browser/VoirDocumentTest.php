@@ -53,3 +53,17 @@ it('fait une attestation de résidence, l’affiche, puis revient à la fiche o�
         ->click('summary:has-text("Ses documents")')->assertSee('Nouvelle attestation de résidence')->assertNoJavaScriptErrors();
     expect($stay->certificates()->count())->toBe(1);
 })->with('appareils');
+
+it('ouvre le dépôt de garantie juste après l’entrée, depuis la fiche et depuis les factures', function (string $appareil) {
+    Storage::fake('local');
+    etablissementFictif();
+    $stay = entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+    actingAs(User::factory()->patron()->create());
+
+    $page = ouvrir("/hotel/entrer/{$stay->id}/termine", $appareil);
+    $page->click('a:has-text("Dépôt de garantie, soldé")')->assertSee('Voir en grand')->assertVisible('canvas[role="img"]');
+    $page->click('Retour')->assertSee('Bienvenue Léa')
+        ->navigate("/hotel/locataires/{$stay->id}")->click('summary:has-text("Ses factures")')->assertSee('DG-');
+    $page->navigate('/hotel/factures')->click('button[aria-pressed="false"]:has-text("Payées")')->assertSee('Dépôts de garantie (cautions)');
+    $page->click('a:has-text("DG-")')->assertSee('Voir en grand')->assertNoJavaScriptErrors();
+})->with('appareils');

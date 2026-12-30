@@ -45,7 +45,7 @@ class CheckInController
     {
         Gate::authorize('view', $stay);
         abort_if($stay->status === StayStatus::Cancelled, 404);
-        $stay->load('person', 'currentOccupation.room', 'payments', 'deposit');
+        $stay->load('person', 'currentOccupation.room', 'payments', 'deposit', 'invoices');
         $paiement = $stay->payments->first();
 
         return Inertia::render('Hotel/EntrerTermine', [
@@ -54,6 +54,8 @@ class CheckInController
             'prenom' => $stay->person->first_name,
             'chambre' => $stay->currentOccupation?->room->number,
             'encaisse_cents' => $paiement === null ? null : $paiement->amount_cents + (int) $stay->deposit?->amount_cents,
+            'depot' => $stay->deposit?->number === null ? null : $stay->deposit->id,
+            'facture' => $paiement === null ? null : $stay->invoices->first()?->id,
             'recu' => $paiement?->receipt_number === null ? null : ['id' => $paiement->id, 'numero' => $paiement->receipt_number],
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Hotel\Http\Controllers;
 
 use App\Activity\Actions\LogActivity;
 use App\Documents\Models\Document;
+use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
@@ -30,6 +31,14 @@ class DocumentController
         abort_if($payment->receipt_number === null, 404);
 
         return $this->send($this->documents->receipt($payment), "recu-{$payment->receipt_number}.pdf");
+    }
+
+    public function deposit(Deposit $deposit): Response
+    {
+        Gate::authorize('view', $deposit);
+        abort_if($deposit->number === null, 404);
+
+        return $this->send($this->documents->deposit($deposit), "{$deposit->fileTitle()}.pdf");
     }
 
     public function certificate(Stay $stay, Document $document): Response

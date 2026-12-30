@@ -10,6 +10,7 @@ use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Contact;
+use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Refund;
@@ -150,6 +151,7 @@ class TenantDirectory
             'paiements' => $stay->payments->reverse()->map(fn (Payment $p): array => $this->payment($p))->values()->all(),
             'remboursements' => Refund::where('stay_id', $stay->id)->whereNot('reason', Refund::CAUTION)->whereNull('cancelled_at')->orderByDesc('id')->get()
                 ->map(fn (Refund $r): array => ['id' => $r->id, 'cents' => $r->amount_cents, 'date' => FrenchDates::full($r->refunded_on)])->all(),
+            'depot' => $stay->deposit?->number === null ? null : $this->depositRow($stay->deposit->setRelation('stay', $stay)),
             'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
             'etat_des_lieux' => $this->inspections->forStay($stay),
             'attestations' => $stay->certificates->reverse()->map(fn (Document $attestation): array => [
@@ -180,6 +182,20 @@ class TenantDirectory
             'caution' => $payment->payer_kind === PayerKind::Deposit,
             'annule' => $payment->cancelled_at !== null,
             'recu' => $payment->receipt_number,
+        ];
+    }
+
+    /** @return array{id: int, numero: string|null, nom: string, chambre: string|null, cents: int, date: string, annule: bool} Demande de dépôt de garantie, dans une liste */
+    public function depositRow(Deposit $deposit): array
+    {
+        return [
+            'id' => $deposit->id,
+            'numero' => $deposit->number,
+            'nom' => $deposit->stay->person->shortName(),
+            'chambre' => $deposit->stay->occupations->sortBy([['from_date', 'asc'], ['id', 'asc']])->first()?->room->number,
+            'cents' => $deposit->amount_cents,
+            'date' => FrenchDates::full($deposit->received_on),
+            'annule' => $deposit->cancelled_at !== null,
         ];
     }
 

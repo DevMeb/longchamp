@@ -5,6 +5,7 @@ namespace App\Hotel\Services;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Invoice;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,10 @@ class InvoiceDirectory
             'pas_payees' => $factures->whereIn('etat', ['retard', 'a_payer', 'caf'])->values()->all(),
             'payees' => $factures->where('etat', 'payee')->values()->all(),
             'annulees' => $factures->where('etat', 'annulee')->values()->all(),
+            // Pour le comptable : à part, une caution n'est pas une recette. Les annulés expliquent les numéros manquants
+            'depots' => Deposit::with('stay.person', 'stay.occupations.room')->whereNotNull('number')
+                ->whereDate('received_on', '>=', $debut)->whereDate('received_on', '<=', $debut->endOfMonth())->orderBy('number')->get()
+                ->map(fn (Deposit $depot): array => $this->tenants->depositRow($depot))->all(),
         ];
     }
 

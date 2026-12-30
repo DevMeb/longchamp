@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * « Elle a payé : faire entrer ». Règle d'or : personne n'entre sans avoir payé le premier loyer ET une
- * caution. Tout est enregistré ensemble, ou rien : séjour, première facture, caution, paiement, reçu.
+ * caution. Tout est enregistré ensemble, ou rien : séjour, première facture, caution et sa demande de dépôt de
+ * garantie (déjà soldée), paiement, reçu.
  */
 class CheckIn
 {
@@ -29,6 +30,7 @@ class CheckIn
         private readonly OpenStay $openStay,
         private readonly CreateDueInvoices $createDueInvoices,
         private readonly RecordPayment $recordPayment,
+        private readonly IssueDepositRequest $issueDepositRequest,
         private readonly LogActivity $logActivity,
         private readonly HotelDocuments $documents,
     ) {}
@@ -58,7 +60,8 @@ class CheckIn
         return DB::transaction(function () use ($room, $person, $occupants, $rentCents, $startDate, $caf, $depositCents, $paidCents, $method, $today): Stay {
             $stay = $this->openStay->handle($room, $person, $occupants, $rentCents, $startDate, $startDate->day, $startDate, $caf);
 
-            Deposit::create(['stay_id' => $stay->id, 'amount_cents' => $depositCents, 'method' => $method, 'received_on' => $today]);
+            // Toujours en espèces ; $method est celui du loyer (décision du 30/12/2026)
+            $this->issueDepositRequest->handle(Deposit::create(['stay_id' => $stay->id, 'amount_cents' => $depositCents, 'method' => PaymentMethod::Cash, 'received_on' => $today]));
             $this->createDueInvoices->handle($stay);
             $this->recordPayment->handle($stay, PayerKind::Tenant, $paidCents, $method);
             // Facture et paiement naissent ensemble : le PDF, pas encore fabriqué, montre ce paiement

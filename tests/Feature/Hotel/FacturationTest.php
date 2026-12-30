@@ -9,6 +9,7 @@ use App\Hotel\Actions\ResumeStay;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\HotelRuleException;
+use App\Hotel\Jobs\ArchiveDepositPdf;
 use App\Hotel\Jobs\ArchiveInvoicePdf;
 use App\Hotel\Jobs\ArchiveReceiptPdf;
 use App\Hotel\Models\Invoice;
@@ -31,7 +32,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     travelTo('2027-01-12 09:00:00 UTC');
     // Les PDF ont leurs tests (DocumentsHotelTest) : les produire ici ralentirait tout
-    Queue::fake([ArchiveInvoicePdf::class, ArchiveReceiptPdf::class]);
+    Queue::fake([ArchiveInvoicePdf::class, ArchiveReceiptPdf::class, ArchiveDepositPdf::class]);
 });
 
 function reprendre(string $arrivee, int $jour, int $doit = 0, int $loyer = 45_000): Stay

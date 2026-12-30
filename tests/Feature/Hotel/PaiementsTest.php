@@ -14,6 +14,7 @@ use App\Hotel\Enums\OverpaymentDecision;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\HotelRuleException;
+use App\Hotel\Jobs\ArchiveDepositPdf;
 use App\Hotel\Jobs\ArchiveInvoicePdf;
 use App\Hotel\Jobs\ArchiveReceiptPdf;
 use App\Hotel\Models\Invoice;
@@ -35,7 +36,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     travelTo('2027-01-12 09:00:00 UTC');
     // Les PDF ont leurs tests (DocumentsHotelTest) : les produire ici ralentirait tout
-    Queue::fake([ArchiveInvoicePdf::class, ArchiveReceiptPdf::class]);
+    Queue::fake([ArchiveInvoicePdf::class, ArchiveReceiptPdf::class, ArchiveDepositPdf::class]);
 });
 
 /** @return list<int> Reste dû de chaque facture, de la plus ancienne à la plus récente */
