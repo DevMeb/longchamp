@@ -8,7 +8,7 @@ import '@fontsource/oswald/latin-700.css';
 import '@fontsource/oswald/latin-ext-500.css';
 import '@fontsource/oswald/latin-ext-700.css';
 import { createApp, h, type DefineComponent } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 
 createInertiaApp({
@@ -20,6 +20,14 @@ createInertiaApp({
             .use(plugin)
             .mount(el);
     },
+});
+
+// « Retour » ressort la page telle qu'elle était : la fiche d'un locataire est relue, sinon l'attestation ou le
+// paiement qu'on vient de faire n'y serait pas.
+router.on('navigate', (evenement) => {
+    if (evenement.detail.type === 'history' && evenement.detail.page.component === 'Hotel/Locataire') {
+        router.reload();
+    }
 });
 
 // Application installable : page « hors ligne » seulement pour l'instant, alertes push au lot 2.

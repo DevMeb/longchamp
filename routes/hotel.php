@@ -14,6 +14,7 @@ use App\Hotel\Http\Controllers\InspectionPhotoController;
 use App\Hotel\Http\Controllers\InvoiceController;
 use App\Hotel\Http\Controllers\OverpaymentController;
 use App\Hotel\Http\Controllers\PaymentController;
+use App\Hotel\Http\Controllers\ResidenceCertificateController;
 use App\Hotel\Http\Controllers\RoomController;
 use App\Hotel\Http\Controllers\RoomPriceController;
 use App\Hotel\Http\Controllers\TenantController;
@@ -72,6 +73,10 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::get('/{stay}', [TenantController::class, 'show'])->name('show');
     Route::get('/{stay}/identite', [DocumentController::class, 'identity'])->name('identite');
     Route::get('/{stay}/identite/voir', [DocumentPreviewController::class, 'identity'])->name('identite.voir');
+    Route::get('/{stay}/attestation', [ResidenceCertificateController::class, 'create'])->name('attestations.create');
+    Route::post('/{stay}/attestation', [ResidenceCertificateController::class, 'store'])->name('attestations.store');
+    Route::get('/{stay}/attestations/{document}', [DocumentController::class, 'certificate'])->name('attestations.pdf');
+    Route::get('/{stay}/attestations/{document}/voir', [DocumentPreviewController::class, 'certificate'])->name('attestations.voir');
     Route::post('/{stay}/paiements', [PaymentController::class, 'store'])->name('paiements.store');
     Route::post('/{stay}/trop-percu', [OverpaymentController::class, 'store'])->name('trop_percu');
     Route::get('/{stay}/sortir', [CheckOutController::class, 'create'])->name('sortir.create');

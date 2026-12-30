@@ -15,6 +15,7 @@ use App\Hotel\Models\Payment;
 use App\Hotel\Models\Refund;
 use App\Hotel\Models\Stay;
 use App\Hotel\Models\StayRoom;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -151,6 +152,9 @@ class TenantDirectory
                 ->map(fn (Refund $r): array => ['id' => $r->id, 'cents' => $r->amount_cents, 'date' => FrenchDates::full($r->refunded_on)])->all(),
             'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
             'etat_des_lieux' => $this->inspections->forStay($stay),
+            'attestations' => $stay->certificates->reverse()->map(fn (Document $attestation): array => [
+                'id' => $attestation->id, 'date' => FrenchDates::full(CarbonImmutable::parse($attestation->generated_at)->setTimezone(config('site.timezone'))),
+            ])->values()->all(),
             'identite' => Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])->exists(),
         ];
     }

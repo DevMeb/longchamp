@@ -2,6 +2,7 @@
 
 namespace App\Hotel\Models;
 
+use App\Documents\FileTitle;
 use App\Documents\Models\Document;
 use App\Hotel\Enums\InvoiceKind;
 use App\Hotel\Enums\PayerKind;
@@ -16,7 +17,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Support\Str;
 
 /**
  * Facture. Son montant est la somme de ses lignes ; payé et reste dû se calculent, jamais stockés.
@@ -69,16 +69,12 @@ class Invoice extends Model
         $query->whereNull('cancelled_at');
     }
 
-    /**
-     * « FACTURE MARTIN JANVIER 2027 » : nom du PDF et titre du partage. Sans accents ni apostrophes, que les
-     * en-têtes HTTP et certaines messageries abîment.
-     */
+    /** « FACTURE MARTIN JANVIER 2027 » : nom du PDF et titre du partage. */
     public function fileTitle(): string
     {
         $sorte = $this->kind === InvoiceKind::OpeningBalance ? ' reste du' : '';
-        $texte = "facture {$this->stay->person->last_name}{$sorte} {$this->period_start->locale('fr')->isoFormat('MMMM YYYY')}";
 
-        return trim((string) preg_replace('/[^A-Z0-9-]+/', ' ', strtoupper(Str::ascii($texte))));
+        return FileTitle::from("facture {$this->stay->person->last_name}{$sorte} {$this->period_start->locale('fr')->isoFormat('MMMM YYYY')}");
     }
 
     /**
@@ -88,12 +84,7 @@ class Invoice extends Model
      */
     public function guardianToSend(): ?array
     {
-        $tuteur = $this->stay->guardian;
-        if ($tuteur === null || $this->cancelled_at !== null) {
-            return null;
-        }
-
-        return ['nom' => $tuteur->name, 'adresses' => array_values($this->stay->recipients->pluck('email')->filter()->all()), 'sejour' => $this->stay_id];
+        return $this->cancelled_at === null ? $this->stay->guardianToSend() : null;
     }
 
     /** « 2027-0004 MARTIN » : à écrire sur le virement, pour reconnaître qui a payé. */

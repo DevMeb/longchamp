@@ -1,5 +1,6 @@
 <?php
 
+use App\Hotel\Models\Person;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -35,3 +36,20 @@ it('propose de réessayer quand le PDF n’arrive pas', function () {
 
     ouvrir("/hotel/factures/{$facture->id}/pdf/voir", 'mobile')->assertSee('ne s\'affiche pas')->assertSee('Réessayer')->assertSee('Retour');
 });
+
+it('fait une attestation de résidence, l’affiche, puis revient à la fiche où elle est rangée', function (string $appareil) {
+    Storage::fake('local');
+    etablissementFictif();
+    $stay = entrer(person: Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']));
+    actingAs(User::factory()->patron()->create());
+
+    $page = ouvrir("/hotel/locataires/{$stay->id}", $appareil)
+        ->click('summary:has-text("Ses documents")')
+        ->click('a:has-text("Faire une attestation de résidence")')
+        ->assertSee('un mois renouvelable')
+        ->click('label:has-text("Écrire aussi son loyer")');
+    $page->press('Faire l\'attestation')->assertSee('Voir en grand')->assertVisible('canvas[role="img"]');
+    $page->click('Retour')->assertPathIs("/hotel/locataires/{$stay->id}")
+        ->click('summary:has-text("Ses documents")')->assertSee('Nouvelle attestation de résidence')->assertNoJavaScriptErrors();
+    expect($stay->certificates()->count())->toBe(1);
+})->with('appareils');

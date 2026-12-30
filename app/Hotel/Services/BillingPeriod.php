@@ -32,6 +32,14 @@ final readonly class BillingPeriod
         return $ceMois->gte($from) ? $ceMois : self::dayOf($from->startOfMonth()->addMonth(), $billingDay);
     }
 
+    /** Période qui contient un jour donné. */
+    public static function containing(CarbonImmutable $jour, int $billingDay): self
+    {
+        $suivante = self::nextDueDate($jour->addDay(), $billingDay);
+
+        return new self(self::dayOf($suivante->startOfMonth()->subMonth(), $billingDay), $suivante->subDay());
+    }
+
     private static function dayOf(CarbonImmutable $premierDuMois, int $jour): CarbonImmutable
     {
         return $premierDuMois->setDay(min($jour, $premierDuMois->daysInMonth));

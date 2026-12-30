@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $last_backup_at
  */
 #[Table('settings')]
-#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'bank_name', 'vat_notice', 'last_backup_at', 'signature_path', 'stamp_path', 'invoice_lead_days', 'caf_late_day'])]
+#[Fillable(['legal_name', 'name', 'address', 'phone', 'email', 'rcs', 'siret', 'iban', 'bic', 'bank_name', 'vat_notice', 'last_backup_at', 'signature_path', 'stamp_path', 'signatory_name', 'signatory_title', 'invoice_lead_days', 'caf_late_day'])]
 class Establishment extends Model
 {
     /** Informations sans lesquelles une facture ne doit pas partir. */
@@ -69,6 +69,18 @@ class Establishment extends Model
     public function formattedIban(): string
     {
         return trim(chunk_split(strtoupper((string) preg_replace('/\s+/u', '', (string) $this->iban)), 4, ' '));
+    }
+
+    /** Peut-on faire une attestation ? Il faut savoir qui la signe. */
+    public function hasSignatory(): bool
+    {
+        return filled($this->signatory_name) && filled($this->signatory_title);
+    }
+
+    /** « Paris », lu après le code postal de l'adresse. Vide si l'adresse n'en a pas. */
+    public function city(): string
+    {
+        return preg_match('/\b\d{5}\s+([^,\d]+)/u', (string) $this->address, $trouve) === 1 ? trim($trouve[1]) : '';
     }
 
     /** @return array<string, string> */

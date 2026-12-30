@@ -32,6 +32,14 @@ class DocumentController
         return $this->send($this->documents->receipt($payment), "recu-{$payment->receipt_number}.pdf");
     }
 
+    public function certificate(Stay $stay, Document $document): Response
+    {
+        Gate::authorize('view', $stay);
+        $attestation = $stay->certificates()->findOrFail($document->id);
+
+        return $this->send($attestation, $stay->certificateTitle($attestation).'.pdf');
+    }
+
     /** Donnée sensible : chaque ouverture est notée dans le journal. */
     public function identity(Stay $stay, LogActivity $logActivity): Response
     {

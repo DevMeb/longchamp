@@ -93,6 +93,12 @@ docker exec -it lgc_app php artisan etablissement:definir --signature=/tmp/signa
 docker exec lgc_app chown -R www-data:www-data storage/app/private && rm ~/signature.png ~/cachet.png
 ```
 
+La personne qui signe les attestations de résidence (nom et qualité) se saisit à part ; sans elle, aucune attestation ne se fait :
+
+```bash
+docker exec -it lgc_app php artisan etablissement:definir --signataire
+```
+
 Une image enregistrée mais illisible par l'application bloque les PDF, avec une erreur dans les journaux : jamais de facture sans cachet en silence (constaté le 29/12/2026).
 
 ### Rééditer les factures à l'ancien format
