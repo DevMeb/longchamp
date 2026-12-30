@@ -31,6 +31,12 @@
         .photos td { width: 50%; padding: 0 8px 10px 0; }
         .photos tr { page-break-inside: avoid; }
         .photos img { max-width: 310px; max-height: 230px; }
+        .annexe { page-break-before: always; }
+        .articles h2 { font-size: 13pt; margin: 12px 0 3px; }
+        .articles p { margin-bottom: 5px; }
+        .serre { font-size: 10.5pt; line-height: 1; }
+        .serre h2 { font-size: 11.5pt; margin: 8px 0 2px; }
+        .serre p { margin-bottom: 3px; }
         .signature { margin-top: 6px; page-break-inside: avoid; }
         .signature .images { margin-top: 6px; }
         .signature img { max-height: 85px; max-width: 220px; }
@@ -52,6 +58,7 @@
 
     @yield('contenu')
 
+    @unless ($sans_signature ?? false)
     <table class="signature">
         <tr>
             <td style="width: 50%; padding-right: 16px">@yield('signature_gauche')</td>
@@ -64,5 +71,6 @@
             </td>
         </tr>
     </table>
+    @endunless
 </body>
 </html>

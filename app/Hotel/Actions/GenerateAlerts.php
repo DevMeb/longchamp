@@ -8,6 +8,7 @@ use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\ContractDirectory;
 use App\Hotel\Services\FrenchDates;
 use App\Hotel\Services\HotelCalendar;
 use App\Hotel\Services\InspectionDirectory;
@@ -27,6 +28,7 @@ class GenerateAlerts
         private readonly TenantDirectory $tenants,
         private readonly InspectionDirectory $inspections,
         private readonly ReservationDirectory $reservations,
+        private readonly ContractDirectory $contracts,
         private readonly SyncAlerts $syncAlerts,
     ) {}
 
@@ -47,7 +49,7 @@ class GenerateAlerts
     {
         $alertes = [];
         foreach ($this->tenants->present() as $stay) {
-            $alertes += $this->money($stay) + $this->departure($stay) + $this->inspection($stay);
+            $alertes += $this->money($stay) + $this->departure($stay) + $this->inspection($stay) + $this->contract($stay);
         }
 
         foreach ($this->reservations->upcoming()->filter(fn (Stay $stay): bool => $stay->start_date->lte(HotelCalendar::today())) as $stay) {
@@ -150,6 +152,28 @@ class GenerateAlerts
             'detail' => "Chambre {$stay->currentOccupation?->room->number}. Elle se libère quand vous faites la sortie.",
             'lien' => "/hotel/locataires/{$stay->id}/sortir",
             'action' => 'Faire sortir',
+        ]];
+    }
+
+    /**
+     * Nouvel arrivant dont le contrat n'est pas signé, une fois l'état des lieux commencé ou fait ; ou papier à
+     * photographier. Rien pour les locataires déjà là : le patron les fait signer quand il veut.
+     *
+     * @return array<string, array{type: string, titre: string, detail: string, lien: string, action: string}>
+     */
+    private function contract(Stay $stay): array
+    {
+        $papier = $stay->contracts()->valid()->whereNull('completed_at')->exists();
+        if (! $papier && ($stay->isResumed() || ! $this->contracts->toSign($stay) || $this->contracts->inspection($stay)?->isClosed() !== true)) {
+            return [];
+        }
+
+        return ["contrat:{$stay->id}" => [
+            'type' => 'hotel.contrat',
+            'titre' => "Contrat à signer : {$stay->person->shortName()}",
+            'detail' => "Chambre {$stay->currentOccupation?->room->number}.".($papier ? ' Le papier signé est à prendre en photo.' : ''),
+            'lien' => "/hotel/locataires/{$stay->id}/contrat",
+            'action' => 'Voir le contrat',
         ]];
     }
 

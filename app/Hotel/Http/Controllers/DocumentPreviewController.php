@@ -2,12 +2,16 @@
 
 namespace App\Hotel\Http\Controllers;
 
+use App\Documents\FileTitle;
 use App\Documents\Models\Document;
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\ContractText;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,6 +44,36 @@ class DocumentPreviewController
         $annule = $deposit->cancelled_at !== null;
 
         return $this->page('Dépôt de garantie '.$deposit->number.($annule ? ' (annulé)' : ''), route('hotel.depots.pdf', $deposit, false), $deposit->fileTitle(), route('hotel.locataires.show', $deposit->stay_id, false), $annule ? null : $deposit->stay->guardianToSend());
+    }
+
+    public function contract(Contract $contract): Response
+    {
+        Gate::authorize('view', $contract);
+
+        return $this->page("Contrat {$contract->number}", route('hotel.contrats.pdf', $contract, false), $contract->fileTitle(), route('hotel.locataires.show', $contract->stay_id, false), $contract->cancelled_at === null ? $contract->stay->guardianToSend() : null);
+    }
+
+    public function contractPage(Contract $contract, Document $document): Response
+    {
+        Gate::authorize('view', $contract);
+
+        return $this->page('Contrat signé', route('hotel.contrats.photo', [$contract, $document], false), null, route('hotel.locataires.contrat', $contract->stay_id, false));
+    }
+
+    public function contractDraft(Stay $stay): Response
+    {
+        Gate::authorize('view', $stay);
+        abort_unless(in_array($stay->status, [StayStatus::Active, StayStatus::Planned], true), 404);
+
+        return $this->page(ContractText::isValidated() ? 'Contrat à lire' : 'Projet de contrat', route('hotel.locataires.contrat.projet', $stay, false), FileTitle::from('contrat à lire '.$stay->person->last_name), route('hotel.locataires.show', $stay, false), $stay->guardianToSend());
+    }
+
+    public function rules(): Response
+    {
+        Gate::authorize('viewAny', Stay::class);
+        abort_unless(ContractText::isValidated(), 404);
+
+        return $this->page('Règlement intérieur', route('hotel.reglement.pdf', [], false), 'REGLEMENT INTERIEUR', route('hotel.chambres.index', [], false));
     }
 
     public function certificate(Stay $stay, Document $document): Response

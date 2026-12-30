@@ -5,6 +5,7 @@ namespace App\Hotel\Services;
 use App\Documents\Models\Document;
 use App\Hotel\Enums\InspectionElement;
 use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Stay;
@@ -67,6 +68,8 @@ class InspectionDirectory
             'mode' => $inspection->mode?->value,
             'motif' => $inspection->refusal_reason,
             'pages' => $inspection->pages->map(fn (Document $page): int => $page->id)->all(),
+            // Signé avec le contrat : c'est lui qu'on imprime ou photographie
+            'contrat' => Contract::where('inspection_id', $inspection->id)->orderByDesc('id')->value('id'),
             'empreinte' => $inspection->fingerprint(),
             'elements' => $inspection->items->map(fn (InspectionItem $item): array => [
                 'id' => $item->id,

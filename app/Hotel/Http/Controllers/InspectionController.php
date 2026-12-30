@@ -13,6 +13,7 @@ use App\Hotel\Http\Requests\InspectionRequest;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\ContractDirectory;
 use App\Hotel\Services\InspectionDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response as HttpResponse;
@@ -29,11 +30,15 @@ class InspectionController
         return redirect()->route('hotel.etat_lieux.show', $startInspection->handle($stay));
     }
 
-    public function show(Inspection $inspection, InspectionDirectory $directory): Response
+    public function show(Inspection $inspection, InspectionDirectory $directory, ContractDirectory $contracts): Response
     {
         Gate::authorize('view', $inspection);
 
-        return Inertia::render('Hotel/EtatDesLieux', ['etat_des_lieux' => fn (): array => $directory->page($inspection)]);
+        return Inertia::render('Hotel/EtatDesLieux', [
+            'etat_des_lieux' => fn (): array => $directory->page($inspection),
+            // Une seule signature, sur le contrat, qui comprend cet état des lieux
+            'avec_contrat' => $contracts->toSign($inspection->occupation->stay) && $contracts->inspection($inspection->occupation->stay)?->is($inspection) === true,
+        ]);
     }
 
     public function update(InspectionRequest $request, Inspection $inspection, UpdateInspection $updateInspection): HttpResponse

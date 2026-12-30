@@ -37,6 +37,7 @@ class ReservationDirectory
             'arrivee' => FrenchDates::full($stay->start_date),
             'loyer' => $facture === null ? null : ['facture' => $facture->id, 'numero' => $facture->number, 'cents' => $facture->total(), 'reste_cents' => $facture->remaining()],
             'depot' => $stay->deposit === null ? null : $this->tenants->depositRow($stay->deposit->setRelation('stay', $stay)),
+            'contrat_valide' => ContractText::isValidated(),
             'tuteur' => $stay->guardian?->name,
             'identite' => Document::where(['type' => 'identite', 'documentable_type' => $stay->person->getMorphClass(), 'documentable_id' => $stay->person_id])->exists(),
             'manque' => EnterReservedStay::missing($stay),

@@ -74,6 +74,7 @@ class CancelCheckIn
             }
             $stay->update(['status' => StayStatus::Cancelled, 'planned_end_date' => null, 'end_date' => $jour]);
 
+            $stay->contracts()->valid()->update(['cancelled_at' => now()]);
             $this->forgetIdentityPhoto->handle($stay->person);
             $this->logActivity->handle('hotel.sejour.entree_annulee', $stay, after: ['room_id' => $occupation->room_id, ...$annule]);
         });

@@ -24,6 +24,7 @@ interface Reservation {
     arrivee: string;
     loyer: { facture: number; numero: string; cents: number; reste_cents: number } | null;
     depot: LigneDepot | null;
+    contrat_valide: boolean;
     tuteur: string | null;
     identite: boolean;
     manque: string[];
@@ -78,6 +79,7 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                 <button v-else type="button" :disabled="caution.processing" class="min-h-12 self-start rounded-xl font-bold text-retard underline underline-offset-4" @click="caution.post(`${adresse}/reservation/caution/annuler`, { preserveScroll: true })">Je me suis trompé : pas encore reçue</button>
             </section>
 
+            <LienBouton v-if="reservation.contrat_valide" :href="`${adresse}/contrat/projet/voir`" icone="envoyer">Contrat et règlement, à lire avant</LienBouton>
             <LienBouton :href="`${adresse}/tuteur`" icone="locataire">{{ reservation.tuteur ? `Son tuteur : ${reservation.tuteur}` : 'Ajouter un tuteur' }}</LienBouton>
 
             <form class="flex flex-col gap-3 rounded-2xl border-3 border-anthracite bg-white p-4" novalidate @submit.prevent="entree.post(`${adresse}/reservation/entrer`)">

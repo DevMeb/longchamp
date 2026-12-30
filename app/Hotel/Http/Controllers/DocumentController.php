@@ -4,11 +4,14 @@ namespace App\Hotel\Http\Controllers;
 
 use App\Activity\Actions\LogActivity;
 use App\Documents\Models\Document;
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\ContractText;
 use App\Hotel\Services\HotelDocuments;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -39,6 +42,38 @@ class DocumentController
         abort_if($deposit->number === null, 404);
 
         return $this->send($this->documents->deposit($deposit), "{$deposit->fileTitle()}.pdf");
+    }
+
+    public function contract(Contract $contract): Response
+    {
+        Gate::authorize('view', $contract);
+
+        return $this->send($this->documents->contract($contract), "{$contract->fileTitle()}.pdf");
+    }
+
+    /** Page du contrat signé sur papier. */
+    public function contractPage(Contract $contract, Document $document): Response
+    {
+        Gate::authorize('view', $contract);
+
+        return $this->send($contract->pages()->findOrFail($document->id), 'photo.jpg', 'image/jpeg');
+    }
+
+    /** À lire avant de signer : fait à la demande, jamais archivé. */
+    public function contractDraft(Stay $stay): Response
+    {
+        Gate::authorize('view', $stay);
+        abort_unless(in_array($stay->status, [StayStatus::Active, StayStatus::Planned], true), 404);
+
+        return $this->respond($this->documents->contractDraft($stay), 'contrat-a-lire.pdf');
+    }
+
+    public function rules(ContractText $text): Response
+    {
+        Gate::authorize('viewAny', Stay::class);
+        abort_unless(ContractText::isValidated(), 404);
+
+        return $this->respond($this->documents->rulesPoster($text), 'reglement-interieur.pdf');
     }
 
     public function certificate(Stay $stay, Document $document): Response
@@ -78,7 +113,12 @@ class DocumentController
 
     private function send(Document $document, string $nom, string $type = 'application/pdf'): Response
     {
-        return response($document->contents(), 200, [
+        return $this->respond($document->contents(), $nom, $type);
+    }
+
+    private function respond(string $contenu, string $nom, string $type = 'application/pdf'): Response
+    {
+        return response($contenu, 200, [
             'Content-Type' => $type,
             'Content-Disposition' => "inline; filename=\"{$nom}\"",
             'Cache-Control' => 'no-store, private',

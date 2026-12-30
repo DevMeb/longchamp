@@ -10,6 +10,7 @@ use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Contact;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
@@ -23,7 +24,10 @@ use Illuminate\Support\Str;
 /** Données des listes de locataires et de la fiche. Dans les listes : prénom et initiale seulement. */
 class TenantDirectory
 {
-    public function __construct(private readonly InspectionDirectory $inspections) {}
+    public function __construct(
+        private readonly InspectionDirectory $inspections,
+        private readonly ContractDirectory $contracts,
+    ) {}
 
     /** @return Collection<int, Stay> Séjours présents, par numéro de chambre */
     public function present(): Collection
@@ -159,6 +163,9 @@ class TenantDirectory
             'depot' => $stay->deposit?->number === null ? null : $this->depositRow($stay->deposit->setRelation('stay', $stay)),
             'factures' => $stay->invoices->reverse()->map(fn (Invoice $f): array => $this->invoiceRow($f))->values()->all(),
             'etat_des_lieux' => $this->inspections->forStay($stay),
+            'contrats' => $stay->contracts->reverse()->map(fn (Contract $contrat): array => $this->contracts->row($contrat))->values()->all(),
+            // Texte pas encore validé : seulement le projet à lire
+            'contrat_valide' => ContractText::isValidated(),
             'attestations' => $stay->certificates->reverse()->map(fn (Document $attestation): array => [
                 'id' => $attestation->id, 'date' => FrenchDates::full(CarbonImmutable::parse($attestation->generated_at)->setTimezone(config('site.timezone'))),
             ])->values()->all(),
