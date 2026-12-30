@@ -433,7 +433,7 @@ it('refuse toute action à un compte sans la permission', function () {
     $etatDesLieux = Inspection::sole();
     $element = $etatDesLieux->items()->create(['element' => 'floor', 'label' => 'Sol', 'position' => 1]);
     $photo = Document::create(['documentable_type' => $element->getMorphClass(), 'documentable_id' => $element->id, 'type' => InspectionItem::PHOTO, 'path' => 'x', 'sha256' => str_repeat('0', 64), 'generated_at' => now()]);
-    $contrat = Contract::create(['number' => 'C-2027-0001', 'stay_id' => $stay->id, 'mode' => 'screen', 'print_data' => []]);
+    $contrat = Contract::sole();
     $ids = ['inspection' => $etatDesLieux->id, 'item' => $element->id, 'document' => $photo->id, 'stay' => $stay->id, 'invoice' => Invoice::sole()->id, 'payment' => Payment::sole()->id, 'deposit' => $stay->deposit?->id, 'contract' => $contrat->id, 'refund' => $rendu->id, 'room' => $stay->currentOccupation?->room->number, 'quoi' => 'loyer', 'alert' => fake()->uuid()];
     actingAs(User::factory()->create());
 

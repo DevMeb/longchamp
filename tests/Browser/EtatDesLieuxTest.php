@@ -53,7 +53,7 @@ it('fait l’état des lieux après l’entrée, le fait signer et le retrouve s
         ->assertSee('À relire ensemble')
         ->assertSee('Tache au milieu')
         ->assertSee('Remis au locataire : 2 clés, 0 badge')
-        ->press('Faire signer')
+        ->press('Signer seulement l\'état des lieux')
         ->assertSee('Léa signe ici')
         ->drag('#contenu canvas', 'button:has-text("Terminer")')
         ->press('Terminer')
@@ -92,7 +92,7 @@ it('ne termine pas sans signature, sauf avec un motif', function (string $appare
     $page = ouvrir("/hotel/etats-des-lieux/{$inspection->id}", $appareil)
         ->press('Relire et faire signer')
         ->assertSee('Tout est en bon état.')
-        ->press('Faire signer')
+        ->press('Signer seulement l\'état des lieux')
         ->press('Terminer')
         ->assertSee('La signature est vide.');
     expect($inspection->refresh()->isClosed())->toBeFalse();
@@ -151,7 +151,6 @@ it('un changement refusé se lit, sans empêcher de relire', function (string $a
 })->with('appareils');
 
 it('fait signer une seule fois le contrat, le règlement et l’état des lieux', function (string $appareil) {
-    config(['contrat.valide' => true]);
     $inspection = etatDesLieuxPret();
     $sejour = $inspection->occupation->stay_id;
 
