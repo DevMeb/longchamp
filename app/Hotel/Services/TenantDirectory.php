@@ -63,7 +63,8 @@ class TenantDirectory
     public function row(Stay $stay): array
     {
         $etat = Standing::of($stay);
-        $parti = $stay->status !== StayStatus::Active;
+        $reserve = $stay->status === StayStatus::Planned;
+        $parti = ! $reserve && $stay->status !== StayStatus::Active;
         $chambre = ($parti ? $stay->occupations->sortBy('from_date')->last() : $stay->currentOccupation)?->room->number;
 
         return [
@@ -71,9 +72,13 @@ class TenantDirectory
             'nom' => $stay->person->shortName(),
             'chambre' => $chambre,
             'parti' => $parti,
-            'detail' => $stay->status === StayStatus::Cancelled ? 'Entrée annulée' : ($parti
-                ? 'Parti le '.($stay->end_date === null ? '?' : FrenchDates::full($stay->end_date)).($chambre === null ? '' : " · ch. {$chambre}")
-                : 'Depuis '.$stay->start_date->locale('fr')->isoFormat('MMMM YYYY')),
+            'reserve' => $reserve,
+            'detail' => match (true) {
+                $reserve => 'Arrive le '.FrenchDates::full($stay->start_date),
+                $stay->status === StayStatus::Cancelled => 'Entrée annulée',
+                $parti => 'Parti le '.($stay->end_date === null ? '?' : FrenchDates::full($stay->end_date)).($chambre === null ? '' : " · ch. {$chambre}"),
+                default => 'Depuis '.$stay->start_date->locale('fr')->isoFormat('MMMM YYYY'),
+            },
             'retard_cents' => $parti ? $etat->fromTenant() : $etat->late,
             'a_payer_cents' => $etat->fromTenant(),
             'caf_cents' => $etat->fromCaf,
@@ -185,7 +190,7 @@ class TenantDirectory
         ];
     }
 
-    /** @return array{id: int, numero: string|null, nom: string, chambre: string|null, cents: int, date: string, annule: bool} Demande de dépôt de garantie, dans une liste */
+    /** @return array{id: int, numero: string|null, nom: string, chambre: string|null, cents: int, date: string, etat: 'a_payer'|'solde'|'annule'} Demande de dépôt de garantie, dans une liste */
     public function depositRow(Deposit $deposit): array
     {
         return [
@@ -194,8 +199,12 @@ class TenantDirectory
             'nom' => $deposit->stay->person->shortName(),
             'chambre' => $deposit->stay->occupations->sortBy([['from_date', 'asc'], ['id', 'asc']])->first()?->room->number,
             'cents' => $deposit->amount_cents,
-            'date' => FrenchDates::full($deposit->received_on),
-            'annule' => $deposit->cancelled_at !== null,
+            'date' => $deposit->received_on === null ? 'avant le '.FrenchDates::full($deposit->stay->start_date) : FrenchDates::full($deposit->received_on),
+            'etat' => match (true) {
+                $deposit->cancelled_at !== null => 'annule',
+                $deposit->received_on === null => 'a_payer',
+                default => 'solde',
+            },
         ];
     }
 

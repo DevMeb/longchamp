@@ -41,7 +41,7 @@ const pourLaCaf = computed(() => {
         <h1 class="font-titre text-titre font-bold">Encaisser</h1>
 
         <form class="mt-5 flex flex-col gap-7" novalidate @submit.prevent="form.post(`/hotel/locataires/${qui}/paiements`)">
-            <p v-if="choisi && locataire" class="rounded-2xl border-2 border-bordure bg-white p-4 text-xl"><strong>{{ locataire.nom }}</strong> · {{ locataire.parti ? 'parti' : `chambre ${locataire.chambre}` }}</p>
+            <p v-if="choisi && locataire" class="rounded-2xl border-2 border-bordure bg-white p-4 text-xl"><strong>{{ locataire.nom }}</strong> · {{ locataire.parti ? 'parti' : `chambre ${locataire.chambre}${locataire.reserve ? ', réservée' : ''}` }}</p>
             <div v-else class="flex flex-col gap-2">
                 <Choix v-model="qui" legende="Qui paie ? Touchez sa chambre" :colonnes="4" :options="locataires.map((l) => ({ valeur: l.id, titre: l.prenom, pastille: l.chambre ?? '–' }))" />
                 <Link href="/hotel/locataires?partis=1" class="flex min-h-12 items-center rounded-xl font-bold underline underline-offset-4">Un locataire parti ? Le chercher ici</Link>

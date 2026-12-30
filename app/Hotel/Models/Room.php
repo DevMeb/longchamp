@@ -2,6 +2,8 @@
 
 namespace App\Hotel\Models;
 
+use App\Hotel\Enums\StayStatus;
+use App\Hotel\HotelRuleException;
 use App\Hotel\Policies\RoomPolicy;
 use Database\Factories\Hotel\RoomFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -53,6 +55,15 @@ class Room extends Model
     public function currentOccupation(): HasOne
     {
         return $this->hasOne(StayRoom::class)->whereNull('to_date');
+    }
+
+    /** Une réservation tient aussi la chambre : sa ligne est ouverte dès la réservation. */
+    public function assertFree(): void
+    {
+        $occupation = $this->currentOccupation()->with('stay')->first();
+        if ($occupation !== null) {
+            throw new HotelRuleException("La chambre {$this->number} est déjà ".($occupation->stay->status === StayStatus::Planned ? 'réservée' : 'occupée').'.');
+        }
     }
 
     public function equipment(): string

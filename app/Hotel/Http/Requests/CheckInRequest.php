@@ -7,7 +7,7 @@ use App\Hotel\Enums\PaymentMethod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
-/** « Faire entrer » : arrivée, ou reprise d'un locataire déjà là (deja_la). */
+/** « Faire entrer » ou « Réserver » : arrivée, ou reprise d'un locataire déjà là (deja_la). */
 class CheckInRequest extends HotelRequest
 {
     /** @return array<string, ValidationRule|array<mixed>|string> */
@@ -25,7 +25,7 @@ class CheckInRequest extends HotelRequest
             'personnes' => ['required', 'integer', 'between:1,2'],
             'loyer' => ['bail', 'required', $this->montant()],
             'date' => ['required', 'date_format:Y-m-d'],
-            'deja_la' => ['required', 'boolean'],
+            'deja_la' => ['required', 'boolean', ...$this->isReservation() ? ['declined'] : []],
             'jour' => ['bail', 'required_if:deja_la,true,1', 'nullable', 'integer', 'between:1,31'],
             // Reprise : à jour, doit déjà, ou a payé d'avance
             'solde' => ['bail', 'required_if:deja_la,true,1', 'nullable', Rule::in(['a_jour', 'doit', 'avance'])],
@@ -35,8 +35,15 @@ class CheckInRequest extends HotelRequest
             'solde_caf' => ['bail', 'exclude_if:deja_la,false,0', 'exclude_unless:solde,doit', 'exclude_unless:caf,paid_to_hotel', 'required', $this->montant(zeroPermis: true)],
             'caf_habituel' => ['bail', 'exclude_if:deja_la,false,0', 'nullable', $this->montant()],
             'caution' => ['bail', 'required', $this->montant(zeroPermis: $this->boolean('deja_la'))],
-            'comment' => ['bail', 'required_if:deja_la,false,0', 'nullable', Rule::enum(PaymentMethod::class)],
+            // Une réservation n'est pas encore payée
+            'comment' => $this->isReservation() ? ['exclude'] : ['bail', 'required_if:deja_la,false,0', 'nullable', Rule::enum(PaymentMethod::class)],
         ];
+    }
+
+    /** « Réserver » : même formulaire, rien n'est encore payé. */
+    public function isReservation(): bool
+    {
+        return $this->routeIs('hotel.reserver.store');
     }
 
     /** @return array<string, string> */

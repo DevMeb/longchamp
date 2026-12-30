@@ -103,7 +103,7 @@ it('les range dans les factures du mois, à part, annulés compris', function ()
     app(CancelCheckIn::class)->handle(entrer());
 
     get('/hotel/factures')->assertInertia(fn (Assert $page) => $page->has('depots', 2)
-        ->where('depots.0.numero', 'DG-2027-0001')->where('depots.0.cents', 30_000)->where('depots.0.annule', false)->where('depots.1.annule', true)
+        ->where('depots.0.numero', 'DG-2027-0001')->where('depots.0.cents', 30_000)->where('depots.0.etat', 'solde')->where('depots.1.etat', 'annule')
         ->has('payees', 1));
     get('/hotel/factures?mois=2027-02')->assertInertia(fn (Assert $page) => $page->has('depots', 0));
     expect(depotDe($stay)->cancelled_at)->toBeNull();

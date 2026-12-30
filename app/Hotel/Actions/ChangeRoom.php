@@ -40,9 +40,7 @@ class ChangeRoom
             if ($on->lt($actuelle->from_date)) {
                 throw new HotelRuleException('Cette date est avant son arrivée dans la chambre actuelle.');
             }
-            if ($room->currentOccupation()->exists()) {
-                throw new HotelRuleException("La chambre {$room->number} est déjà occupée.");
-            }
+            $room->assertFree();
             if ($room->occupations()->real()->whereDate('to_date', '>', $on)->exists()) {
                 throw new HotelRuleException("La chambre {$room->number} était encore occupée à cette date.");
             }

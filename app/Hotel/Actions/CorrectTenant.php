@@ -38,7 +38,7 @@ class CorrectTenant
     {
         DB::transaction(function () use ($stay, $firstName, $lastName, $phone, $depositCents, $billingDay): void {
             $stay = Stay::query()->lockForUpdate()->findOrFail($stay->id);
-            if ($stay->status !== StayStatus::Active) {
+            if (! in_array($stay->status, [StayStatus::Active, StayStatus::Planned], true)) {
                 throw new HotelRuleException('Ce locataire est parti : sa fiche ne se modifie plus.');
             }
 

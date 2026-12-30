@@ -19,8 +19,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * Caution : à part, jamais comptée comme un loyer. Son règlement (rendue, gardée) vient à la sortie. Un nouvel
  * arrivant a une « demande de dépôt de garantie » numérotée (number, print_data) ; un locataire déjà là, non.
  *
- * @property PaymentMethod $method
- * @property CarbonImmutable $received_on
+ * @property PaymentMethod|null $method
+ * @property CarbonImmutable|null $received_on Vide : demandée, pas encore reçue (réservation)
  * @property DepositSettlement|null $settlement
  * @property CarbonImmutable|null $settled_on
  * @property CarbonImmutable|null $cancelled_at
@@ -46,7 +46,7 @@ class Deposit extends Model
     /** « DEPOT DE GARANTIE MARTIN JANVIER 2027 » */
     public function fileTitle(): string
     {
-        return FileTitle::from("dépôt de garantie {$this->stay->person->last_name} {$this->received_on->locale('fr')->isoFormat('MMMM YYYY')}");
+        return FileTitle::from("dépôt de garantie {$this->stay->person->last_name} {$this->stay->start_date->locale('fr')->isoFormat('MMMM YYYY')}");
     }
 
     /** @return array<string, string> */

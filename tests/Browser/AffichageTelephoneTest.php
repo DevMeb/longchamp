@@ -1,6 +1,7 @@
 <?php
 
 use App\Hotel\Actions\CheckOut;
+use App\Hotel\Actions\ReserveStay;
 use App\Hotel\Actions\SetGuardian;
 use App\Hotel\Actions\StartInspection;
 use App\Hotel\Enums\CafStatus;
@@ -38,6 +39,8 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     if (str_contains($adresse, 'termine') && str_contains($adresse, 'sortir')) {
         app(CheckOut::class)->handle($stay, HotelCalendar::today(), null, PaymentMethod::Cash);
     }
+    $reservation = app(ReserveStay::class)->handle(Room::factory()->create(), Person::factory()->create(['first_name' => 'Marie-Antoinette', 'last_name' => 'Delagrandmaison-Dupont']), 1, 123_456, HotelCalendar::today()->addDays(3), CafStatus::None, 123_456);
+    $adresse = str_replace('{reservation}', (string) $reservation->id, $adresse);
     $adresse = str_replace('{etat_des_lieux}', (string) Inspection::sole()->id, $adresse);
     $adresse = str_replace(['{stay}', '{facture}', '{paiement}'], [(string) $stay->id, (string) $stay->invoices()->firstOrFail()->id, (string) $stay->payments()->firstOrFail()->id], $adresse);
     if ($connecte) {
@@ -59,6 +62,8 @@ it('tient dans la largeur d’un téléphone, sans défilement horizontal', func
     'prix proposé' => ['/hotel/chambres/13/prix', true],
     'entrer' => ['/hotel/entrer', true],
     'entrer terminé' => ['/hotel/entrer/{stay}/termine', true],
+    'réserver' => ['/hotel/reserver', true],
+    'une réservation' => ['/hotel/locataires/{reservation}', true],
     'encaisser' => ['/hotel/encaisser', true],
     'encaisser, locataire choisi' => ['/hotel/encaisser?locataire={stay}', true],
     'versement CAF' => ['/hotel/caf?locataire={stay}', true],

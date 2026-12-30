@@ -24,6 +24,7 @@ class CheckInController
         Gate::authorize('create', Stay::class);
 
         return Inertia::render('Hotel/Entrer', [
+            'reservation' => $request->routeIs('hotel.reserver.create'),
             'chambres' => $rooms->free(...),
             'anciens' => $preview->formerTenants(...),
             'choisie' => $request->string('chambre')->toString() ?: null,
@@ -38,24 +39,27 @@ class CheckInController
     {
         $stay = $checkIn->handle($request);
 
-        return redirect()->route('hotel.entrer.termine', $stay);
+        return $request->isReservation()
+            ? redirect()->route('hotel.locataires.show', $stay)->with('success', 'Chambre réservée. Envoyez les deux documents.')
+            : redirect()->route('hotel.entrer.termine', $stay);
     }
 
     public function done(Stay $stay, InspectionDirectory $inspections): Response
     {
         Gate::authorize('view', $stay);
-        abort_if($stay->status === StayStatus::Cancelled, 404);
+        abort_if(in_array($stay->status, [StayStatus::Cancelled, StayStatus::Planned], true), 404);
         $stay->load('person', 'currentOccupation.room', 'payments', 'deposit', 'invoices');
-        $paiement = $stay->payments->first();
+        $recus = $stay->payments->whereNull('cancelled_at');
+        $paiement = $recus->first();
 
         return Inertia::render('Hotel/EntrerTermine', [
             'sejour' => $stay->id,
             'etat_des_lieux' => $inspections->forStay($stay),
             'prenom' => $stay->person->first_name,
             'chambre' => $stay->currentOccupation?->room->number,
-            'encaisse_cents' => $paiement === null ? null : $paiement->amount_cents + (int) $stay->deposit?->amount_cents,
+            'encaisse_cents' => $paiement === null ? null : (int) $recus->sum('amount_cents') + (int) $stay->deposit?->amount_cents,
             'depot' => $stay->deposit?->number === null ? null : $stay->deposit->id,
-            'facture' => $paiement === null ? null : $stay->invoices->first()?->id,
+            'facture' => $paiement === null ? null : $stay->invoices->whereNull('cancelled_at')->first()?->id,
             'recu' => $paiement?->receipt_number === null ? null : ['id' => $paiement->id, 'numero' => $paiement->receipt_number],
         ]);
     }

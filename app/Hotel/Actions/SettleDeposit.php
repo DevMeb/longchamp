@@ -31,6 +31,9 @@ class SettleDeposit
         DB::transaction(function () use ($stay, $choix, $method, $keptCents, $reason): void {
             $stay = Stay::query()->lockForUpdate()->findOrFail($stay->id);
             $caution = Deposit::whereNull('cancelled_at')->where('stay_id', $stay->id)->first() ?? throw new HotelRuleException('Aucune caution à régler.');
+            if ($caution->received_on === null) {
+                throw new HotelRuleException('Cette caution n’est pas encore reçue.');
+            }
             if ($caution->settlement !== null) {
                 throw new HotelRuleException('Cette caution est déjà réglée.');
             }

@@ -11,13 +11,14 @@ use App\Hotel\Models\Stay;
 use App\Hotel\Services\FrenchDates;
 use App\Hotel\Services\HotelCalendar;
 use App\Hotel\Services\InspectionDirectory;
+use App\Hotel\Services\ReservationDirectory;
 use App\Hotel\Services\Standing;
 use App\Hotel\Services\TenantDirectory;
 use App\Models\User;
 use App\Money\Money;
 
 /**
- * Alertes de l'hôtel, pour chaque compte qui y a accès : loyers pas payés, CAF, états des lieux, départs, cautions à régler.
+ * Alertes de l'hôtel, pour chaque compte qui y a accès : loyers pas payés, CAF, états des lieux, arrivées, départs, cautions à régler.
  * Lancé chaque nuit et à l'ouverture de l'accueil ou des alertes : un loyer encaissé éteint son alerte aussitôt.
  */
 class GenerateAlerts
@@ -25,6 +26,7 @@ class GenerateAlerts
     public function __construct(
         private readonly TenantDirectory $tenants,
         private readonly InspectionDirectory $inspections,
+        private readonly ReservationDirectory $reservations,
         private readonly SyncAlerts $syncAlerts,
     ) {}
 
@@ -46,6 +48,17 @@ class GenerateAlerts
         $alertes = [];
         foreach ($this->tenants->present() as $stay) {
             $alertes += $this->money($stay) + $this->departure($stay) + $this->inspection($stay);
+        }
+
+        foreach ($this->reservations->upcoming()->filter(fn (Stay $stay): bool => $stay->start_date->lte(HotelCalendar::today())) as $stay) {
+            $aujourdhui = $stay->start_date->equalTo(HotelCalendar::today());
+            $alertes["arrivee:{$stay->id}:{$stay->start_date->toDateString()}".($aujourdhui ? '' : ':passee')] = [
+                'type' => 'hotel.arrivee',
+                'titre' => $aujourdhui ? "{$stay->person->shortName()} arrive aujourd’hui" : "{$stay->person->shortName()} devait arriver le ".FrenchDates::day($stay->start_date),
+                'detail' => "Chambre {$stay->currentOccupation?->room->number}, réservée.".($aujourdhui ? '' : ' Faites entrer, ou annulez la réservation.'),
+                'lien' => "/hotel/locataires/{$stay->id}",
+                'action' => 'Voir la réservation',
+            ];
         }
 
         $aRegler = Stay::where('status', StayStatus::Ended)->whereHas('deposit', fn ($caution) => $caution->whereNull('settlement'))->with('person', 'deposit')->get();

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Demande de dépôt de garantie, dans une liste : elle ouvre directement son PDF.
 import { Link } from '@inertiajs/vue3';
+import { etatsDepot } from '@/components/hotel/etats';
 import type { LigneDepot } from '@/types/hotel';
 import { euros } from '@/utils/argent';
 
@@ -16,6 +17,6 @@ defineProps<{ depot: LigneDepot; parPeriode?: boolean }>();
             <span class="text-petit">{{ depot.numero }}</span>
             <span class="text-petit text-texte-secondaire">{{ euros(depot.cents) }} · {{ depot.date }}</span>
         </span>
-        <span class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="depot.annule ? 'bg-bordure text-texte' : 'bg-ajour-fond text-ajour'">{{ depot.annule ? 'Annulé' : 'Soldé' }}</span>
+        <span class="flex-none rounded-lg px-2.5 py-1.5 text-petit font-bold" :class="etatsDepot[depot.etat].classes">{{ etatsDepot[depot.etat].texte }}</span>
     </Link>
 </template>

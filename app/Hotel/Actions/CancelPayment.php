@@ -15,6 +15,7 @@ class CancelPayment
     public function __construct(
         private readonly AllocatePayments $allocatePayments,
         private readonly LogActivity $logActivity,
+        private readonly ReissueInvoices $reissueInvoices,
     ) {}
 
     public function handle(Payment $payment): void
@@ -36,6 +37,7 @@ class CancelPayment
             $payment->update(['cancelled_at' => now()]);
             // L'argent gardé pour la suite peut prendre la place du paiement annulé
             $this->allocatePayments->handle($stay);
+            $this->reissueInvoices->followPayment($stay);
             $this->logActivity->handle('hotel.paiement.annule', $payment, $payment->only(['stay_id', 'payer_kind', 'amount_cents', 'method', 'receipt_number']));
         });
     }

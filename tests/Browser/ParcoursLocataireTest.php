@@ -1,6 +1,7 @@
 <?php
 
 use App\Hotel\Actions\CheckOut;
+use App\Hotel\Actions\ReserveStay;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
@@ -168,4 +169,39 @@ it('règle plus tard, depuis la fiche, une caution gardée en partie', function 
         ->assertNoJavaScriptErrors();
 
     expect($stay->deposit()->sole()->only(['kept_cents', 'returned_cents', 'kept_reason']))->toBe(['kept_cents' => 5_000, 'returned_cents' => 25_000, 'kept_reason' => 'Porte abîmée']);
+})->with('appareils');
+
+it('réserve une chambre, reçoit l’argent, puis fait entrer', function (string $appareil) {
+    Room::factory()->create(['number' => '3', 'price_single_cents' => 42_000]);
+    $aujourdhui = HotelCalendar::today()->toDateString();
+
+    $page = ouvrir('/hotel', $appareil)
+        ->click('a:has-text("Réserver")')
+        ->click('label:has-text("Chambre 3")')->press('Suivant')
+        ->fill('prenom', 'Léa')->fill('nom', 'Martin')->press('Suivant')
+        ->press('Suivant')
+        ->assertSee('Léa arrive quand ?')->assertDontSee('Déjà là')
+        ->press('Suivant')->assertSee('Choisissez une date.')
+        ->fill('date', $aujourdhui)->press('Suivant')
+        ->press('Suivant')
+        ->assertSee('Tout est bon ?')->assertSee('deux documents à envoyer');
+    $page->press('Réserver la chambre')->assertSee('Chambre réservée')->assertSee('La caution n’est pas reçue.');
+    $page->press('Caution reçue')->assertSee('Caution reçue : la demande est soldée.')
+        ->click('a:has-text("Loyer reçu")')->assertValue('montant', '420')->press('Enregistrer')->assertSee('C\'est noté !')
+        ->click('a:has-text("Voir sa fiche")')->assertSee('Léa est là ?');
+    $page->click('button:has-text("Faire entrer")')->assertSee('Bienvenue Léa !')->assertSee('840')->assertNoJavaScriptErrors();
+
+    expect(Stay::sole()->status)->toBe(StayStatus::Active);
+})->with('appareils');
+
+it('annule une réservation déjà payée et dit ce qu’il faut rendre', function (string $appareil) {
+    $stay = app(ReserveStay::class)->handle(Room::factory()->create(['number' => '3']), Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']), 1, 42_000, HotelCalendar::today()->addDays(4), CafStatus::None, 42_000);
+    payer($stay, 42_000);
+
+    $page = ouvrir("/hotel/locataires/{$stay->id}", $appareil)
+        ->press('Annuler la réservation')->assertSee('Rendez 420')
+        ->click('label:has-text("Virement")');
+    $page->click('button:has-text("Oui, annuler")')->assertSee('la chambre est libre')->assertNoJavaScriptErrors();
+
+    expect($stay->refresh()->status)->toBe(StayStatus::Cancelled);
 })->with('appareils');

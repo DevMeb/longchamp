@@ -2,6 +2,7 @@
 // Maquette : V1Chambre. Les états des lieux s'ajoutent au lot 2.
 import { Link } from '@inertiajs/vue3';
 import Icone from '@/components/ui/Icone.vue';
+import LienBouton from '@/components/ui/LienBouton.vue';
 import LienRetour from '@/components/ui/LienRetour.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { Chambre, Location } from '@/types/hotel';
@@ -17,16 +18,22 @@ defineProps<{ chambre: Chambre; historique: Location[] }>();
         <p class="text-texte-secondaire">{{ chambre.zone }} · {{ chambre.equipement }}</p>
 
         <div class="mt-5 flex flex-col gap-5">
-            <Link v-if="chambre.occupant" :href="`/hotel/locataires/${chambre.occupant.sejour}`" class="flex items-center gap-3 rounded-2xl bg-ajour-fond px-4 py-3.5 text-ajour">
+            <Link v-if="chambre.occupant" :href="`/hotel/locataires/${chambre.occupant.sejour}`" class="flex items-center gap-3 rounded-2xl px-4 py-3.5" :class="chambre.occupant.reserve ? 'bg-bordure text-texte' : 'bg-ajour-fond text-ajour'">
                 <Icone nom="locataire" />
                 <span class="flex flex-col">
-                    <span class="text-petit font-bold">Occupée par</span>
+                    <span class="text-petit font-bold">{{ chambre.occupant.reserve ? 'Réservée pour' : 'Occupée par' }}</span>
                     <span class="text-2xl font-bold">{{ chambre.occupant.nom }}<template v-if="chambre.occupant.loyer_cents !== null"> · {{ euros(chambre.occupant.loyer_cents) }}</template></span>
-                    <span class="text-petit">depuis le {{ chambre.occupant.depuis }}</span>
+                    <span class="text-petit">{{ chambre.occupant.reserve ? 'arrive' : 'depuis' }} le {{ chambre.occupant.depuis }}</span>
                 </span>
                 <Icone nom="suite" :taille="26" class="ml-auto" />
             </Link>
-            <p v-else class="rounded-2xl bg-attention px-4 py-3.5 text-2xl font-bold">Libre</p>
+            <template v-else>
+                <p class="rounded-2xl bg-attention px-4 py-3.5 text-2xl font-bold">Libre</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <LienBouton :href="`/hotel/entrer?chambre=${encodeURIComponent(chambre.numero)}`" variante="principal" icone="entrer">Faire entrer</LienBouton>
+                    <LienBouton :href="`/hotel/reserver?chambre=${encodeURIComponent(chambre.numero)}`" icone="calendrier">Réserver</LienBouton>
+                </div>
+            </template>
 
             <section aria-labelledby="prix" class="flex flex-col gap-2.5 rounded-2xl border-3 border-anthracite bg-white p-4">
                 <h2 id="prix" class="text-xl font-bold">Prix proposé</h2>

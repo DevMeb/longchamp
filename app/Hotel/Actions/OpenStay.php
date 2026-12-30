@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Installe une personne dans une chambre libre : séjour au mois, occupation, loyer, situation CAF. Commun à
- * l'arrivée (CheckIn) et à la reprise (ResumeStay), qui l'appellent dans leur transaction.
+ * l'arrivée (CheckIn), à la réservation (ReserveStay) et à la reprise (ResumeStay), qui l'appellent dans leur transaction.
  */
 class OpenStay
 {
@@ -27,15 +27,14 @@ class OpenStay
         CarbonImmutable $billingStartsOn,
         CafStatus $caf,
         int $openingBalanceCents = 0,
+        StayStatus $status = StayStatus::Active,
     ): Stay {
         $room = Room::query()->lockForUpdate()->findOrFail($room->id);
         Person::query()->lockForUpdate()->findOrFail($person->id);
 
-        if ($room->currentOccupation()->exists()) {
-            throw new HotelRuleException("La chambre {$room->number} est déjà occupée.");
-        }
-        if ($person->stays()->where('status', StayStatus::Active)->exists()) {
-            throw new HotelRuleException("{$person->shortName()} a déjà une chambre.");
+        $room->assertFree();
+        if ($person->stays()->whereIn('status', [StayStatus::Active, StayStatus::Planned])->exists()) {
+            throw new HotelRuleException("{$person->shortName()} a déjà une chambre, ou une réservation.");
         }
         if ($occupants < 1 || $occupants > $room->max_occupants) {
             throw new HotelRuleException("Pas plus de {$room->max_occupants} personnes dans une chambre.");
@@ -51,7 +50,7 @@ class OpenStay
         $stay = Stay::create([
             'person_id' => $person->id,
             'kind' => StayKind::Monthly,
-            'status' => StayStatus::Active,
+            'status' => $status,
             'start_date' => $startDate,
             'billing_day' => $billingDay,
             'billing_starts_on' => $billingStartsOn,

@@ -60,6 +60,12 @@ class CreateDueInvoices
         });
     }
 
+    /** Réservation : la première facture seulement, à payer avant d'entrer. À appeler dans une transaction, séjour verrouillé. */
+    public function first(Stay $stay): void
+    {
+        $this->issue($stay, BillingPeriod::at($stay->billing_starts_on, (int) $stay->billing_day, 0));
+    }
+
     private function issue(Stay $stay, BillingPeriod $periode): void
     {
         $loyer = $stay->rentOn($periode->start) ?? throw new LogicException("Séjour {$stay->id} sans loyer au {$periode->start->toDateString()}.");
