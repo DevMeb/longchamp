@@ -208,6 +208,29 @@ class TenantDirectory
         ];
     }
 
+    /**
+     * Factures où il reste une part du locataire, de la plus ancienne à la plus récente : le choix de « Encaisser ».
+     *
+     * @return list<array{id: int, titre: string, numero: string, a_payer_cents: int}>
+     */
+    public function toPay(Stay $stay): array
+    {
+        $etat = Standing::of($stay);
+
+        return array_values($stay->invoices->filter(fn (Invoice $invoice): bool => $invoice->remaining() > 0 && $etat->tenantPartOf($invoice) > 0)
+            ->map(fn (Invoice $invoice): array => [
+                'id' => $invoice->id,
+                'titre' => $this->invoiceTitle($invoice),
+                'numero' => $invoice->number,
+                'a_payer_cents' => $etat->tenantPartOf($invoice),
+            ])->all());
+    }
+
+    private function invoiceTitle(Invoice $invoice): string
+    {
+        return $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : ucfirst($invoice->period_start->locale('fr')->isoFormat('MMMM YYYY'));
+    }
+
     /** @return array<string, mixed> Ligne d'une liste de factures */
     public function invoiceRow(Invoice $invoice): array
     {
@@ -220,7 +243,7 @@ class TenantDirectory
             'numero' => $invoice->number,
             'nom' => $invoice->stay->person->shortName(),
             'chambre' => $occupation?->room->number,
-            'titre' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : ucfirst($invoice->period_start->locale('fr')->isoFormat('MMMM YYYY')),
+            'titre' => $this->invoiceTitle($invoice),
             'sorte' => $invoice->kind === InvoiceKind::OpeningBalance ? 'Reste dû avant l’appli' : 'Loyer du '.FrenchDates::day($invoice->period_start).' au '.FrenchDates::day($invoice->period_end),
             'periode' => $invoice->kind === InvoiceKind::OpeningBalance ? null : FrenchDates::period($invoice->period_start, $invoice->period_end),
             'echeance' => FrenchDates::day($invoice->due_date),

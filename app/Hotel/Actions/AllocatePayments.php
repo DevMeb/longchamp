@@ -17,7 +17,8 @@ class AllocatePayments
 {
     public function __construct(private readonly ReissueInvoices $reissueInvoices) {}
 
-    public function handle(Stay $stay, ?Payment $nouveau = null): void
+    /** $dAbord : facture que le locataire a dit payer ; le reste de ce nouveau paiement suit la règle habituelle. */
+    public function handle(Stay $stay, ?Payment $nouveau = null, ?Invoice $dAbord = null): void
     {
         $payments = $stay->payments()->valid()->with(Payment::POUR_CALCULS)->get()
             ->filter(fn (Payment $payment): bool => $payment->id === $nouveau?->id || $payment->kept() > 0);
@@ -25,7 +26,11 @@ class AllocatePayments
         foreach ($payments as $payment) {
             $estNouveau = $payment->id === $nouveau?->id;
             $depart = $disponible = $estNouveau ? $payment->surplus() : $payment->kept();
-            foreach ($stay->invoices()->valid()->with(Invoice::POUR_CALCULS)->get() as $invoice) {
+            $factures = $stay->invoices()->valid()->with(Invoice::POUR_CALCULS)->get();
+            if ($estNouveau && $dAbord !== null) {
+                $factures = $factures->sortBy(fn (Invoice $invoice): int => $invoice->is($dAbord) ? 0 : 1);
+            }
+            foreach ($factures as $invoice) {
                 $part = min($disponible, $invoice->remaining());
                 if ($part > 0) {
                     $this->add($payment, $invoice, $part);

@@ -9,6 +9,7 @@ use App\Hotel\Enums\PaymentMethod;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\HotelRuleException;
 use App\Hotel\Jobs\ArchiveReceiptPdf;
+use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Stay;
 use App\Hotel\Services\HotelCalendar;
@@ -19,7 +20,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Enregistre un paiement du locataire ou de la CAF et le répartit sur les factures les plus anciennes.
- * Espèces : reçu numéroté. $submissionKey : un double envoi identique rend le paiement déjà enregistré.
+ * $invoice :
+ * facture que le locataire a dit payer, servie d'abord. Espèces : reçu numéroté. $submissionKey : un double envoi identique rend le paiement déjà enregistré.
  */
 class RecordPayment
 {
@@ -38,6 +40,7 @@ class RecordPayment
         ?CarbonImmutable $receivedOn = null,
         bool $keepSurplus = false,
         ?string $submissionKey = null,
+        ?Invoice $invoice = null,
     ): Payment {
         $receivedOn ??= HotelCalendar::today();
         if ($amountCents <= 0) {
@@ -47,7 +50,7 @@ class RecordPayment
             throw new HotelRuleException('Un paiement ne peut pas être daté dans le futur.');
         }
 
-        return DB::transaction(function () use ($stay, $payerKind, $amountCents, $method, $receivedOn, $keepSurplus, $submissionKey): Payment {
+        return DB::transaction(function () use ($stay, $payerKind, $amountCents, $method, $receivedOn, $keepSurplus, $submissionKey, $invoice): Payment {
             $stay = Stay::query()->lockForUpdate()->findOrFail($stay->id);
             if ($stay->status === StayStatus::Cancelled) {
                 throw new HotelRuleException('L’entrée de ce locataire a été annulée.');
@@ -64,6 +67,13 @@ class RecordPayment
                 return $identique ? $dejaLa : throw new HotelRuleException('Ce formulaire a déjà servi. Rouvrez « Encaisser » et recommencez.');
             }
 
+            if ($invoice !== null) {
+                $invoice = $stay->invoices()->valid()->with(Invoice::POUR_CALCULS)->find($invoice->id);
+                if ($invoice === null || $invoice->remaining() <= 0) {
+                    throw new HotelRuleException('Cette facture n’est plus à payer. Rouvrez « Encaisser » et recommencez.');
+                }
+            }
+
             $payment = Payment::create([
                 'stay_id' => $stay->id,
                 'payer_kind' => $payerKind,
@@ -73,7 +83,7 @@ class RecordPayment
                 'receipt_number' => $method === PaymentMethod::Cash ? $this->takeNextNumber->handle('recu', $receivedOn->year, 'R-') : null,
                 'submission_key' => $submissionKey,
             ]);
-            $this->allocatePayments->handle($stay, $payment);
+            $this->allocatePayments->handle($stay, $payment, $invoice);
 
             $enTrop = $payment->load(Payment::POUR_CALCULS)->surplus();
             if ($keepSurplus && $enTrop > 0) {

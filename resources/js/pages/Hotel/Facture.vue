@@ -77,7 +77,7 @@ const fermer = { onSuccess: () => { action.value = null; } };
                 </template>
             </section>
 
-            <LienBouton v-if="facture.reste_cents > 0" :href="`/hotel/encaisser?locataire=${facture.sejour}`" variante="principal" icone="argent">Encaisser</LienBouton>
+            <LienBouton v-if="facture.reste_cents > 0" :href="`/hotel/encaisser?locataire=${facture.sejour}&facture=${facture.id}`" variante="principal" icone="argent">Encaisser</LienBouton>
             <EnvoyerAuTuteur v-if="facture.tuteur" :tuteur="facture.tuteur" :pdf="pdf ?? `${adresse}/pdf`" :fichier="facture.fichier" />
             <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`${facture.fichier}.pdf`" :titre="facture.fichier" :pdf="pdf" />
             <p v-if="facture.etat === 'annulee'" class="text-petit text-texte-secondaire">Ce PDF date d'avant l'annulation : il ne vaut plus.</p>
