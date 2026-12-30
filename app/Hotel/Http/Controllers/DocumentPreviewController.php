@@ -3,6 +3,7 @@
 namespace App\Hotel\Http\Controllers;
 
 use App\Documents\Models\Document;
+use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Invoice;
 use App\Hotel\Models\Payment;
@@ -30,6 +31,15 @@ class DocumentPreviewController
         abort_if($payment->receipt_number === null, 404);
 
         return $this->page("Reçu {$payment->receipt_number}", route('hotel.paiements.recu', $payment, false), "recu-{$payment->receipt_number}", route('hotel.locataires.show', $payment->stay_id, false));
+    }
+
+    public function deposit(Deposit $deposit): Response
+    {
+        Gate::authorize('view', $deposit);
+        abort_if($deposit->number === null, 404);
+        $annule = $deposit->cancelled_at !== null;
+
+        return $this->page('Dépôt de garantie '.$deposit->number.($annule ? ' (annulé)' : ''), route('hotel.depots.pdf', $deposit, false), $deposit->fileTitle(), route('hotel.locataires.show', $deposit->stay_id, false), $annule ? null : $deposit->stay->guardianToSend());
     }
 
     public function certificate(Stay $stay, Document $document): Response

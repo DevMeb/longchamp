@@ -44,6 +44,9 @@ Route::get('/paiements/{payment}/recu', [DocumentController::class, 'receipt'])-
 Route::get('/paiements/{payment}/recu/voir', [DocumentPreviewController::class, 'receipt'])->name('paiements.recu.voir');
 Route::post('/remboursements/{refund}/annuler', [OverpaymentController::class, 'cancelRefund'])->name('remboursements.annuler');
 
+Route::get('/depots-de-garantie/{deposit}/pdf', [DocumentController::class, 'deposit'])->name('depots.pdf');
+Route::get('/depots-de-garantie/{deposit}/pdf/voir', [DocumentPreviewController::class, 'deposit'])->name('depots.pdf.voir');
+
 Route::get('/factures', [InvoiceController::class, 'index'])->name('factures.index');
 Route::get('/factures/{invoice}', [InvoiceController::class, 'show'])->name('factures.show');
 Route::put('/factures/{invoice}', [InvoiceController::class, 'update'])->name('factures.update');

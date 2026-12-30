@@ -64,6 +64,17 @@ export interface LigneFacture {
     etat: EtatFacture;
 }
 
+/** Demande de dépôt de garantie (TenantDirectory::depositRow) */
+export interface LigneDepot {
+    id: number;
+    numero: string;
+    nom: string;
+    chambre: string | null;
+    cents: number;
+    date: string;
+    annule: boolean;
+}
+
 /** Tuteur à qui envoyer une facture (Invoice::guardianToSend) */
 export interface TuteurFacture {
     nom: string;
@@ -98,6 +109,7 @@ export interface FicheLocataire extends LigneLocataire {
     ce_mois: { periode: string; loyer_cents: number; locataire_cents: number; caf_cents: number; reste_cents: number } | null;
     paiements: Paiement[];
     remboursements: { id: number; cents: number; date: string }[];
+    depot: LigneDepot | null;
     factures: LigneFacture[];
     etat_des_lieux: EtatDesLieuxLocataire;
     attestations: { id: number; date: string }[];

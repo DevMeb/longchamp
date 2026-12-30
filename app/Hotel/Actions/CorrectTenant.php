@@ -24,6 +24,7 @@ class CorrectTenant
     public function __construct(
         private readonly CreateDueInvoices $createDueInvoices,
         private readonly LogActivity $logActivity,
+        private readonly IssueDepositRequest $issueDepositRequest,
     ) {}
 
     /** Seulement pour un locataire repris dont l'application n'a encore fait aucune facture de loyer. */
@@ -96,6 +97,9 @@ class CorrectTenant
     private function reissue(Stay $stay, bool $nomChange, bool $cautionChange): void
     {
         $nom = $stay->person->fullName();
+        if ($stay->deposit !== null) {
+            $this->issueDepositRequest->revise($stay->deposit);
+        }
         if ($nomChange) {
             foreach ($stay->invoices()->valid()->with('stay.person')->get() as $invoice) {
                 $invoice->update(['print_data' => $this->nextVersion($invoice->print_data, ['locataire' => $nom, 'reference' => $invoice->transferReference()])]);

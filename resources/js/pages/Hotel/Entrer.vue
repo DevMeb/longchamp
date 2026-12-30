@@ -255,9 +255,9 @@ async function choisirPhoto(evenement: Event): Promise<void> {
                         <template v-else>
                             <p class="text-xl font-bold">{{ prenom }} paie avant d'entrer :</p>
                             <LigneValeur :nom="`1er loyer (${apercu?.periodes[0] ?? ''})`">{{ euros(loyerCents ?? 0) }}</LigneValeur>
-                            <ChampMontant v-model="form.caution" label="Caution" name="caution" :error="form.errors.caution" />
+                            <ChampMontant v-model="form.caution" label="Caution, en espèces" name="caution" :error="form.errors.caution" />
                             <div class="border-t-2 border-bordure pt-3 text-2xl"><LigneValeur nom="À encaisser">{{ euros(total) }}</LigneValeur></div>
-                            <Choix v-model="form.comment" legende="Comment ?" :colonnes="2" :options="[{ valeur: 'cash', titre: 'Espèces' }, { valeur: 'transfer', titre: 'Virement' }]" :error="form.errors.comment" />
+                            <Choix v-model="form.comment" :legende="`${prenom} paie le loyer comment ?`" :colonnes="2" :options="[{ valeur: 'cash', titre: 'Espèces' }, { valeur: 'transfer', titre: 'Virement' }]" :error="form.errors.comment" />
                         </template>
                     </div>
                 </template>

@@ -14,6 +14,7 @@ use App\Hotel\Models\Invoice;
 use App\Hotel\Models\InvoiceLine;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\PaymentAllocation;
+use App\Hotel\Models\Stay;
 use App\Hotel\Models\StayRoom;
 use App\Money\Money;
 use Carbon\CarbonImmutable;
@@ -51,6 +52,16 @@ class HotelDocuments
 
             return $payment->documents()->where('version', $version)->first()
                 ?? $this->archivePdf->handle($payment, 'recu', $numero, $version, 'pdf.recu', $donnees);
+        });
+    }
+
+    public function deposit(Deposit $deposit): Document
+    {
+        return Cache::lock("pdf.depot-{$deposit->id}", 60)->block(20, function () use ($deposit): Document {
+            $donnees = $deposit->refresh()->print_data ?? throw new LogicException("Caution {$deposit->id} sans demande de dépôt de garantie.");
+
+            return $deposit->documents()->where('version', $donnees['version'])->first()
+                ?? $this->archivePdf->handle($deposit, 'depot_garantie', (string) $deposit->number, (int) $donnees['version'], 'pdf.depot-garantie', $donnees);
         });
     }
 
@@ -203,6 +214,24 @@ class HotelDocuments
         ];
     }
 
+    /** @return array<string, mixed> Contenu de la demande de dépôt de garantie. « date » : celle du premier envoi */
+    public function depositData(Deposit $deposit, int $version): array
+    {
+        $deposit = Deposit::with('stay.person')->findOrFail($deposit->id);
+
+        return [
+            'version' => $version,
+            'numero' => $deposit->number,
+            'date' => $deposit->print_data['date'] ?? $this->longDate(HotelCalendar::today()),
+            'locataire' => $deposit->stay->person->fullName(),
+            'chambre' => $deposit->print_data['chambre'] ?? $this->roomAt($deposit->stay, $deposit->stay->start_date),
+            'arrivee' => $this->longDate($deposit->stay->start_date),
+            'montant' => Money::formatFull($deposit->amount_cents),
+            'en_lettres' => $this->inWords($deposit->amount_cents),
+            'recu_le' => $this->longDate($deposit->received_on),
+        ];
+    }
+
     /** « deux cent cinquante euros et cinquante centimes » */
     public function inWords(int $cents): string
     {
@@ -234,8 +263,13 @@ class HotelDocuments
     /** « Chambre 4 · 1er étage » : la chambre occupée au début de la période. */
     public function roomOn(Invoice $invoice): string
     {
-        $occupations = $invoice->stay->occupations()->with('room.zone')->orderBy('from_date')->orderBy('id')->get();
-        $occupation = $occupations->last(fn (StayRoom $ligne): bool => $ligne->from_date->lte($invoice->period_start)) ?? $occupations->first();
+        return $this->roomAt($invoice->stay, $invoice->period_start);
+    }
+
+    private function roomAt(Stay $stay, CarbonImmutable $jour): string
+    {
+        $occupations = $stay->occupations()->with('room.zone')->orderBy('from_date')->orderBy('id')->get();
+        $occupation = $occupations->last(fn (StayRoom $ligne): bool => $ligne->from_date->lte($jour)) ?? $occupations->first();
 
         return $occupation === null ? '' : "Chambre {$occupation->room->number} · {$occupation->room->zone->name}";
     }
