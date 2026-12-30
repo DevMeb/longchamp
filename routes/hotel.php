@@ -4,6 +4,7 @@ use App\Hotel\Http\Controllers\AlertController;
 use App\Hotel\Http\Controllers\ChangeStayController;
 use App\Hotel\Http\Controllers\CheckInController;
 use App\Hotel\Http\Controllers\CheckOutController;
+use App\Hotel\Http\Controllers\ContractController;
 use App\Hotel\Http\Controllers\CorrectTenantController;
 use App\Hotel\Http\Controllers\DocumentController;
 use App\Hotel\Http\Controllers\DocumentPreviewController;
@@ -48,6 +49,18 @@ Route::get('/paiements/{payment}/recu', [DocumentController::class, 'receipt'])-
 Route::get('/paiements/{payment}/recu/voir', [DocumentPreviewController::class, 'receipt'])->name('paiements.recu.voir');
 Route::post('/remboursements/{refund}/annuler', [OverpaymentController::class, 'cancelRefund'])->name('remboursements.annuler');
 
+Route::get('/reglement/pdf', [DocumentController::class, 'rules'])->name('reglement.pdf');
+Route::get('/reglement/pdf/voir', [DocumentPreviewController::class, 'rules'])->name('reglement.pdf.voir');
+
+Route::prefix('contrats/{contract}')->name('contrats.')->group(function () {
+    Route::get('/pdf', [DocumentController::class, 'contract'])->name('pdf');
+    Route::get('/pdf/voir', [DocumentPreviewController::class, 'contract'])->name('pdf.voir');
+    Route::post('/papier', [ContractController::class, 'page'])->name('papier');
+    Route::get('/photos/{document}', [DocumentController::class, 'contractPage'])->name('photo');
+    Route::get('/photos/{document}/voir', [DocumentPreviewController::class, 'contractPage'])->name('photo.voir');
+    Route::post('/refaire', [ContractController::class, 'redo'])->name('refaire');
+});
+
 Route::get('/depots-de-garantie/{deposit}/pdf', [DocumentController::class, 'deposit'])->name('depots.pdf');
 Route::get('/depots-de-garantie/{deposit}/pdf/voir', [DocumentPreviewController::class, 'deposit'])->name('depots.pdf.voir');
 
@@ -84,6 +97,10 @@ Route::prefix('locataires')->name('locataires.')->group(function () {
     Route::post('/{stay}/reservation/caution/annuler', [ReservationController::class, 'undoDeposit'])->name('reservation.caution.annuler');
     Route::post('/{stay}/reservation/entrer', [ReservationController::class, 'enter'])->name('reservation.entrer');
     Route::post('/{stay}/reservation/annuler', [ReservationController::class, 'cancel'])->name('reservation.annuler');
+    Route::get('/{stay}/contrat', [ContractController::class, 'show'])->name('contrat');
+    Route::post('/{stay}/contrat', [ContractController::class, 'store'])->name('contrat.signer');
+    Route::get('/{stay}/contrat/projet', [DocumentController::class, 'contractDraft'])->name('contrat.projet');
+    Route::get('/{stay}/contrat/projet/voir', [DocumentPreviewController::class, 'contractDraft'])->name('contrat.projet.voir');
     Route::get('/{stay}/attestation', [ResidenceCertificateController::class, 'create'])->name('attestations.create');
     Route::post('/{stay}/attestation', [ResidenceCertificateController::class, 'store'])->name('attestations.store');
     Route::get('/{stay}/attestations/{document}', [DocumentController::class, 'certificate'])->name('attestations.pdf');

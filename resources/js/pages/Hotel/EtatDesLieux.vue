@@ -17,7 +17,8 @@ import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { ElementChambre, EtatElement, PageEtatDesLieux } from '@/types/hotel';
 import { reduirePhoto } from '@/utils/photo';
 
-const props = defineProps<{ etat_des_lieux: PageEtatDesLieux }>();
+// avec_contrat : une seule signature, sur le contrat, qui comprend cet état des lieux
+const props = defineProps<{ etat_des_lieux: PageEtatDesLieux; avec_contrat: boolean }>();
 
 const adresse = computed(() => `/hotel/etats-des-lieux/${props.etat_des_lieux.id}`);
 const vue = ref<'saisie' | 'resume' | 'signature' | 'refus'>('saisie');
@@ -184,7 +185,8 @@ function recommencer(): void {
 
             <DocumentActions :adresse="`${adresse}/pdf`" :fichier="`etat-des-lieux-${etat_des_lieux.id}.pdf`" titre="État des lieux">{{ etat_des_lieux.etape === 'papier' ? 'Ouvrir pour imprimer' : 'Voir le PDF' }}</DocumentActions>
 
-            <template v-if="etat_des_lieux.mode === 'paper'">
+            <LienBouton v-if="etat_des_lieux.contrat" :href="`/hotel/contrats/${etat_des_lieux.contrat}/pdf/voir`" icone="facture">Signé avec le contrat</LienBouton>
+            <template v-else-if="etat_des_lieux.mode === 'paper'">
                 <Link v-for="(photo, rang) in etat_des_lieux.pages" :key="photo" :href="`${adresse}/photos/${photo}/voir`" class="flex min-h-15 items-center rounded-xl border-2 border-bordure bg-white px-4 font-bold">Papier signé, page {{ rang + 1 }}</Link>
                 <label v-if="!etat_des_lieux.remplace && etat_des_lieux.pages.length < 5" class="flex min-h-18 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-anthracite px-4 text-center text-xl font-bold text-white hover:bg-anthracite-fonce has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-caf">
                     <Icone nom="photo" />
@@ -265,8 +267,10 @@ function recommencer(): void {
             <p class="text-xl">Remis au locataire : <strong>{{ compter(saisie.cles, 'clé') }}, {{ compter(saisie.badges, 'badge') }}</strong></p>
             <div class="grid gap-2.5 sm:grid-cols-2">
                 <Button variant="secondary" size="lg" @click="aller('saisie')">Modifier</Button>
-                <Button size="lg" @click="aller('signature')">Faire signer</Button>
+                <LienBouton v-if="avec_contrat" :href="`/hotel/locataires/${etat_des_lieux.sejour}/contrat`" variante="principal" class="min-h-18">Lire le contrat et signer</LienBouton>
+                <Button v-else size="lg" @click="aller('signature')">Faire signer</Button>
             </div>
+            <button v-if="avec_contrat" type="button" class="min-h-12 self-start rounded-xl text-left font-bold underline underline-offset-4" @click="aller('signature')">Signer seulement l'état des lieux</button>
         </div>
 
         <!-- 3. Signature, ou son absence -->

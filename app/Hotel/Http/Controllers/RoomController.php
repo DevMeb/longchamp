@@ -3,6 +3,7 @@
 namespace App\Hotel\Http\Controllers;
 
 use App\Hotel\Models\Room;
+use App\Hotel\Services\ContractText;
 use App\Hotel\Services\RoomDirectory;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -16,7 +17,7 @@ class RoomController
     {
         Gate::authorize('viewAny', Room::class);
 
-        return Inertia::render('Hotel/Chambres', ['zones' => $this->directory->byZone()]);
+        return Inertia::render('Hotel/Chambres', ['zones' => $this->directory->byZone(), 'reglement' => ContractText::isValidated()]);
     }
 
     public function show(Room $room): Response

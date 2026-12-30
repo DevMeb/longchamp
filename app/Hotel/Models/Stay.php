@@ -101,6 +101,12 @@ class Stay extends Model
             : ['nom' => $this->guardian->name, 'adresses' => array_values($this->recipients->pluck('email')->filter()->all()), 'sejour' => $this->id];
     }
 
+    /** @return HasMany<Contract, $this> */
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class)->orderBy('id');
+    }
+
     /** @return MorphMany<Document, $this> Attestations de résidence, une version par attestation faite */
     public function certificates(): MorphMany
     {

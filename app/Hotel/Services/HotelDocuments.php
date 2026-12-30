@@ -7,6 +7,7 @@ use App\Documents\Models\Document;
 use App\Hotel\Enums\InspectionElement;
 use App\Hotel\Enums\PayerKind;
 use App\Hotel\Enums\PaymentMethod;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
@@ -30,7 +31,10 @@ use NumberFormatter;
  */
 class HotelDocuments
 {
-    public function __construct(private readonly ArchivePdf $archivePdf) {}
+    public function __construct(
+        private readonly ArchivePdf $archivePdf,
+        private readonly ContractDirectory $contracts,
+    ) {}
 
     public function invoice(Invoice $invoice): Document
     {
@@ -74,6 +78,42 @@ class HotelDocuments
             return $inspection->documents()->first()
                 ?? $this->archivePdf->handle($inspection, Inspection::PDF, "EDL-{$inspection->id}", 1, 'pdf.etat-des-lieux', $this->inspectionView($inspection));
         });
+    }
+
+    public function contract(Contract $contract): Document
+    {
+        return Cache::lock("pdf.contrat-{$contract->id}", 60)->block(20, function () use ($contract): Document {
+            $signature = $contract->signature();
+
+            return $contract->documents()->first() ?? $this->archivePdf->handle($contract, Contract::PDF, $contract->number, 1, 'pdf.contrat', [
+                ...$contract->print_data,
+                'statut' => null,
+                'mode' => $contract->mode->value,
+                'signature_locataire' => $signature === null ? null : 'data:image/png;base64,'.base64_encode($signature),
+                'images' => $contract->inspection === null ? [] : $this->inspectionView($contract->inspection)['images'],
+            ]);
+        });
+    }
+
+    /** Contrat à lire avant de signer, jamais archivé et sans la signature de l'hôtel. */
+    public function contractDraft(Stay $stay): string
+    {
+        return $this->archivePdf->render('pdf.contrat', [
+            ...$this->contracts->content($stay),
+            'statut' => ContractText::isValidated() ? 'À lire : pas encore signé' : 'PROJET : ne pas signer',
+            'numero' => null,
+            'date' => $this->longDate(HotelCalendar::today()),
+            'signataire' => null,
+            'mode' => null,
+            'signature_locataire' => null,
+            'images' => [],
+        ], signe: false);
+    }
+
+    /** Règlement intérieur à afficher dans l'hôtel. */
+    public function rulesPoster(ContractText $text): string
+    {
+        return $this->archivePdf->render('pdf.reglement', ['reglement' => $text->rules()], signe: false);
     }
 
     /** @return array<string, mixed> Contenu de l'état des lieux au moment où il est terminé */

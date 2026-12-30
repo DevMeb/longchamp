@@ -20,17 +20,7 @@ class ArchivePdf
     /** @param  array<string, mixed>  $donnees  variables de la vue */
     public function handle(Model $sujet, string $type, string $numero, int $version, string $vue, array $donnees): Document
     {
-        $etablissement = Establishment::current();
-        if ($etablissement->missing() !== []) {
-            throw new RuntimeException('PDF impossible, informations de l’hôtel incomplètes (etablissement:definir) : '.implode(', ', $etablissement->missing()).'.');
-        }
-
-        $contenu = Pdf::loadView($vue, [
-            ...$donnees,
-            'etablissement' => $etablissement,
-            'signature' => $this->image('signature', $etablissement->signature_path),
-            'cachet' => $this->image('cachet', $etablissement->stamp_path),
-        ])->output();
+        $contenu = $this->render($vue, $donnees);
 
         // Partie aléatoire : le nom d'un fichier ne se devine pas depuis le numéro
         $chemin = "documents/{$type}/{$numero}-v{$version}-".Str::lower(Str::random(12)).'.pdf';
@@ -48,6 +38,26 @@ class ArchivePdf
             'sha256' => hash('sha256', $contenu),
             'generated_at' => now(),
         ]);
+    }
+
+    /**
+     * PDF sans l'archiver. $signe : avec la signature et le cachet de l'hôtel ; jamais sur un projet ni une affiche.
+     *
+     * @param  array<string, mixed>  $donnees  variables de la vue
+     */
+    public function render(string $vue, array $donnees, bool $signe = true): string
+    {
+        $etablissement = Establishment::current();
+        if ($etablissement->missing() !== []) {
+            throw new RuntimeException('PDF impossible, informations de l’hôtel incomplètes (etablissement:definir) : '.implode(', ', $etablissement->missing()).'.');
+        }
+
+        return Pdf::loadView($vue, [
+            ...$donnees,
+            'etablissement' => $etablissement,
+            'signature' => $signe ? $this->image('signature', $etablissement->signature_path) : null,
+            'cachet' => $signe ? $this->image('cachet', $etablissement->stamp_path) : null,
+        ])->output();
     }
 
     /** Image intégrée au PDF (aucun accès au disque ni au réseau par DomPDF). */

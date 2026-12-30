@@ -2,11 +2,12 @@
 // Maquette : V1Chambres
 import EtagesRepliables from '@/components/hotel/EtagesRepliables.vue';
 import Icone from '@/components/ui/Icone.vue';
+import LienBouton from '@/components/ui/LienBouton.vue';
 import HotelLayout from '@/layouts/HotelLayout.vue';
 import type { Chambre, Zone } from '@/types/hotel';
 import { euros } from '@/utils/argent';
 
-defineProps<{ zones: Zone[] }>();
+defineProps<{ zones: Zone[]; reglement: boolean }>();
 
 function resume(zone: Zone): string {
     const total = zone.chambres.length;
@@ -49,5 +50,6 @@ function occupation(chambre: Chambre): string {
                 <Icone nom="suite" :taille="26" />
             </template>
         </EtagesRepliables>
+        <LienBouton v-if="reglement" href="/hotel/reglement/pdf/voir" icone="facture" class="mt-5">Règlement intérieur à afficher</LienBouton>
     </HotelLayout>
 </template>

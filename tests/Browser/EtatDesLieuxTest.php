@@ -4,6 +4,7 @@ use App\Hotel\Actions\StartInspection;
 use App\Hotel\Actions\UpdateInspection;
 use App\Hotel\Enums\InspectionMode;
 use App\Hotel\Enums\ItemState;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Stay;
@@ -146,4 +147,23 @@ it('un changement refusé se lit, sans empêcher de relire', function (string $a
         ->press('Relire et faire signer')
         ->assertSee('Tout est en bon état.')
         ->assertNoJavaScriptErrors();
+})->with('appareils');
+
+it('fait signer une seule fois le contrat, le règlement et l’état des lieux', function (string $appareil) {
+    config(['contrat.valide' => true]);
+    $inspection = etatDesLieuxPret();
+    $sejour = $inspection->occupation->stay_id;
+
+    $page = ouvrir("/hotel/etats-des-lieux/{$inspection->id}", $appareil)
+        ->press('Relire et faire signer')
+        ->click('a:has-text("Lire le contrat et signer")')
+        ->assertSee('Le règlement intérieur')->assertSee('pour un mois')->assertSee('2 clés, 1 badge');
+    $page->press('Signer')->assertSee('La signature est vide.')
+        ->drag('#contenu canvas', 'button:has-text("Effacer")')
+        ->click('#contenu button:text-is("Signer")')
+        ->assertSee('signé le')
+        ->assertNoJavaScriptErrors();
+    $page->click('a:has-text("Voir le PDF")')->assertSee('Voir en grand')->assertVisible('canvas[aria-label*="page 1 sur"]');
+
+    expect(Contract::sole()->stay_id)->toBe($sejour)->and($inspection->refresh()->isDone())->toBeTrue();
 })->with('appareils');

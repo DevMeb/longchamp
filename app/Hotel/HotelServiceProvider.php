@@ -7,6 +7,7 @@ use App\Hotel\Console\GenerateAlertsCommand;
 use App\Hotel\Console\ImportRoomsCommand;
 use App\Hotel\Console\ReissueInvoicesCommand;
 use App\Hotel\Console\RenameRoomsCommand;
+use App\Hotel\Models\Contract;
 use App\Hotel\Models\Deposit;
 use App\Hotel\Models\Inspection;
 use App\Hotel\Models\InspectionItem;
@@ -43,6 +44,7 @@ class HotelServiceProvider extends ServiceProvider
             'hotel.paiement' => Payment::class,
             'hotel.remboursement' => Refund::class,
             'hotel.caution' => Deposit::class,
+            'hotel.contrat' => Contract::class,
             'hotel.etat_lieux' => Inspection::class,
             'hotel.etat_lieux_element' => InspectionItem::class,
         ]);

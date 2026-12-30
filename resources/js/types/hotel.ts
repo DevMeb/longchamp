@@ -66,6 +66,15 @@ export interface LigneFacture {
     etat: EtatFacture;
 }
 
+/** Contrat signé (ContractDirectory::row) */
+export interface LigneContrat {
+    id: number;
+    numero: string;
+    date: string;
+    a_photographier: boolean;
+    remplace: boolean;
+}
+
 /** Demande de dépôt de garantie (TenantDirectory::depositRow) */
 export interface LigneDepot {
     id: number;
@@ -114,6 +123,8 @@ export interface FicheLocataire extends LigneLocataire {
     depot: LigneDepot | null;
     factures: LigneFacture[];
     etat_des_lieux: EtatDesLieuxLocataire;
+    contrats: LigneContrat[];
+    contrat_valide: boolean;
     attestations: { id: number; date: string }[];
     identite: boolean;
 }
@@ -144,6 +155,8 @@ export interface PageEtatDesLieux {
     mode: 'screen' | 'paper' | 'refused' | null;
     motif: string | null;
     pages: number[];
+    /** Contrat signé en même temps */
+    contrat: number | null;
     empreinte: string;
     elements: ElementChambre[];
 }
