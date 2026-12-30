@@ -1,11 +1,13 @@
 <?php
 
+use App\Hotel\Actions\ResumeStay;
 use App\Hotel\Enums\CafStatus;
 use App\Hotel\Enums\StayStatus;
 use App\Hotel\Models\Payment;
 use App\Hotel\Models\Person;
 use App\Hotel\Models\Room;
 use App\Hotel\Models\Stay;
+use App\Hotel\Services\HotelCalendar;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -138,4 +140,22 @@ it('note un versement de la CAF à la date où il est arrivé', function (string
         ->assertNoJavaScriptErrors();
 
     expect(Payment::latest('id')->firstOrFail()->received_on->toDateString())->toBe($hier);
+})->with('appareils');
+
+it('corrige le montant de la CAF, et la facture déjà faite suit', function (string $appareil) {
+    $aujourdhui = HotelCalendar::today();
+    $stay = app(ResumeStay::class)->handle(
+        Room::factory()->create(), Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Martin']), 1, 76_000,
+        $aujourdhui->subMonths(6), $aujourdhui->subDays(10)->day, CafStatus::PaidToHotel, 43_200, usualCafCents: 35_100, openingCafDueCents: 35_100,
+    );
+    $facture = $stay->invoices()->sole();
+
+    $page = ouvrir("/hotel/locataires/{$stay->id}/caf", $appareil)
+        ->assertSee('dus avant l\'appli')
+        ->fill('montant', '317')
+        ->assertValue('solde_caf', '317');
+    expect($page->script('document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+    $page->press('Enregistrer')->assertSee("Facture {$facture->number} mise à jour")->assertNoJavaScriptErrors();
+
+    expect($facture->refresh()->print_data)->toMatchArray(['version' => 2, 'a_payer' => "115,00\u{00A0}€"]);
 })->with('appareils');

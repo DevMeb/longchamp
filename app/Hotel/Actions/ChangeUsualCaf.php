@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * « La CAF verse d'habitude », écrit par le patron. Vaut tout de suite, jusqu'au prochain versement reçu, qui
- * redonne la main au montant réel. Ce n'est pas un paiement : rien n'est encaissé, aucune facture ne change.
+ * redonne la main au montant réel. Ce n'est pas un paiement : rien n'est encaissé, le total des factures
+ * ne change pas ; leur PDF suit (UpdateCaf).
  */
 class ChangeUsualCaf
 {

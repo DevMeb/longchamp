@@ -29,6 +29,7 @@ class ChangeStayRequest extends HotelRequest
                 'caf' => ['required', Rule::enum(CafStatus::class)],
                 // Vide : l'application garde le montant qu'elle connaît
                 'montant' => ['bail', 'exclude_unless:caf,paid_to_hotel', 'nullable', $this->montant()],
+                'solde_caf' => ['bail', 'exclude_unless:caf,paid_to_hotel', 'nullable', $this->montant(zeroPermis: true)],
                 'date' => $date,
             ],
         };
