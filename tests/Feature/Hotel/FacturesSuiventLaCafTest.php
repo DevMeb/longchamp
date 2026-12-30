@@ -105,7 +105,8 @@ it('ne touche ni aux factures payées ou annulées, ni à celles d’un autre lo
 
     enregistrerCaf($stay, ['montant' => '317'])->assertSessionHas('success', 'C’est noté.');
 
-    expect(array_map(fn (Invoice $facture): mixed => surLePdf($facture)[0], [$payee, $annulee, $autre]))->toBe([1, 1, 1]);
+    // Version 2 de la première : elle dit « payée »
+    expect(array_map(fn (Invoice $facture): mixed => surLePdf($facture)[0], [$payee, $annulee, $autre]))->toBe([2, 1, 1]);
 });
 
 it('corrige la part de la CAF dans la dette d’avant l’appli, et les factures qui la rappellent', function () {

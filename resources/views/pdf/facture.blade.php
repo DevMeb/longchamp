@@ -20,7 +20,14 @@
         @endforeach
     </table>
 
-    @if (($derniere_apl ?? null) || ($dernieres_especes ?? null))
+    @if ($payee_le ?? null)
+        <table class="cases">
+            <tr><th colspan="2">Paiements de cette facture</th></tr>
+            @foreach ($paiements as $paiement)
+                <tr><td>{{ $paiement['libelle'] }}</td><td class="montant">{{ $paiement['montant'] }}</td></tr>
+            @endforeach
+        </table>
+    @elseif (($derniere_apl ?? null) || ($dernieres_especes ?? null))
         <table class="cases">
             <tr><th colspan="2">Derniers versements reçus</th></tr>
             @if ($derniere_apl) <tr><td>APL reçue de la CAF le {{ $derniere_apl['date'] }}</td><td class="montant">{{ $derniere_apl['montant'] }}</td></tr> @endif
@@ -37,13 +44,18 @@
         <tr><th>Reste à payer{{ ($attendu_caf ?? null) ? ' par le locataire' : '' }}</th><th class="montant reste">{{ $a_payer ?? $reste }}</th></tr>
     </table>
 
-    <p>
-        À payer avant le <strong>{{ $echeance }}</strong>, en espèces à l'accueil ou par virement.
-    </p>
+    @if ($payee_le ?? null)
+        <p class="titre" style="border: 3px solid #111111; padding: 6px 12px 10px; text-align: center">PAYÉE le {{ $payee_le }}</p>
+    @else
+        <p>
+            À payer avant le <strong>{{ $echeance }}</strong>, en espèces à l'accueil ou par virement.
+        </p>
+    @endif
     <p>{{ $etablissement->vat_notice }}</p>
 @endsection
 
 @section('signature_gauche')
+    @unless ($payee_le ?? null)
     <table class="cases rib">
         <tr><th>Pour payer par virement</th></tr>
         <tr><td>
@@ -54,4 +66,5 @@
             Référence à écrire :<br><strong>{{ $reference ?? $numero }}</strong>
         </td></tr>
     </table>
+    @endunless
 @endsection

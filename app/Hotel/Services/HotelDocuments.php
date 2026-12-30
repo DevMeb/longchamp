@@ -18,6 +18,7 @@ use App\Hotel\Models\Stay;
 use App\Hotel\Models\StayRoom;
 use App\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use LogicException;
 use NumberFormatter;
@@ -144,6 +145,9 @@ class HotelDocuments
             'reference' => $invoice->transferReference(),
             'chambre' => $this->roomOn($invoice),
             'lignes' => $invoice->lines->map(fn (InvoiceLine $ligne): array => ['libelle' => $ligne->label, 'montant' => Money::formatFull($ligne->amount_cents)])->all(),
+            'payee_le' => $this->paidOn($invoice),
+            'paiements' => $this->paymentsOn($invoice),
+            'reste_cents' => $invoice->remaining(),
             'derniere_apl' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->payer_kind === PayerKind::Caf),
             'dernieres_especes' => $this->lastPayment($invoice, fn (Payment $p): bool => $p->method === PaymentMethod::Cash && $p->payer_kind === PayerKind::Tenant),
             'total' => Money::formatFull($invoice->total()),
@@ -164,7 +168,8 @@ class HotelDocuments
     private function amountDue(Invoice $invoice): array
     {
         $etat = Standing::of($invoice->stay);
-        $anterieures = $invoice->stay->invoices->filter(fn (Invoice $autre): bool => $autre->remaining() > 0
+        // Payée : elle ne réclame plus rien, une autre dette a sa propre facture
+        $anterieures = $invoice->stay->invoices->filter(fn (Invoice $autre): bool => $invoice->remaining() > 0 && $autre->remaining() > 0
             && [$autre->period_start->toDateString(), $autre->id] < [$invoice->period_start->toDateString(), $invoice->id]);
         $anterieur = (int) $anterieures->sum(fn (Invoice $autre): int => $autre->remaining());
         $duLocataire = $etat->tenantPartOf($invoice) + (int) $anterieures->sum($etat->tenantPartOf(...));
@@ -177,6 +182,35 @@ class HotelDocuments
             'attendu_caf' => $attenduCaf > 0 ? Money::formatFull($attenduCaf) : null,
             'a_payer' => Money::formatFull($duLocataire),
         ];
+    }
+
+    /** « 6 janvier 2027 » : jour du dernier paiement d'une facture soldée. Vide s'il reste quelque chose à payer. */
+    public function paidOn(Invoice $invoice): ?string
+    {
+        $dernier = $invoice->remaining() > 0 ? null : $this->validParts($invoice)->map(fn (PaymentAllocation $part): CarbonImmutable => $part->payment->received_on)->max();
+
+        return $dernier === null ? null : $this->longDate($dernier);
+    }
+
+    /** @return list<array{libelle: string, montant: string}> Paiements répartis sur cette facture, dans l'ordre */
+    private function paymentsOn(Invoice $invoice): array
+    {
+        return array_values($this->validParts($invoice)->map(fn (PaymentAllocation $part): array => [
+            'libelle' => match ($part->payment->payer_kind) {
+                PayerKind::Caf => 'CAF, virement reçu',
+                PayerKind::Deposit => 'Caution gardée',
+                PayerKind::OpeningAdvance => 'Avance d’avant l’application, notée',
+                default => $part->payment->method === PaymentMethod::Cash ? 'Espèces reçues' : 'Virement reçu',
+            }.' le '.$this->longDate($part->payment->received_on),
+            'montant' => Money::formatFull($part->amount_cents),
+        ])->all());
+    }
+
+    /** @return Collection<int, PaymentAllocation> */
+    private function validParts(Invoice $invoice): Collection
+    {
+        return $invoice->allocations->filter(fn (PaymentAllocation $part): bool => $part->payment->cancelled_at === null)
+            ->sortBy(fn (PaymentAllocation $part): string => $part->payment->received_on->toDateString())->values();
     }
 
     /**

@@ -23,6 +23,7 @@ class RedoInvoice
         private readonly AllocatePayments $allocatePayments,
         private readonly LogActivity $logActivity,
         private readonly CreateDueInvoices $createDueInvoices,
+        private readonly ReissueInvoices $reissueInvoices,
     ) {}
 
     public function handle(Invoice $annulee): Invoice
@@ -50,6 +51,7 @@ class RedoInvoice
                     $this->allocatePayments->add($payment, $nouvelle, $part);
                 }
             }
+            $this->reissueInvoices->followPayments($stay);
             $this->logActivity->handle('hotel.facture.refaite', $nouvelle, ['number' => $annulee->number], ['number' => $nouvelle->number]);
 
             return $nouvelle;

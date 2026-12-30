@@ -7,8 +7,8 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-/** Lancée à la main par Mehdi, une fois, après la mise en ligne du nouveau format. */
-#[Description('Réédite les factures à l’ancien format (même numéro, ancien PDF gardé) ; contrôle seul sans --enregistrer')]
+/** Lancée à la main par Mehdi, une fois, après la mise en ligne d'un nouveau format. */
+#[Description('Réédite les factures à l’ancien format, ou payées sans que leur PDF le dise (même numéro, ancien PDF gardé) ; contrôle seul sans --enregistrer')]
 #[Signature('hotel:factures-reediter {--enregistrer : réédite vraiment}')]
 class ReissueInvoicesCommand extends Command
 {
